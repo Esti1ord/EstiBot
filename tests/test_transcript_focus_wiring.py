@@ -183,7 +183,6 @@ def test_runtime_frame_reaches_one_native_request_and_one_send(monkeypatch):
 
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge, "send_group_msg", send)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     monkeypatch.setattr(bridge, "fetch_quoted_message", forbidden)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
         {"event": event, "user_text": "一斤大概多少颗？", "trigger": "at"}))

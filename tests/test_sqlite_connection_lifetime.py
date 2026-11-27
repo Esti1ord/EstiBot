@@ -4,7 +4,6 @@ import sqlite3
 import pytest
 
 from qq_hermes_bridge import model_usage
-from test_style_admin_repository import repository, prepare_group
 from test_model_usage import payload
 
 
@@ -25,25 +24,6 @@ def connections(monkeypatch):
     yield opened
     for c in opened:
         c.close()
-
-
-def test_style_read_write_and_readonly_close_connections(tmp_path, connections):
-    repo = repository(tmp_path)
-    prepare_group(repo)
-    assert repo.load_profile(now=201).observed_count > 0
-    repo.migration_state()
-    repo.migration_state_read_only()
-    assert len(connections) >= 5 and all(c.closed for c in connections)
-
-
-def test_style_schema_failure_closes_connection(tmp_path, connections, monkeypatch):
-    repo = repository(tmp_path)
-    def fail(*args):
-        raise sqlite3.DatabaseError("invented setup failure")
-    monkeypatch.setattr(repo, "_ensure_schema", fail)
-    with pytest.raises(sqlite3.DatabaseError):
-        repo._connect()
-    assert len(connections) == 1 and connections[0].closed
 
 
 def test_usage_write_commits_and_all_reads_close(tmp_path, connections):

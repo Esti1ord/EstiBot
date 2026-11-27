@@ -181,7 +181,7 @@ def test_tool_uses_existing_tts_send_translation_and_archive_owner(monkeypatch, 
 @pytest.mark.parametrize('required,early', [(False, False), (False, True), (True, True)])
 def test_send_tools_preserve_controller_plan_and_participation(name, args, required, early):
     from qq_hermes_bridge import conversation_controller
-    from test_speech_intent import targets
+    from test_reply_actions import targets
     from test_conversation_controller import submit, SKIP
     state = conversation_controller.Controller(targets())
     sending = turn(calls=[(name, args)])

@@ -34,11 +34,6 @@ def configure_direct_success(bridge, monkeypatch, calls):
     monkeypatch.setattr(bridge, "remember_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "replace_last_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *args, **kwargs: None)
-    monkeypatch.setattr(
-        bridge,
-        "content_analysis_log",
-        lambda *args, **kwargs: calls["analysis"].append((args, kwargs)),
-    )
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         bridge.WEB_SEARCH_RUNTIME,
@@ -88,7 +83,6 @@ def configure_direct_success(bridge, monkeypatch, calls):
 
 def new_calls():
     return {
-        "analysis": [],
         "search": [],
         "prompt": [],
         "generate": [],
@@ -214,7 +208,6 @@ def test_direct_entry_builds_once_after_coalescing_without_changing_calls(monkey
     )
     assert calls["generate"] == [("PRIVATE COMPILED PROMPT", 123, False)]
     assert calls["send"] == [(123, "[CQ:reply,id=99]visible answer", True)]
-    assert "_conversation_frame" not in repr(calls["analysis"])
     assert "_conversation_frame" not in repr(calls["stats"])
 
 
@@ -303,7 +296,6 @@ def test_proactive_entry_attempts_one_frame_before_queue_skip(monkeypatch):
 
     monkeypatch.setattr(bridge.dialogue_frame, "build_conversation_frame", observe)
     monkeypatch.setattr(bridge, "proactive_queue_skip_reason", lambda *args, **kwargs: "stale")
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "emit_perf_stat", lambda *args, **kwargs: None)
     event = direct_event(text="PRIVATE PROACTIVE")

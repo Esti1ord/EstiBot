@@ -15,7 +15,7 @@ GENERATION_FAILURE_NOTICES = {
     reason: notice
     for reasons, notice in (
         (("direct_generation_failed",), DEFAULT_GENERATION_FAILURE_NOTICE),
-        (("understanding_context_budget", "speech_intent_context_budget", "controller_context_budget"),
+        (("understanding_context_budget", "controller_context_budget"),
          "本次对话内容过长，超出上下文容量，未能完成回答。"),
         (("token_budget",), "本次回答的输出额度已用尽，未能完成回答。"),
         (("round_budget",), "本次处理已达到轮次上限，未能完成回答。"),
@@ -25,8 +25,7 @@ GENERATION_FAILURE_NOTICES = {
         (("context_busy",), "聊天资料仍在处理中，请稍后重试。"),
         (("understanding_invalid", "understanding_missing"),
          "模型返回格式异常，未能完成回答。"),
-        (("speech_intent_invalid", "speech_intent_missing", "speech_intent_required",
-          "controller_protocol", "controller_plan_missing", "text_protocol",
+        (("controller_protocol", "controller_plan_missing", "text_protocol",
           "controller_fixed_gate_conflict", "participation_decision_missing"),
          "模型未按要求完成回答步骤，未能完成回答。"),
         (("understanding_source_mismatch", "controller_source_mismatch"),
@@ -41,7 +40,7 @@ GENERATION_FAILURE_NOTICES = {
          "生成的回复未通过检查，本次未发送正文。"),
         (("direct_delivery_missing",), "未能确定有效的回复对象，本次未发送正文。"),
         (("completion_target_changed", "direct_target_changed", "direct_context_changed",
-          "understanding_source_changed", "speech_intent_source_changed", "controller_source_changed"),
+          "understanding_source_changed", "controller_source_changed"),
          "生成期间相关消息或上下文发生变化，本次回答已中止。"),
         (("direct_reply_failed",), "本次回答处理发生内部异常，请稍后重试。"),
     )

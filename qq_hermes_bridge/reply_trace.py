@@ -11,8 +11,25 @@ import stat
 import threading
 from datetime import datetime
 
-from .content_analysis_log import redact_text
 from . import log_retention
+
+
+TEXT_REDACTIONS = [
+    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"),
+    re.compile(r"(?i)\b(authorization\s*[:=]\s*)\S+"),
+    re.compile(r"(?i)\b(cookie|set-cookie)\s*[:=]\s*[^\s]+"),
+    re.compile(r"(?i)\b(access[_-]?token|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*[^\s&]+"),
+    re.compile(r"(?i)\b(qr|qrcode)\s*[:=]\s*[^\s]+"),
+    re.compile(r"(?i)https?://\S*(?:qr|qrcode|login|token|cookie|ticket)\S*"),
+    re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"),
+]
+
+
+def redact_text(text: str) -> str:
+    redacted = str(text or "")
+    for pattern in TEXT_REDACTIONS:
+        redacted = pattern.sub("[REDACTED]", redacted)
+    return redacted
 
 
 @dataclass(frozen=True, repr=False)

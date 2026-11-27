@@ -34,8 +34,8 @@ from qq_hermes_bridge import episodic_recall, history_query, memory_tools, histo
 from qq_hermes_bridge import model_congestion
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import voice_output, voice_private_smoke
-from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state, speech_consistency
+from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_actions, reply_trace, reply_images
+from qq_hermes_bridge import turn_understanding, speech_gate, speech_exit_state
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -46,10 +46,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import scheduled_speech
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import glm_group_reply
-from qq_hermes_bridge import conversation_candidate, conversation_release, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
+from qq_hermes_bridge import conversation_candidate, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
@@ -207,7 +207,6 @@ GLM_RESOLVED_REPLY_ENABLED = config_utils.parse_bool(os.getenv("GLM_RESOLVED_REP
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
-CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
 VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.GroupQueues()
@@ -239,13 +238,10 @@ CONVERSATION_CANDIDATE_STAGE = conversation_candidate.parse_stage(os.getenv("CON
 CONVERSATION_VIEW_ALL_GROUPS = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ALL_GROUPS", "false"))
 CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
 CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
-SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
 _speech_experiment_groups_raw = os.getenv("SPEECH_EXPERIMENT_GROUP_IDS", "")
-SPEECH_EXPERIMENT_GROUP_IDS = (frozenset(gid for gid in analysis_log_utils.parse_group_ids(_speech_experiment_groups_raw)
+SPEECH_EXPERIMENT_GROUP_IDS = (frozenset(gid for gid in config_utils.parse_group_ids(_speech_experiment_groups_raw)
     if 0 < gid < group_registration.MAX_GROUP_ID) if _speech_experiment_groups_raw.strip() else None)
-REACTION_EVENT_PROBE_ENABLED = config_utils.parse_bool(os.getenv("REACTION_EVENT_PROBE_ENABLED", "false"))
-SPEECH_FEEDBACK_PROBE = speech_feedback.Probe()
 SPEECH_EXIT_STATE = speech_exit_state.State()
 SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
 SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
@@ -257,9 +253,7 @@ DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIME
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 SUBAGENT_ALL_GROUPS = config_utils.parse_bool(os.getenv("SUBAGENT_ALL_GROUPS", "false"))
 SUBAGENT_ENABLED = config_utils.parse_bool(os.getenv("SUBAGENT_ENABLED", "false"))
-SUBAGENT_GROUP_IDS = frozenset(analysis_log_utils.parse_group_ids(os.getenv("SUBAGENT_GROUP_IDS", "")))
-DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
-DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS = max(1, min(30, int(os.getenv("DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS", "8"))))
+SUBAGENT_GROUP_IDS = frozenset(config_utils.parse_group_ids(os.getenv("SUBAGENT_GROUP_IDS", "")))
 PUNCTUATION_STYLE_ENABLED = os.getenv("PUNCTUATION_STYLE_ENABLED", "false").lower() in {"1", "true", "yes"}
 SKIP_UNCLEAR_MENTIONS = os.getenv("SKIP_UNCLEAR_MENTIONS", "true").lower() not in {"0", "false", "no"}
 CONTEXT_PERSIST_ENABLED = os.getenv("CONTEXT_PERSIST_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -420,123 +414,6 @@ OCR_MAX_PENDING_SEMANTIC_TASKS = _ocr_env_int(
 )
 OCR_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CACHE_TTL_SECONDS", 3600.0)
 OCR_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CACHE_MAX_ENTRIES", 512)
-SELF_LEARNING_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_ENABLED", "false"))
-SELF_LEARNING_COLLECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_COLLECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
-SELF_LEARNING_INJECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_INJECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
-SELF_LEARNING_MIN_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MIN_MESSAGE_CHARS", "2"))
-SELF_LEARNING_MAX_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MAX_MESSAGE_CHARS", "300"))
-SELF_LEARNING_MAX_SAMPLES_PER_GROUP = int(os.getenv("SELF_LEARNING_MAX_SAMPLES_PER_GROUP", "500"))
-SELF_LEARNING_RETENTION_DAYS = int(os.getenv("SELF_LEARNING_RETENTION_DAYS", "30"))
-SELF_LEARNING_MAX_PROMPT_CHARS = int(os.getenv("SELF_LEARNING_MAX_PROMPT_CHARS", "500"))
-SELF_LEARNING_DATA_FILENAME = os.getenv("SELF_LEARNING_DATA_FILENAME", "self_learning.json").strip() or "self_learning.json"
-SELF_LEARNING_CONFIG = self_learning.SelfLearningConfig(
-    enabled=SELF_LEARNING_ENABLED,
-    collect_enabled=SELF_LEARNING_COLLECT_ENABLED,
-    inject_enabled=SELF_LEARNING_INJECT_ENABLED,
-    allowed_group_ids=frozenset(),  # Deprecated self-learning allowlist is ignored.
-    min_message_chars=SELF_LEARNING_MIN_MESSAGE_CHARS,
-    max_message_chars=SELF_LEARNING_MAX_MESSAGE_CHARS,
-    max_samples_per_group=SELF_LEARNING_MAX_SAMPLES_PER_GROUP,
-    retention_days=SELF_LEARNING_RETENTION_DAYS,
-    max_prompt_chars=SELF_LEARNING_MAX_PROMPT_CHARS,
-    data_filename=SELF_LEARNING_DATA_FILENAME,
-)
-
-
-def _style_learning_env_int(name: str, default: int) -> int:
-    try:
-        return int(os.getenv(name, str(default)))
-    except (TypeError, ValueError):
-        return default
-
-
-def _style_learning_env_float(name: str, default: float) -> float:
-    try:
-        return float(os.getenv(name, str(default)))
-    except (TypeError, ValueError):
-        return default
-
-
-STYLE_LEARNING_MODE = style_learning.LearningMode.normalize(os.getenv("STYLE_LEARNING_MODE", "observe"))
-STYLE_LEARNING_MODE_BY_GROUP = {}  # Deprecated: all groups use the global mode.
-USER_STYLE_MODE = style_learning.LearningMode.normalize(os.getenv("USER_STYLE_MODE", "observe"))
-USER_STYLE_MODE_BY_GROUP = {}  # Deprecated: all groups use the global mode.
-FEEDBACK_LEARNING_MODE = style_learning.FeedbackMode.normalize(os.getenv("FEEDBACK_LEARNING_MODE", "observe"))
-FEEDBACK_LEARNING_MODE_BY_GROUP = {}  # Deprecated: all groups use the global mode.
-SESSION_RHYTHM_ENABLED = config_utils.parse_bool(os.getenv("SESSION_RHYTHM_ENABLED", "true"))
-SESSION_RHYTHM_ENABLED_BY_GROUP = {}  # Deprecated: all groups use the global mode.
-_SESSION_RHYTHM_RAPID_SECONDS = max(
-    0.1, min(120.0, _style_learning_env_float("SESSION_RHYTHM_RAPID_SECONDS", 12.0))
-)
-SESSION_RHYTHM_POLICY = session_rhythm.SessionRhythmPolicy(
-    max_groups=max(1, min(4096, _style_learning_env_int("SESSION_RHYTHM_MAX_GROUPS", 128))),
-    max_observations=max(2, min(64, _style_learning_env_int("SESSION_RHYTHM_MAX_OBSERVATIONS", 12))),
-    ttl_seconds=max(1.0, min(86400.0, _style_learning_env_float("SESSION_RHYTHM_TTL_SECONDS", 900.0))),
-    rapid_delta_seconds=_SESSION_RHYTHM_RAPID_SECONDS,
-    steady_delta_seconds=max(
-        _SESSION_RHYTHM_RAPID_SECONDS,
-        min(3600.0, _style_learning_env_float("SESSION_RHYTHM_STEADY_SECONDS", 90.0)),
-    ),
-    topic_switch_distance=max(
-        1, min(64, _style_learning_env_int("SESSION_RHYTHM_TOPIC_SWITCH_DISTANCE", 24))
-    ),
-    recent_bot_window=max(
-        1,
-        min(
-            max(2, min(64, _style_learning_env_int("SESSION_RHYTHM_MAX_OBSERVATIONS", 12))),
-            _style_learning_env_int("SESSION_RHYTHM_RECENT_BOT_WINDOW", 3),
-        ),
-    ),
-)
-SESSION_RHYTHM_TRACKER = session_rhythm.SessionRhythmTracker(
-    SESSION_RHYTHM_POLICY,
-    monotonic=time.monotonic,
-)
-_SESSION_RHYTHM_GROUP_SECRET = os.urandom(32)
-_SESSION_RHYTHM_TOPIC_SECRET = os.urandom(32)
-STYLE_LEARNING_POLICY = style_learning.StyleLearningPolicy(
-    min_samples=_style_learning_env_int("STYLE_LEARNING_MIN_SAMPLES", 12),
-    min_distinct_speakers=_style_learning_env_int("STYLE_LEARNING_MIN_DISTINCT_SPEAKERS", 3),
-    confidence_threshold=_style_learning_env_float("STYLE_LEARNING_CONFIDENCE_THRESHOLD", 0.58),
-    half_life_days=_style_learning_env_float("STYLE_LEARNING_HALF_LIFE_DAYS", 45.0),
-    max_sample_count=_style_learning_env_int("STYLE_LEARNING_MAX_SAMPLE_COUNT", 10000),
-    max_speakers_per_signal=_style_learning_env_int("STYLE_LEARNING_MAX_SPEAKERS_PER_SIGNAL", 256),
-    max_profile_signals=_style_learning_env_int("STYLE_LEARNING_MAX_PROFILE_SIGNALS", 24),
-    max_card_chars=_style_learning_env_int("STYLE_LEARNING_MAX_CARD_CHARS", 220),
-    max_input_chars=_style_learning_env_int("STYLE_LEARNING_MAX_INPUT_CHARS", 320),
-    max_tokens_per_kind=_style_learning_env_int("STYLE_LEARNING_MAX_TOKENS_PER_KIND", 4),
-    user_min_samples=_style_learning_env_int("USER_STYLE_MIN_SAMPLES", 3),
-    user_min_span_seconds=_style_learning_env_float("USER_STYLE_MIN_SPAN_SECONDS", 21600.0),
-    user_confidence_threshold=_style_learning_env_float("USER_STYLE_CONFIDENCE_THRESHOLD", 0.66),
-    user_half_life_days=_style_learning_env_float("USER_STYLE_HALF_LIFE_DAYS", 90.0),
-    user_expiry_days=_style_learning_env_float("USER_STYLE_EXPIRY_DAYS", 180.0),
-    max_user_profiles=_style_learning_env_int("USER_STYLE_MAX_PROFILES", 2000),
-    max_user_signals=_style_learning_env_int("USER_STYLE_MAX_SIGNALS", 6),
-    max_user_card_chars=_style_learning_env_int("USER_STYLE_MAX_CARD_CHARS", 160),
-    max_nickname_chars=_style_learning_env_int("USER_STYLE_MAX_NICKNAME_CHARS", 12),
-)
-FEEDBACK_LEARNING_POLICY = style_learning.FeedbackPolicy(
-    pending_ttl_seconds=_style_learning_env_float("FEEDBACK_PENDING_TTL_SECONDS", 900.0),
-    max_pending=_style_learning_env_int("FEEDBACK_MAX_PENDING", 512),
-    bot_origin_window_seconds=_style_learning_env_float("FEEDBACK_BOT_ORIGIN_WINDOW_SECONDS", 900.0),
-    echo_adoption_ttl_seconds=_style_learning_env_float("FEEDBACK_ECHO_ADOPTION_TTL_SECONDS", 86400.0),
-    max_bot_origin_entries=_style_learning_env_int("FEEDBACK_MAX_BOT_ORIGIN_ENTRIES", 512),
-    echo_min_distinct_speakers=_style_learning_env_int("FEEDBACK_ECHO_MIN_DISTINCT_SPEAKERS", 2),
-    repair_threshold=_style_learning_env_int("FEEDBACK_REPAIR_THRESHOLD", 3),
-    ambiguous_min_distinct_speakers=_style_learning_env_int("FEEDBACK_AMBIGUOUS_MIN_DISTINCT_SPEAKERS", 4),
-    max_feedback_count=_style_learning_env_int("FEEDBACK_MAX_COUNT", 100000),
-)
-STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
-    GROUP_CONFIG_DIR,
-    policy=STYLE_LEARNING_POLICY,
-    default_mode=STYLE_LEARNING_MODE,
-    group_modes=STYLE_LEARNING_MODE_BY_GROUP,
-    default_user_mode=USER_STYLE_MODE,
-    group_user_modes=USER_STYLE_MODE_BY_GROUP,
-    default_feedback_mode=FEEDBACK_LEARNING_MODE,
-    group_feedback_modes=FEEDBACK_LEARNING_MODE_BY_GROUP,
-    feedback_policy=FEEDBACK_LEARNING_POLICY,
-)
 PERSONA_ADMIN_SERVICE = persona_service.PersonaService(
     GROUP_CONFIG_DIR,
     path_overrides={TARGET_GROUP_ID: PERSONA_FILE},
@@ -544,17 +421,8 @@ PERSONA_ADMIN_SERVICE = persona_service.PersonaService(
 ADMIN_OPERATION_TIMEOUT_SECONDS = 5.0
 ADMIN_OPERATION_MAX_TASKS = 8
 _admin_operation_tasks: set[asyncio.Task] = set()
-STYLE_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("STYLE_LEARNING_MAX_PENDING_TASKS", 32)))
-STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
-    0.25,
-    min(15.0, _style_learning_env_float("STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS", 5.0)),
-)
-STYLE_LEARNING_CARD_CACHE_SECONDS = max(
-    60.0,
-    min(86400.0, _style_learning_env_float("STYLE_LEARNING_CARD_CACHE_SECONDS", 3600.0)),
-)
-_STYLE_LEARNING_SPEAKER_SECRET: bytes | None = None
-_STYLE_LEARNING_SPEAKER_SECRET_LOCK = threading.Lock()
+_MEMORY_SPEAKER_SECRET: bytes | None = None
+_MEMORY_SPEAKER_SECRET_LOCK = threading.Lock()
 _BACKGROUND_FACT_SERVICE: background_facts_service.BackgroundFactService | None = None
 _BACKGROUND_FACT_COORDINATOR: background_facts_service.BackgroundFactCoordinator | None = None
 _MEMORY_ORGANIZATION_COORDINATOR: memory_organization.MemoryOrganizationCoordinator | None = None
@@ -566,47 +434,6 @@ _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR: episodic_memory_reconciliation.Epis
 _EPISODIC_MEMORY_PROJECTION_SERVICE: episodic_memory_projection_service.EpisodicMemoryProjectionService | None = None
 _EPISODIC_MEMORY_PROJECTION_COORDINATOR: episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator | None = None
 _EPISODIC_MEMORY_LOCK = threading.RLock()
-_style_learning_tasks: set[asyncio.Task] = set()
-_style_learning_card_cache: dict[int, style_learning.StyleCard] = {}
-_style_learning_card_cached_at: dict[int, float] = {}
-_style_learning_dirty_groups: set[int] = set()
-_user_style_card_cache: dict[tuple[int, str], style_learning.UserStyleCard] = {}
-_user_style_card_cached_at: dict[tuple[int, str], float] = {}
-_user_style_dirty_keys: set[tuple[int, str]] = set()
-FEEDBACK_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("FEEDBACK_MAX_PENDING_TASKS", 32)))
-FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
-    0.1,
-    min(15.0, _style_learning_env_float("FEEDBACK_OPERATION_TIMEOUT_SECONDS", 3.0)),
-)
-PENDING_FEEDBACK_TRACKER = style_learning.PendingFeedbackTracker(FEEDBACK_LEARNING_POLICY, monotonic=time.monotonic)
-BOT_ORIGIN_LEDGER = style_learning.BotOriginLedger(FEEDBACK_LEARNING_POLICY, monotonic=time.monotonic)
-_feedback_learning_tasks: set[asyncio.Task] = set()
-_feedback_learning_workers: set[asyncio.Task] = set()
-_feedback_counters: dict[str, int] = {
-    **{status.value: 0 for status in style_learning.FeedbackResultStatus},
-    "queued": 0,
-    "expired": 0,
-    "dropped": 0,
-    "echo_held": 0,
-    "echo_adopted": 0,
-}
-_style_learning_counters: dict[str, int] = {
-    "stored": 0,
-    "filtered": 0,
-    "disabled": 0,
-    "busy": 0,
-    "error": 0,
-    "queued": 0,
-}
-_user_style_counters: dict[str, int] = {
-    "stored": 0,
-    "filtered": 0,
-    "disabled": 0,
-    "busy": 0,
-    "error": 0,
-    "queued": 0,
-}
-CONTENT_ANALYSIS_LOG_ENABLED = analysis_log_utils.enabled_from_env(os.getenv("CONTENT_ANALYSIS_LOG_ENABLED", "false"))
 REPLY_TRACE_STORE = reply_trace.Store(reply_trace.Config(
     enabled=os.getenv("REPLY_TRACE_ENABLED", "false").lower() in {"1", "true", "yes"},
     root=LOG_DIR / "reply_traces",
@@ -616,12 +443,6 @@ REPLY_TRACE_STORE = reply_trace.Store(reply_trace.Config(
 _reply_trace_epochs: dict[int, int] = {}
 ATMOSPHERE_SETTINGS = atmosphere_observer.Settings.from_env()
 _atmosphere_observer = None
-CONTENT_ANALYSIS_LOG_FILE = Path(os.getenv("CONTENT_ANALYSIS_LOG_FILE", str(LOG_DIR / "content_analysis.jsonl")))
-CONTENT_ANALYSIS_ALLOWED_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("CONTENT_ANALYSIS_ALLOWED_GROUP_IDS", ""))
-CONTENT_ANALYSIS_CONTEXT_MESSAGES = int(os.getenv("CONTENT_ANALYSIS_CONTEXT_MESSAGES", "8"))
-CONTENT_ANALYSIS_MAX_TEXT_CHARS = int(os.getenv("CONTENT_ANALYSIS_MAX_TEXT_CHARS", "1000"))
-CONTENT_ANALYSIS_MAX_REPLY_CHARS = int(os.getenv("CONTENT_ANALYSIS_MAX_REPLY_CHARS", "1000"))
-CONTENT_ANALYSIS_INCLUDE_SUMMARIES = os.getenv("CONTENT_ANALYSIS_INCLUDE_SUMMARIES", "true").lower() in {"1", "true", "yes"}
 RUNTIME_STATS_ENABLED = runtime_stats.enabled_from_env(os.getenv("RUNTIME_STATS_ENABLED", "true"))
 RUNTIME_STATS_FILE = Path(os.getenv("RUNTIME_STATS_FILE", str(LOG_DIR / "runtime_stats.jsonl")))
 RUNTIME_STATS_USER_HASH_SALT = os.getenv("RUNTIME_STATS_USER_HASH_SALT", BOT_QQ or "qq-hermes-local")
@@ -681,7 +502,7 @@ DIALOGUE_REALIZATION_PROMPT_ENABLED = config_utils.parse_bool(
     os.getenv("DIALOGUE_REALIZATION_PROMPT_ENABLED", "false")
 )
 SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
-    gid for gid in analysis_log_utils.parse_group_ids(
+    gid for gid in config_utils.parse_group_ids(
         os.getenv("SPEAKER_IDENTITY_PROMPT_GROUP_IDS", "")
     ) if gid > 0
 )
@@ -986,68 +807,6 @@ def message_identity_from_event(event: dict[str, Any]) -> dict[str, str]:
         if event.get(key) not in (None, ""):
             identity[key] = str(event.get(key))
     return identity
-
-
-def content_analysis_enabled_for_group(group_id: Any) -> bool:
-    if not CONTENT_ANALYSIS_LOG_ENABLED:
-        return False
-    try:
-        gid = int(group_id)
-    except (TypeError, ValueError):
-        return False
-    if not group_access_enabled(gid):
-        return False
-    return True
-
-
-def analysis_context_snapshot(group_id: int | None) -> dict[str, Any]:
-    if group_id is None:
-        return {}
-    return analysis_log_utils.context_snapshot(
-        list(recent_messages_for_group(group_id)),
-        [context_store.summary_text(item) for item in context_summaries_for_group(group_id)],
-        max_messages=CONTENT_ANALYSIS_CONTEXT_MESSAGES,
-        max_chars=CONTENT_ANALYSIS_MAX_TEXT_CHARS,
-        include_summaries=CONTENT_ANALYSIS_INCLUDE_SUMMARIES,
-    )
-
-
-def content_analysis_log(kind: str, group_id: int | None, **fields: Any) -> None:
-    if not content_analysis_enabled_for_group(group_id):
-        return
-    max_chars = CONTENT_ANALYSIS_MAX_REPLY_CHARS if "reply" in str(kind) else CONTENT_ANALYSIS_MAX_TEXT_CHARS
-    try:
-        record = analysis_log_utils.sanitize_record(
-            {"type": "content_analysis", "kind": kind, "group_id": group_id, **fields},
-            max_chars=max_chars,
-        )
-        if isinstance(record, dict):
-            analysis_log_utils.append_jsonl(CONTENT_ANALYSIS_LOG_FILE, record)
-    except Exception as exc:
-        log({"type": "content_analysis_log_error", "group_id": group_id, "error": type(exc).__name__})
-
-
-def content_analysis_user_fields(event: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "user_id": event.get("user_id"),
-        "sender": _sender_name(event),
-        "message_id": message_id_from_event(event),
-    }
-
-
-def message_to_analysis_text(event: dict[str, Any], *, include_at: bool = False, max_chars: int | None = None) -> dict[str, Any]:
-    return analysis_log_utils.sanitize_text(
-        message_to_text(event.get("message"), include_at=include_at),
-        CONTENT_ANALYSIS_MAX_TEXT_CHARS if max_chars is None else max_chars,
-    )
-
-
-def reply_to_analysis_text(reply: str) -> dict[str, Any]:
-    return analysis_log_utils.sanitize_text(reply, CONTENT_ANALYSIS_MAX_REPLY_CHARS)
-
-
-def segment_types_for_analysis(event: dict[str, Any]) -> dict[str, int]:
-    return runtime_stats.segment_type_counts(event.get("message"))
 
 
 def observe_chat_archive_status(status: object) -> None:
@@ -1741,257 +1500,6 @@ def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> con
     )
 
 
-_SESSION_RHYTHM_TOPIC_TEXT_RE = re.compile(r"[a-z0-9+#.]{2,}|[\u3400-\u9fff]{2,}", re.IGNORECASE)
-_SESSION_RHYTHM_PUNCTUATION = frozenset("!?！？。，,.、:：;；~～…")
-_SESSION_RHYTHM_FOLLOWUP_RE = re.compile(
-    r"^(?:(?:这|那|这个|那个|哪一个|谁|多少|然后|接着|刚才|今天|昨天|明天|咋办|怎么办)"
-    r"(?:的)?(?:呢|啊|呀|吗|么)?|真的吗|真的假的|怎么说|啥意思|然后呢|还有呢|你呢|我呢|"
-    r"行吧|好吧|确实|也是|懂了|笑死|哈{2,}|(?:这|那)个怎么修|怎么修)[?？!！~～。]?$"
-)
-_SESSION_RHYTHM_SERIOUS_DISAGREEMENT_RE = re.compile(
-    r"(?:不同意|不认同|扯淡|(?:^|[，,。；;：:\s])不对(?:$|[，,。；;！!？?：:\s])|"
-    r"说错了|更正|准确说|应该改成)"
-)
-
-
-def session_rhythm_enabled_for_group(group_id: object) -> bool:
-    if type(group_id) is not int or group_id <= 0:
-        return False
-    return SESSION_RHYTHM_ENABLED
-
-
-def session_rhythm_group_key(group_id: object) -> str:
-    """Return a process-local opaque slot; raw group IDs never enter the tracker."""
-    if type(group_id) is not int or group_id <= 0:
-        return ""
-    return hmac.new(
-        _SESSION_RHYTHM_GROUP_SECRET,
-        str(group_id).encode("ascii"),
-        hashlib.sha256,
-    ).hexdigest()[:32]
-
-
-def _session_rhythm_topic_features(text: object) -> tuple[str, ...]:
-    if type(text) is not str:
-        return ()
-    clean = re.sub(r"\s+", "", text.replace("\x00", "").casefold())[:300]
-    if not clean or _SESSION_RHYTHM_FOLLOWUP_RE.fullmatch(clean):
-        return ()
-    features: set[str] = set()
-    for token in _SESSION_RHYTHM_TOPIC_TEXT_RE.findall(clean):
-        if re.fullmatch(r"[a-z0-9+#.]{2,}", token, re.IGNORECASE):
-            anchor = token[:24]
-            features.add(anchor)
-            # Repeated keyed projections give explicit entity/version tokens
-            # more weight than generic shared wording such as “决赛/怎么”.
-            # The variants are transient and only the final keyed hash survives.
-            features.update(f"anchor{index}:{anchor}" for index in range(4))
-            continue
-        clipped = token[:48]
-        if len(clipped) <= 3:
-            features.add(clipped)
-        else:
-            features.update(clipped[index:index + 2] for index in range(len(clipped) - 1))
-    return tuple(sorted(features)[:64])
-
-
-def session_rhythm_topic_fingerprint(text: object) -> str:
-    """Build a keyed 64-bit SimHash; it is comparable but not content-bearing."""
-    features = _session_rhythm_topic_features(text)
-    if not features:
-        return ""
-    weights = [0] * 64
-    for feature in features:
-        digest = hashlib.blake2b(
-            feature.encode("utf-8"),
-            key=_SESSION_RHYTHM_TOPIC_SECRET,
-            digest_size=8,
-        ).digest()
-        value = int.from_bytes(digest, "big")
-        for bit in range(64):
-            weights[bit] += 1 if value & (1 << bit) else -1
-    result = 0
-    for bit, weight in enumerate(weights):
-        if weight >= 0:
-            result |= 1 << bit
-    return f"{result:016x}"
-
-
-def _session_rhythm_emoji_count(text: str) -> int:
-    return min(128, sum(
-        1
-        for char in text
-        if 0x1F000 <= ord(char) <= 0x1FAFF or 0x2600 <= ord(char) <= 0x27BF
-    ))
-
-
-def _session_rhythm_active_speaker_count(group_id: int, current_user: object = None) -> int:
-    speakers: set[tuple[str, int | str]] = set()
-    for item in list(recent_messages_for_group(group_id))[-6:]:
-        if type(item) is not dict:
-            continue
-        role = item.get("role")
-        if type(role) is str and "机器人" in role:
-            continue
-        user_id = item.get("user_id")
-        if type(user_id) is int and user_id > 0:
-            speakers.add(("int", user_id))
-        elif type(user_id) is str and 0 < len(user_id) <= 64:
-            speakers.add(("str", user_id))
-    if type(current_user) is int and current_user > 0:
-        speakers.add(("int", current_user))
-    elif type(current_user) is str and 0 < len(current_user) <= 64:
-        speakers.add(("str", current_user))
-    return min(32, len(speakers))
-
-
-def session_rhythm_signals_for_event(
-    group_id: int,
-    event: dict[str, Any],
-    text: object,
-    *,
-    bot_participation: bool = False,
-) -> session_rhythm.SessionSignals:
-    clean = text.replace("\x00", "")[:2000] if type(text) is str else ""
-    turn = conversation_turn_signals(clean, is_bot_turn=bot_participation)
-    if turn.is_hostile or turn.is_sensitive:
-        emotional = session_rhythm.EmotionalTemperature.HEATED
-    elif turn.is_joke or turn.is_vent:
-        emotional = session_rhythm.EmotionalTemperature.WARM
-    else:
-        emotional = session_rhythm.EmotionalTemperature.COOL
-    return session_rhythm.SessionSignals(
-        message_length=session_rhythm.classify_message_length(len(clean)),
-        expressiveness=session_rhythm.classify_expressiveness(
-            min(512, sum(char in _SESSION_RHYTHM_PUNCTUATION for char in clean)),
-            _session_rhythm_emoji_count(clean),
-            char_count=len(clean),
-        ),
-        active_speaker_count=_session_rhythm_active_speaker_count(
-            group_id,
-            None if bot_participation else event.get("user_id"),
-        ),
-        emotional_temperature=emotional,
-        topic_fingerprint="" if bot_participation else session_rhythm_topic_fingerprint(clean),
-        serious=bool(
-            not turn.is_joke
-            and _SESSION_RHYTHM_SERIOUS_DISAGREEMENT_RE.search(clean)
-        ),
-        sensitive=turn.is_sensitive,
-        hostile=turn.is_hostile,
-        bot_participation=bot_participation,
-    )
-
-
-def _observe_session_rhythm(
-    group_id: int,
-    event: dict[str, Any],
-    text: object,
-    *,
-    bot_participation: bool = False,
-    now: object | None = None,
-) -> session_rhythm.SessionRhythmState:
-    if not session_rhythm_enabled_for_group(group_id):
-        return session_rhythm.SessionRhythmState()
-    group_key = session_rhythm_group_key(group_id)
-    if not group_key:
-        return session_rhythm.SessionRhythmState()
-    try:
-        state = SESSION_RHYTHM_TRACKER.observe(
-            group_key,
-            session_rhythm_signals_for_event(
-                group_id,
-                event,
-                text,
-                bot_participation=bot_participation,
-            ),
-            now=now,
-        )
-        tracker_data = SESSION_RHYTHM_TRACKER.diagnostics(now=now)
-        if tracker_data.get("healthy") is not True:
-            state = session_rhythm.SessionRhythmState()
-        metrics.set_session_rhythm_summary(
-            enabled=True,
-            state=session_rhythm.state_diagnostics(state),
-            tracker=tracker_data,
-        )
-        metrics.record_session_rhythm("observed")
-        return state
-    except Exception:
-        metrics.record_session_rhythm("error")
-        return session_rhythm.SessionRhythmState()
-
-
-def observe_session_rhythm_event(
-    group_id: int,
-    event: dict[str, Any],
-    text: object,
-    *,
-    now: object | None = None,
-) -> session_rhythm.SessionRhythmState:
-    return _observe_session_rhythm(group_id, event, text, now=now)
-
-
-def session_rhythm_state_for_group(
-    group_id: int | None,
-    *,
-    now: object | None = None,
-) -> session_rhythm.SessionRhythmState:
-    if group_id is None or not session_rhythm_enabled_for_group(group_id):
-        return session_rhythm.SessionRhythmState()
-    group_key = session_rhythm_group_key(group_id)
-    if not group_key:
-        return session_rhythm.SessionRhythmState()
-    try:
-        return SESSION_RHYTHM_TRACKER.snapshot(
-            group_key,
-            now=now,
-        )
-    except Exception:
-        return session_rhythm.SessionRhythmState()
-
-
-def session_rhythm_resolution_for_group(
-    group_id: int | None,
-    brief: conversation_state.ReplyBrief,
-    *,
-    current_text: object = "",
-) -> session_rhythm.SessionResolution:
-    # Exact rollback means more than omitting the card: disabled Phase 6 must
-    # not rewrite the Phase-5 ReplyBrief either.
-    if group_id is None or not session_rhythm_enabled_for_group(group_id):
-        return session_rhythm.resolve_session_style(
-            session_rhythm.SessionRhythmState(),
-            brief,
-        )
-    explicit_detail = None
-    if type(current_text) is str and current_text:
-        try:
-            preferences = dict(style_learning.extract_explicit_user_preferences(
-                current_text,
-                eligible=True,
-                policy=STYLE_LEARNING_POLICY,
-            ))
-            explicit_detail = {
-                "fragment": conversation_state.DetailLevel.FRAGMENT,
-                "one_sentence": conversation_state.DetailLevel.ONE_SENTENCE,
-                "short_explanation": conversation_state.DetailLevel.SHORT_EXPLANATION,
-            }.get(preferences.get("answer_detail"))
-        except Exception:
-            explicit_detail = None
-    return session_rhythm.resolve_session_style(
-        session_rhythm_state_for_group(group_id),
-        brief,
-        explicit_detail=explicit_detail,
-    )
-
-
-def session_rhythm_proactive_block_for_group(
-    group_id: int | None,
-) -> session_rhythm.ProactiveBlockReason:
-    return session_rhythm.proactive_block_for_state(session_rhythm_state_for_group(group_id))
-
-
 _AMBIGUOUS_FOLLOWUP_RE = re.compile(
     r"^(?:这个|那个|哪个|哪一个|谁|多少|然后|接着|今天|昨天|明天|咋办|怎么办)"
     r"(?:的)?(?:呢|啊|呀|吗|么)?[?？]?$"
@@ -2386,12 +1894,6 @@ def remember_bot_reply(group_id: int | None, text: str, self_id: Any = None, *, 
     if group_id is None or not text:
         return
     bot_id = str(self_id or BOT_QQ or "3975680980")
-    _observe_session_rhythm(
-        group_id,
-        {"user_id": bot_id, "self_id": bot_id},
-        text,
-        bot_participation=True,
-    )
     remember_message_item(
         group_id,
         context_store.make_bot_reply_item(text, bot_id=bot_id, max_chars=CONTEXT_MAX_CHARS_PER_MESSAGE,
@@ -2442,26 +1944,7 @@ def mark_repeated_bot_wording_for_human_message(group_id: int | None, item: dict
         item["annotation"] = "疑似复读/引用 Esti 旧回复，不一定是新事实或新主体"
 
 
-def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -> None:
-    learning_text = item.get("text_without_ocr") or item.get("text") or ""
-    text_for_command_check = str(learning_text or "")
-    is_command = (
-        is_context_command(text_for_command_check)
-        or is_jrrp_command(text_for_command_check)
-        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check) or draw_command.is_draw_command(text_for_command_check) or fun_commands.parse_text(text_for_command_check) is not None)
-    )
-    self_learning.collect_learning_sample(
-        group_id,
-        learning_text,
-        group_config_dir=GROUP_CONFIG_DIR,
-        config=SELF_LEARNING_CONFIG,
-        is_bot=False,
-        is_command=is_command,
-        on_error=lambda exc: log({"type": "self_learning_collect_error", "error": type(exc).__name__}),
-    )
-
-
-def _style_learning_private_directory_safe(path: Path) -> bool:
+def _memory_private_directory_safe(path: Path) -> bool:
     try:
         absolute = path.absolute()
         current = Path(absolute.anchor)
@@ -2478,21 +1961,21 @@ def _style_learning_private_directory_safe(path: Path) -> bool:
         return False
 
 
-def _style_learning_secret() -> bytes:
+def _memory_speaker_secret() -> bytes:
     """Load or create one private local HMAC key without exposing its path/value."""
-    global _STYLE_LEARNING_SPEAKER_SECRET
-    if _STYLE_LEARNING_SPEAKER_SECRET is not None:
-        return _STYLE_LEARNING_SPEAKER_SECRET
-    with _STYLE_LEARNING_SPEAKER_SECRET_LOCK:
-        if _STYLE_LEARNING_SPEAKER_SECRET is not None:
-            return _STYLE_LEARNING_SPEAKER_SECRET
-        configured = os.getenv("STYLE_LEARNING_SPEAKER_SECRET", "").encode("utf-8")
+    global _MEMORY_SPEAKER_SECRET
+    if _MEMORY_SPEAKER_SECRET is not None:
+        return _MEMORY_SPEAKER_SECRET
+    with _MEMORY_SPEAKER_SECRET_LOCK:
+        if _MEMORY_SPEAKER_SECRET is not None:
+            return _MEMORY_SPEAKER_SECRET
+        configured = os.getenv("MEMORY_SPEAKER_SECRET", "").encode("utf-8")
         if len(configured) >= 16:
-            _STYLE_LEARNING_SPEAKER_SECRET = hashlib.sha256(configured).digest()
-            return _STYLE_LEARNING_SPEAKER_SECRET
-        filename = ".style_learning_speaker_key"
+            _MEMORY_SPEAKER_SECRET = hashlib.sha256(configured).digest()
+            return _MEMORY_SPEAKER_SECRET
+        filename = ".memory_speaker_key"
         try:
-            if not _style_learning_private_directory_safe(GROUP_CONFIG_DIR):
+            if not _memory_private_directory_safe(GROUP_CONFIG_DIR):
                 raise OSError("unsafe storage")
             GROUP_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
             directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -2541,52 +2024,10 @@ def _style_learning_secret() -> bytes:
                         os.close(descriptor)
             finally:
                 os.close(directory_fd)
-            _STYLE_LEARNING_SPEAKER_SECRET = hashlib.sha256(stored[:128]).digest() if len(stored) >= 16 else b""
+            _MEMORY_SPEAKER_SECRET = hashlib.sha256(stored[:128]).digest() if len(stored) >= 16 else b""
         except Exception:
-            _STYLE_LEARNING_SPEAKER_SECRET = b""
-        return _STYLE_LEARNING_SPEAKER_SECRET
-
-
-def style_learning_speaker_key(group_id: object, user_id: object) -> str:
-    """Create a one-way, per-group unlinkable speaker key."""
-    if type(group_id) is not int or group_id <= 0:
-        return ""
-    if type(user_id) is int and 0 < user_id < 10**32:
-        user_scalar = str(user_id)
-    elif (
-        type(user_id) is str
-        and user_id.isascii()
-        and user_id.isdigit()
-        and 1 <= len(user_id) <= 32
-        and not user_id.startswith("0")
-    ):
-        user_scalar = user_id
-    else:
-        return ""
-    secret = _style_learning_secret()
-    if len(secret) < 16:
-        return ""
-    payload = f"qq-hermes-style-v1\0{group_id}\0{user_scalar}".encode("ascii")
-    return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
-
-
-def feedback_opaque_key(group_id: object, namespace: str, value: object = "") -> str:
-    """Mint one group-scoped opaque feedback key without retaining its input."""
-    if type(group_id) is not int or group_id <= 0 or namespace not in {
-        "group", "event", "reply", "delete", "token", "fallback_reply", "guard",
-    }:
-        return ""
-    if type(value) is int and 0 <= value < 10**64:
-        scalar = str(value)
-    elif type(value) is str and len(value) <= 128 and not re.search(r"[\x00-\x1f\x7f]", value):
-        scalar = value
-    else:
-        return ""
-    secret = _style_learning_secret()
-    if len(secret) < 16:
-        return ""
-    payload = f"qq-hermes-feedback-v1\0{group_id}\0{namespace}\0{scalar}".encode("utf-8")
-    return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
+            _MEMORY_SPEAKER_SECRET = b""
+        return _MEMORY_SPEAKER_SECRET
 
 
 def _background_fact_observer(fields: dict[str, object]) -> None:
@@ -2604,7 +2045,7 @@ def background_fact_service_runtime() -> background_facts_service.BackgroundFact
     with _BACKGROUND_FACT_LOCK:
         if _BACKGROUND_FACT_SERVICE is not None:
             return _BACKGROUND_FACT_SERVICE
-        secret = _style_learning_secret()
+        secret = _memory_speaker_secret()
         if len(secret) < 16:
             raise RuntimeError("background fact key unavailable")
         policy = background_facts_service.BackgroundFactPolicy(
@@ -2903,7 +2344,7 @@ def episodic_memory_service_runtime() -> episodic_memory_service.EpisodicMemoryS
     with _EPISODIC_MEMORY_LOCK:
         if _EPISODIC_MEMORY_SERVICE is not None:
             return _EPISODIC_MEMORY_SERVICE
-        secret = _style_learning_secret()
+        secret = _memory_speaker_secret()
         if len(secret) < 16:
             raise RuntimeError("episodic memory key unavailable")
         settings = EPISODIC_MEMORY_SETTINGS
@@ -3159,788 +2600,6 @@ def background_fact_context_for_prompt(
         return ""
 
 
-def feedback_mode_for_group(group_id: object) -> style_learning.FeedbackMode:
-    try:
-        mode = STYLE_LEARNING_SERVICE.feedback_mode_for_group(group_id)
-    except Exception:
-        return style_learning.FeedbackMode.DISABLED
-    return mode if type(mode) is style_learning.FeedbackMode else style_learning.FeedbackMode.DISABLED
-
-
-def style_application_trace(
-    *,
-    group_card: object,
-    user_card: object,
-    session_card: object,
-    route: str,
-    user_key: str,
-    guard_reason: str = "none",
-    guard_action: str = "none",
-) -> style_learning.StyleApplicationTrace:
-    group_features = (
-        group_card.applied_features
-        if type(group_card) is style_learning.StyleCard and group_card.active
-        else ()
-    )
-    user_preferences = ()
-    if (
-        type(user_card) is style_learning.UserStyleCard
-        and user_card.active
-        and user_card.current_override_count == 0
-    ):
-        user_preferences = tuple(
-            (name, style_learning.trace_user_value(name, value))
-            for name, value in user_card.preferences
-        )
-    session_bands = (
-        session_card.bands
-        if type(session_card) is session_rhythm.SessionStyleCard and session_card.active
-        else ()
-    )
-    try:
-        return style_learning.StyleApplicationTrace(
-            group_features=group_features,
-            user_preferences=user_preferences,
-            session_bands=session_bands,
-            guard_reason=guard_reason,
-            guard_action=guard_action,
-            route="proactive" if route == "proactive" else "direct",
-            user_key=user_key if route != "proactive" else "",
-        )
-    except Exception:
-        return style_learning.StyleApplicationTrace(
-            route="proactive" if route == "proactive" else "direct",
-            user_key=user_key if route != "proactive" and len(user_key) == 32 else ("0" * 32 if route != "proactive" else ""),
-        )
-
-
-def _record_feedback_status(
-    status: object,
-    mode: style_learning.FeedbackMode,
-    signal: style_learning.FeedbackSignalKind = style_learning.FeedbackSignalKind.NONE,
-) -> None:
-    normalized = status if type(status) is str and status in _feedback_counters else "error"
-    _feedback_counters[normalized] = min(2**31 - 1, _feedback_counters.get(normalized, 0) + 1)
-    runtime_stat(
-        "feedback_learning",
-        status=normalized,
-        mode=mode.value if type(mode) is style_learning.FeedbackMode else "observe",
-        signal=signal.value if type(signal) is style_learning.FeedbackSignalKind else "none",
-    )
-    try:
-        metrics.record_feedback_learning(normalized, mode.value, signal.value)
-        pending = PENDING_FEEDBACK_TRACKER.diagnostics()
-        metrics.set_feedback_learning_summary(
-            pending=pending.get("pending_count", 0),
-            expired=pending.get("expired_count", 0),
-            dropped=max(
-                int(pending.get("capacity_drop_count") or 0),
-                int(_feedback_counters.get("dropped") or 0),
-            ),
-            tasks=len(_feedback_learning_workers),
-        )
-    except Exception:
-        return
-
-
-def schedule_feedback_update(
-    group_id: int,
-    *,
-    event_key: str,
-    speaker_key: str,
-    signal: style_learning.FeedbackSignal,
-    trace: style_learning.StyleApplicationTrace,
-) -> str:
-    mode = feedback_mode_for_group(group_id)
-    if mode is style_learning.FeedbackMode.DISABLED:
-        _record_feedback_status("disabled", mode, signal.kind)
-        return "disabled"
-    if (
-        type(event_key) is not str
-        or len(event_key) != 32
-        or type(signal) is not style_learning.FeedbackSignal
-        or type(trace) is not style_learning.StyleApplicationTrace
-    ):
-        _record_feedback_status("error", mode)
-        return "error"
-    if len(_feedback_learning_workers) >= FEEDBACK_LEARNING_MAX_PENDING_TASKS:
-        _record_feedback_status("busy", mode, signal.kind)
-        return "busy"
-
-    try:
-        worker = asyncio.create_task(
-            asyncio.to_thread(
-                STYLE_LEARNING_SERVICE.process_feedback,
-                group_id,
-                event_key=event_key,
-                speaker_key=speaker_key,
-                signal=signal,
-                trace=trace,
-            )
-        )
-    except Exception:
-        _record_feedback_status("error", mode, signal.kind)
-        return "error"
-    _feedback_learning_workers.add(worker)
-
-    def worker_done(done: asyncio.Task) -> None:
-        _feedback_learning_workers.discard(done)
-        try:
-            result = done.result()
-        except BaseException:
-            _record_feedback_status("error", mode, signal.kind)
-            return
-        status = result.status.value if type(result) is style_learning.FeedbackResult else "error"
-        _record_feedback_status(status, mode, signal.kind)
-        if type(result) is style_learning.FeedbackResult:
-            try:
-                metrics.record_feedback_repair_bucket(result.repair_streak_bucket)
-            except Exception:
-                pass
-        if type(result) is style_learning.FeedbackResult and result.applied_count:
-            _style_learning_dirty_groups.add(group_id)
-            _style_learning_card_cache.pop(group_id, None)
-            _style_learning_card_cached_at.pop(group_id, None)
-            if trace.user_key:
-                _user_style_dirty_keys.add((group_id, trace.user_key))
-                cache_key = (group_id, trace.user_key)
-                _user_style_card_cache.pop(cache_key, None)
-                _user_style_card_cached_at.pop(cache_key, None)
-
-    worker.add_done_callback(worker_done)
-
-    async def watch_timeout() -> None:
-        try:
-            await asyncio.wait_for(
-                asyncio.shield(worker),
-                timeout=FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS,
-            )
-        except asyncio.TimeoutError:
-            _record_feedback_status("error", mode, signal.kind)
-        except BaseException:
-            return
-
-    try:
-        watcher = asyncio.create_task(watch_timeout())
-    except Exception:
-        worker.cancel()
-        _record_feedback_status("error", mode, signal.kind)
-        return "error"
-    _feedback_learning_tasks.add(watcher)
-    watcher.add_done_callback(lambda done: _feedback_learning_tasks.discard(done))
-    _record_feedback_status("queued", mode, signal.kind)
-    return "queued"
-
-
-async def wait_feedback_learning_tasks(*, timeout_seconds: float | None = None) -> None:
-    tasks = list(_feedback_learning_tasks | _feedback_learning_workers)
-    if not tasks:
-        return
-    timeout = FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS if timeout_seconds is None else max(0.01, float(timeout_seconds))
-    gathered = asyncio.gather(*tasks, return_exceptions=True)
-    try:
-        await asyncio.wait_for(asyncio.shield(gathered), timeout=timeout)
-    except asyncio.TimeoutError:
-        for task in list(_feedback_learning_tasks):
-            if not task.done():
-                task.cancel()
-        await asyncio.gather(*list(_feedback_learning_tasks), return_exceptions=True)
-
-
-def feedback_reply_id_from_send_result(data: object) -> str:
-    if type(data) is not dict:
-        return ""
-    nested = data.get("data")
-    candidates = (nested.get("message_id"), nested.get("id")) if type(nested) is dict else ()
-    for value in (*candidates, data.get("message_id")):
-        if type(value) is int and 0 <= value < 10**64:
-            return str(value)
-        if type(value) is str and value.isascii() and value.isdigit() and 1 <= len(value) <= 64:
-            return value
-    return ""
-
-
-def register_sent_feedback_interaction(
-    group_id: int,
-    *,
-    user_id: object,
-    data: object,
-    trace: object,
-    outbound_text: object,
-) -> bool:
-    mode = feedback_mode_for_group(group_id)
-    if mode is style_learning.FeedbackMode.DISABLED or type(trace) is not style_learning.StyleApplicationTrace:
-        return False
-    group_key = feedback_opaque_key(group_id, "group")
-    raw_reply_id = feedback_reply_id_from_send_result(data)
-    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id) if raw_reply_id else feedback_opaque_key(
-        group_id, "fallback_reply", os.urandom(16).hex(),
-    )
-    user_key = style_learning_speaker_key(group_id, user_id) if trace.route == "direct" else ""
-    if not group_key or not reply_key or (trace.route == "direct" and not user_key):
-        _record_feedback_status("dropped", mode)
-        return False
-    if trace.route == "direct" and trace.user_key != user_key:
-        trace = replace(trace, user_key=user_key)
-    current = time.monotonic()
-    try:
-        pending = style_learning.PendingInteraction(group_key, reply_key, trace, current)
-    except Exception:
-        _record_feedback_status("dropped", mode)
-        return False
-    if not PENDING_FEEDBACK_TRACKER.add(pending, now=current):
-        _record_feedback_status("dropped", mode)
-        return False
-    token_keys = tuple(
-        feedback_opaque_key(group_id, "token", f"{kind}:{token}")
-        for kind, token in style_learning.approved_tokens_in_text(outbound_text)
-    )
-    BOT_ORIGIN_LEDGER.mark_bot_origin(group_key, tuple(key for key in token_keys if key), now=current)
-    return True
-
-
-_FEEDBACK_TOPIC_CHANGE_RE = re.compile(r"(?:换个话题|说别的|另外一件事|题外话|不说这个了)")
-
-
-def feedback_reply_id_from_event(event: object) -> str:
-    if type(event) is not dict:
-        return ""
-    message = event.get("message")
-    if type(message) is not list:
-        return ""
-    for segment in message[:32]:
-        if type(segment) is not dict or segment.get("type") != "reply":
-            continue
-        data = segment.get("data")
-        if type(data) is not dict:
-            continue
-        value = onebot.reply_segment_message_id(data)
-        if type(value) is str and value:
-            return value[:128]
-    return ""
-
-
-def schedule_feedback_for_inbound_event(
-    group_id: int,
-    event: dict[str, Any],
-    user_text: str,
-    *,
-    direct_to_bot: bool,
-) -> str:
-    mode = feedback_mode_for_group(group_id)
-    if mode is style_learning.FeedbackMode.DISABLED:
-        return "disabled"
-    if type(event) is not dict or type(user_text) is not str or type(direct_to_bot) is not bool:
-        _record_feedback_status("unrelated", mode)
-        return "unrelated"
-    group_key = feedback_opaque_key(group_id, "group")
-    speaker_key = style_learning_speaker_key(group_id, event.get("user_id"))
-    raw_reply_id = feedback_reply_id_from_event(event)
-    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id) if raw_reply_id else ""
-    raw_event_id = message_id_from_event(event)
-    event_key = feedback_opaque_key(group_id, "event", raw_event_id) if raw_event_id not in (None, "") else ""
-    if not group_key or not speaker_key or not event_key or (not reply_key and not direct_to_bot):
-        _record_feedback_status("unrelated", mode)
-        return "unrelated"
-    pending = PENDING_FEEDBACK_TRACKER.match(
-        group_key=group_key,
-        speaker_key=speaker_key,
-        reply_key=reply_key,
-    )
-    if type(pending) is not style_learning.PendingInteraction:
-        _record_feedback_status("unrelated", mode)
-        return "unrelated"
-    trace = pending.trace
-    if trace.route == "direct" and trace.user_key and trace.user_key != speaker_key:
-        try:
-            trace = replace(trace, user_preferences=())
-        except Exception:
-            _record_feedback_status("error", mode)
-            return "error"
-    flags = style_learning.text_feedback_flags(user_text)
-    topic_change = bool(type(user_text) is str and _FEEDBACK_TOPIC_CHANGE_RE.search(user_text[:320]))
-    try:
-        canonical = style_learning.CanonicalFeedbackEvent(
-            kind=style_learning.FeedbackEventKind.REPLY if reply_key else style_learning.FeedbackEventKind.DIRECT,
-            group_key=group_key,
-            speaker_key=speaker_key,
-            reply_key=reply_key,
-            direct_to_bot=bool(direct_to_bot),
-            reply_to_bot=bool(reply_key),
-            same_topic=bool(reply_key and not topic_change),
-            explicit_approval=bool(flags.get("explicit_approval")),
-            positive_continuation=bool(flags.get("positive_continuation")),
-            positive_quote=bool(reply_key and flags.get("explicit_approval")),
-            explicit_correction=bool(flags.get("explicit_correction")),
-            rejected_preferences=flags.get("rejected_preferences") if type(flags.get("rejected_preferences")) is tuple else (),
-            laughter=bool(flags.get("laughter")),
-            acknowledgement=bool(flags.get("acknowledgement")),
-            immediate_followup=True,
-            topic_change=topic_change,
-            continued_activity=not direct_to_bot and not reply_key,
-        )
-    except Exception:
-        _record_feedback_status("error", mode)
-        return "error"
-    signal = style_learning.classify_feedback(canonical)
-    if signal.kind is style_learning.FeedbackSignalKind.NONE:
-        _record_feedback_status("ignored", mode)
-        return "ignored"
-    return schedule_feedback_update(
-        group_id,
-        event_key=event_key,
-        speaker_key=speaker_key,
-        signal=signal,
-        trace=trace,
-    )
-
-
-def schedule_feedback_for_delete_notice(event: dict[str, Any]) -> str:
-    group_id = required_group_id_from_event(event)
-    if not group_access_enabled(group_id):
-        return "unrelated"
-    mode = feedback_mode_for_group(group_id)
-    if mode is style_learning.FeedbackMode.DISABLED:
-        return "disabled"
-    raw_reply_id = event.get("message_id")
-    group_key = feedback_opaque_key(group_id, "group")
-    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id)
-    event_key = feedback_opaque_key(group_id, "delete", raw_reply_id)
-    if not group_key or not reply_key or not event_key:
-        return "unrelated"
-    pending = PENDING_FEEDBACK_TRACKER.match(group_key=group_key, reply_key=reply_key)
-    if type(pending) is not style_learning.PendingInteraction:
-        _record_feedback_status("unrelated", mode)
-        return "unrelated"
-    canonical = style_learning.CanonicalFeedbackEvent(
-        kind=style_learning.FeedbackEventKind.DELETE,
-        group_key=group_key,
-        reply_key=reply_key,
-        deleted=True,
-    )
-    signal = style_learning.classify_feedback(canonical)
-    return schedule_feedback_update(
-        group_id,
-        event_key=event_key,
-        speaker_key="",
-        signal=signal,
-        trace=pending.trace,
-    )
-
-
-def _record_style_learning_status(status: object, mode: style_learning.LearningMode) -> None:
-    normalized = status if type(status) is str and status in _style_learning_counters else "error"
-    _style_learning_counters[normalized] = min(2**31 - 1, _style_learning_counters.get(normalized, 0) + 1)
-    try:
-        metrics.record_style_learning(
-            normalized,
-            mode.value if type(mode) is style_learning.LearningMode else style_learning.LearningMode.OBSERVE.value,
-        )
-    except Exception:
-        return
-
-
-def _record_user_style_status(status: object, mode: style_learning.LearningMode) -> None:
-    normalized = status if type(status) is str and status in _user_style_counters else "error"
-    _user_style_counters[normalized] = min(2**31 - 1, _user_style_counters.get(normalized, 0) + 1)
-    try:
-        metrics.record_user_style_learning(
-            normalized,
-            mode.value if type(mode) is style_learning.LearningMode else style_learning.LearningMode.OBSERVE.value,
-        )
-    except Exception:
-        return
-
-
-def schedule_style_learning_for_item(
-    group_id: int,
-    item: dict[str, Any],
-    *,
-    is_bot: bool = False,
-    observation: style_learning.FeatureObservation | None = None,
-) -> str:
-    """Queue bounded aggregate learning without delaying the message path."""
-    try:
-        mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
-        if type(mode) is not style_learning.LearningMode:
-            raise TypeError("invalid learning mode")
-    except Exception:
-        _record_style_learning_status("error", style_learning.LearningMode.OBSERVE)
-        return "error"
-    if mode is style_learning.LearningMode.DISABLED:
-        _record_style_learning_status("disabled", mode)
-        return "disabled"
-    if type(is_bot) is not bool or is_bot or type(item) is not dict:
-        _record_style_learning_status("filtered", mode)
-        return "filtered"
-    message = item.get("text_without_ocr") or item.get("text")
-    if type(message) is not str:
-        _record_style_learning_status("filtered", mode)
-        return "filtered"
-    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message) or fun_commands.parse_text(message) is not None):
-        _record_style_learning_status("filtered", mode)
-        return "filtered"
-    speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
-    if not speaker_key:
-        _record_style_learning_status("filtered", mode)
-        return "filtered"
-    if len(_style_learning_tasks) >= STYLE_LEARNING_MAX_PENDING_TASKS:
-        _record_style_learning_status("busy", mode)
-        return "busy"
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        _record_style_learning_status("busy", mode)
-        return "busy"
-
-    async def run_observation() -> tuple[style_learning.IngestionResult, style_learning.StyleCard | None]:
-        function = STYLE_LEARNING_SERVICE.observe_observation if type(observation) is style_learning.FeatureObservation else STYLE_LEARNING_SERVICE.observe
-        keyword = {"observation": observation} if type(observation) is style_learning.FeatureObservation else {"message": message}
-        result = await asyncio.wait_for(
-            asyncio.to_thread(
-                function,
-                group_id,
-                speaker_key=speaker_key,
-                **keyword,
-            ),
-            timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-        )
-        card = None
-        if result.status == "stored" and mode is style_learning.LearningMode.INJECT:
-            card = await asyncio.wait_for(
-                asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
-                timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-            )
-        return result, card
-
-    try:
-        task = loop.create_task(run_observation())
-    except Exception:
-        _record_style_learning_status("error", mode)
-        return "error"
-    _style_learning_tasks.add(task)
-
-    def finished(done: asyncio.Task) -> None:
-        _style_learning_tasks.discard(done)
-        try:
-            result, card = done.result()
-            _record_style_learning_status(result.status, mode)
-            if result.status == "stored":
-                _style_learning_dirty_groups.add(group_id)
-            if type(card) is style_learning.StyleCard:
-                if card.active:
-                    _style_learning_card_cache[group_id] = card
-                    _style_learning_card_cached_at[group_id] = time.monotonic()
-                else:
-                    _style_learning_card_cache.pop(group_id, None)
-                    _style_learning_card_cached_at.pop(group_id, None)
-        except BaseException:
-            _record_style_learning_status("error", mode)
-
-    task.add_done_callback(finished)
-    _record_style_learning_status("queued", mode)
-    return "queued"
-
-
-def style_observation_without_bot_echo(
-    group_id: int,
-    user_id: object,
-    message: object,
-) -> style_learning.FeatureObservation | None:
-    try:
-        observation = style_learning.extract_style_observation(message, policy=STYLE_LEARNING_POLICY)
-    except Exception:
-        return None
-    if type(observation) is not style_learning.FeatureObservation:
-        return None
-    feedback_mode = feedback_mode_for_group(group_id)
-    if feedback_mode is style_learning.FeedbackMode.DISABLED:
-        return observation
-    group_key = feedback_opaque_key(group_id, "group")
-    speaker_key = style_learning_speaker_key(group_id, user_id)
-    if not group_key or not speaker_key:
-        return observation
-    held_address: set[str] = set()
-    held_discourse: set[str] = set()
-    for kind, token in (
-        *(('address', item) for item in observation.address_tokens),
-        *(('discourse', item) for item in observation.discourse_tokens),
-    ):
-        token_key = feedback_opaque_key(group_id, "token", f"{kind}:{token}")
-        status = BOT_ORIGIN_LEDGER.observe_human(group_key, speaker_key, token_key)
-        if status == "held":
-            (held_address if kind == "address" else held_discourse).add(token)
-            _record_feedback_status("echo_held", feedback_mode)
-        elif status == "adopted":
-            _record_feedback_status("echo_adopted", feedback_mode)
-    if feedback_mode is style_learning.FeedbackMode.OBSERVE:
-        return observation
-    try:
-        return style_learning.FeatureObservation(
-            features=observation.features,
-            address_tokens=tuple(token for token in observation.address_tokens if token not in held_address),
-            discourse_tokens=tuple(token for token in observation.discourse_tokens if token not in held_discourse),
-        )
-    except Exception:
-        return None
-
-
-def schedule_user_style_learning_for_event(
-    group_id: int,
-    event: dict[str, Any],
-    message: str,
-) -> str:
-    """Queue profile updates only for a direct interaction with Esti."""
-    try:
-        mode = STYLE_LEARNING_SERVICE.user_mode_for_group(group_id)
-        if type(mode) is not style_learning.LearningMode:
-            raise TypeError("invalid user style mode")
-    except Exception:
-        _record_user_style_status("error", style_learning.LearningMode.OBSERVE)
-        return "error"
-    if mode is style_learning.LearningMode.DISABLED:
-        _record_user_style_status("disabled", mode)
-        return "disabled"
-    if (
-        type(group_id) is not int
-        or not group_access_enabled(group_id)
-        or type(event) is not dict
-        or group_id_from_event(event) != group_id
-        or type(message) is not str
-        or str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
-        or not should_trigger_direct_reply(event)
-        or is_context_command(message)
-        or is_jrrp_command(message)
-        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message) or fun_commands.parse_text(message) is not None)
-    ):
-        _record_user_style_status("filtered", mode)
-        return "filtered"
-    speaker_key = style_learning_speaker_key(group_id, event.get("user_id"))
-    if not speaker_key:
-        _record_user_style_status("filtered", mode)
-        return "filtered"
-    if len(_style_learning_tasks) >= STYLE_LEARNING_MAX_PENDING_TASKS:
-        _record_user_style_status("busy", mode)
-        return "busy"
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        _record_user_style_status("busy", mode)
-        return "busy"
-
-    async def run_observation() -> tuple[style_learning.IngestionResult, style_learning.UserStyleCard | None]:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(
-                STYLE_LEARNING_SERVICE.observe_user,
-                group_id,
-                speaker_key=speaker_key,
-                message=message,
-                eligible=True,
-            ),
-            timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-        )
-        card = None
-        if result.status == "stored" and mode is style_learning.LearningMode.INJECT:
-            card = await asyncio.wait_for(
-                asyncio.to_thread(
-                    STYLE_LEARNING_SERVICE.user_style_card,
-                    group_id,
-                    speaker_key=speaker_key,
-                    eligible=True,
-                ),
-                timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-            )
-        return result, card
-
-    try:
-        task = loop.create_task(run_observation())
-    except Exception:
-        _record_user_style_status("error", mode)
-        return "error"
-    _style_learning_tasks.add(task)
-    cache_key = (group_id, speaker_key)
-
-    def finished(done: asyncio.Task) -> None:
-        _style_learning_tasks.discard(done)
-        try:
-            result, card = done.result()
-            _record_user_style_status(result.status, mode)
-            if result.status == "stored":
-                _user_style_dirty_keys.add(cache_key)
-            if type(card) is style_learning.UserStyleCard:
-                if card.active and card.qualified_signal_count:
-                    _user_style_card_cache[cache_key] = card
-                    _user_style_card_cached_at[cache_key] = time.monotonic()
-                else:
-                    _user_style_card_cache.pop(cache_key, None)
-                    _user_style_card_cached_at.pop(cache_key, None)
-        except BaseException:
-            _record_user_style_status("error", mode)
-
-    task.add_done_callback(finished)
-    _record_user_style_status("queued", mode)
-    return "queued"
-
-
-async def wait_style_learning_tasks(*, timeout_seconds: float | None = None) -> None:
-    tasks = list(_style_learning_tasks)
-    if tasks:
-        timeout = (
-            STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS + 0.5
-            if timeout_seconds is None
-            else max(0.0, min(30.0, float(timeout_seconds)))
-        )
-        done, pending = await asyncio.wait(tasks, timeout=timeout)
-        for task in pending:
-            task.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
-        if done:
-            await asyncio.gather(*done, return_exceptions=True)
-        await asyncio.sleep(0)
-    dirty_groups = list(_style_learning_dirty_groups)
-    for group_id in dirty_groups:
-        try:
-            if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is style_learning.LearningMode.INJECT:
-                card = await asyncio.wait_for(
-                    asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
-                    timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-                )
-                if type(card) is style_learning.StyleCard:
-                    if card.active:
-                        _style_learning_card_cache[group_id] = card
-                        _style_learning_card_cached_at[group_id] = time.monotonic()
-                    else:
-                        _style_learning_card_cache.pop(group_id, None)
-                        _style_learning_card_cached_at.pop(group_id, None)
-        except Exception:
-            _record_style_learning_status("error", style_learning.LearningMode.INJECT)
-        _style_learning_dirty_groups.discard(group_id)
-    dirty_users = list(_user_style_dirty_keys)
-    for group_id, speaker_key in dirty_users:
-        try:
-            if STYLE_LEARNING_SERVICE.user_mode_for_group(group_id) is style_learning.LearningMode.INJECT:
-                card = await asyncio.wait_for(
-                    asyncio.to_thread(
-                        STYLE_LEARNING_SERVICE.user_style_card,
-                        group_id,
-                        speaker_key=speaker_key,
-                        eligible=True,
-                    ),
-                    timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-                )
-                cache_key = (group_id, speaker_key)
-                if type(card) is style_learning.UserStyleCard and card.active and card.qualified_signal_count:
-                    _user_style_card_cache[cache_key] = card
-                    _user_style_card_cached_at[cache_key] = time.monotonic()
-                else:
-                    _user_style_card_cache.pop(cache_key, None)
-                    _user_style_card_cached_at.pop(cache_key, None)
-        except Exception:
-            _record_user_style_status("error", style_learning.LearningMode.INJECT)
-        _user_style_dirty_keys.discard((group_id, speaker_key))
-
-
-def style_learning_card_object_for_prompt(group_id: int | None) -> style_learning.StyleCard:
-    if type(group_id) is not int:
-        return style_learning.StyleCard()
-    try:
-        mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
-    except Exception:
-        _record_style_learning_status("error", style_learning.LearningMode.OBSERVE)
-        return style_learning.StyleCard()
-    if mode is not style_learning.LearningMode.INJECT:
-        return style_learning.StyleCard()
-    card = _style_learning_card_cache.get(group_id)
-    cached_at = _style_learning_card_cached_at.get(group_id)
-    if type(cached_at) not in {int, float} or time.monotonic() - float(cached_at) > STYLE_LEARNING_CARD_CACHE_SECONDS:
-        _style_learning_card_cache.pop(group_id, None)
-        _style_learning_card_cached_at.pop(group_id, None)
-        return style_learning.StyleCard()
-    return card if type(card) is style_learning.StyleCard and card.active else style_learning.StyleCard()
-
-
-def style_learning_card_for_prompt(group_id: int | None) -> str:
-    card = style_learning_card_object_for_prompt(group_id)
-    return card.text if card.active else ""
-
-
-def user_style_card_object_for_prompt(
-    group_id: int | None,
-    user_id: object,
-    message: object,
-) -> style_learning.UserStyleCard:
-    """Resolve cached persistent preferences plus transient explicit requests."""
-    if type(group_id) is not int:
-        return style_learning.UserStyleCard()
-    speaker_key = style_learning_speaker_key(group_id, user_id)
-    if not speaker_key:
-        return style_learning.UserStyleCard()
-    cache_key = (group_id, speaker_key)
-    base_card = None
-    try:
-        mode = STYLE_LEARNING_SERVICE.user_mode_for_group(group_id)
-    except Exception:
-        _record_user_style_status("error", style_learning.LearningMode.OBSERVE)
-        mode = style_learning.LearningMode.OBSERVE
-    if mode is style_learning.LearningMode.INJECT:
-        cached_at = _user_style_card_cached_at.get(cache_key)
-        if type(cached_at) in {int, float} and time.monotonic() - float(cached_at) <= STYLE_LEARNING_CARD_CACHE_SECONDS:
-            candidate = _user_style_card_cache.get(cache_key)
-            if type(candidate) is style_learning.UserStyleCard and candidate.active:
-                base_card = candidate
-        else:
-            _user_style_card_cache.pop(cache_key, None)
-            _user_style_card_cached_at.pop(cache_key, None)
-    try:
-        card = STYLE_LEARNING_SERVICE.user_style_card(
-            group_id,
-            speaker_key=speaker_key,
-            current_message=message,
-            eligible=True,
-            persistent_card=base_card,
-            load_persistent=False,
-        )
-    except Exception:
-        _record_user_style_status("error", mode)
-        return style_learning.UserStyleCard()
-    return card if type(card) is style_learning.UserStyleCard and card.active else style_learning.UserStyleCard()
-
-
-def user_style_card_for_prompt(group_id: int | None, user_id: object, message: object) -> str:
-    card = user_style_card_object_for_prompt(group_id, user_id, message)
-    return card.text if card.active else ""
-
-
-async def warm_style_learning_cards() -> None:
-    """Warm qualified inject-mode cards before accepting traffic."""
-    for group_id in sorted(ALLOWED_GROUP_IDS):
-        try:
-            if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is style_learning.LearningMode.INJECT:
-                card = await asyncio.wait_for(
-                    asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
-                    timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-                )
-                if type(card) is style_learning.StyleCard and card.active:
-                    _style_learning_card_cache[group_id] = card
-                    _style_learning_card_cached_at[group_id] = time.monotonic()
-        except Exception:
-            _record_style_learning_status("error", style_learning.LearningMode.INJECT)
-        try:
-            if STYLE_LEARNING_SERVICE.user_mode_for_group(group_id) is style_learning.LearningMode.INJECT:
-                warmed = await asyncio.wait_for(
-                    asyncio.to_thread(STYLE_LEARNING_SERVICE.warm_user_style_cards, group_id),
-                    timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
-                )
-                for speaker_key, card in warmed:
-                    if type(speaker_key) is str and type(card) is style_learning.UserStyleCard and card.active:
-                        cache_key = (group_id, speaker_key)
-                        _user_style_card_cache[cache_key] = card
-                        _user_style_card_cached_at[cache_key] = time.monotonic()
-        except Exception:
-            _record_user_style_status("error", style_learning.LearningMode.INJECT)
-
-
 def remember_message(event: dict[str, Any], text_override: str | None = None, *, text_without_ocr: str | None = None, ocr_text_nonpersistent: bool = False) -> dict[str, Any] | None:
     """记录允许群最近消息，供被 @ 时作为上下文。"""
     if event.get("post_type") != "message" or event.get("message_type") != "group":
@@ -3987,10 +2646,7 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
         item["real_at_bot"] = is_at_me(event)
     mark_repeated_bot_wording_for_human_message(group_id, item)
     remember_message_item(group_id, item)
-    collect_self_learning_sample_for_item(group_id, item)
     is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
-    observation = None if is_bot_message else style_observation_without_bot_echo(group_id, event.get("user_id"), item.get("text_without_ocr") or item.get("text"))
-    schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message, observation=observation)
     if ATMOSPHERE_SETTINGS.enabled and not ATMOSPHERE_SETTINGS.send_enabled and not is_bot_message:
         atmosphere_runtime().notify(group_id, {"group_id": group_id,
             "message_id": message_id_from_event(event), "user_id": event.get("user_id"),
@@ -4155,24 +2811,6 @@ def proactive_block_reason(state: dict[str, Any], now: float, group_id: int | No
     )
 
 
-def apply_session_rhythm_proactive_clamp(
-    group_id: int,
-    result: dict[str, Any],
-) -> dict[str, Any]:
-    """Session rhythm may suppress a candidate but can never raise its score."""
-    if not result.get("should_trigger") or not session_rhythm_enabled_for_group(group_id):
-        return result
-    reason = session_rhythm_proactive_block_for_group(group_id)
-    if reason is session_rhythm.ProactiveBlockReason.NONE:
-        return result
-    clamped = dict(result)
-    clamped["should_trigger"] = False
-    clamped["blocked"] = "session_rhythm"
-    clamped["session_rhythm_blocked"] = True
-    metrics.record_session_rhythm("blocked")
-    return clamped
-
-
 def update_proactive_score(event: dict[str, Any], now: float | None = None, group_id: int | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     if group_id is None:
@@ -4191,7 +2829,7 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
 
     activity = proactive_add_recent_activity(group_id, event, text, now)
     _legacy_add, reasons = proactive_message_score(text, group_id)
-    result = proactive.update_score_core(
+    return proactive.update_score_core(
         state,
         activity=activity,
         reasons=reasons,
@@ -4203,7 +2841,6 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
         topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
         light_keywords=PROACTIVE_LIGHT_KEYWORDS,
     )
-    return apply_session_rhythm_proactive_clamp(group_id, result)
 
 
 def proactive_revalidation_reasons(reasons: list[Any] | None) -> list[str]:
@@ -4221,7 +2858,7 @@ def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], no
     now = time.time() if now is None else now
     state = proactive_state_for_group(group_id)
     blocked = proactive_block_reason(state, now, group_id)
-    result = proactive.update_score_core(
+    return proactive.update_score_core(
         state,
         activity=proactive_current_activity(group_id, now),
         reasons=proactive_revalidation_reasons(proactive_data.get("reasons")),
@@ -4233,7 +2870,6 @@ def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], no
         topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
         light_keywords=PROACTIVE_LIGHT_KEYWORDS,
     )
-    return apply_session_rhythm_proactive_clamp(group_id, result)
 
 
 def mark_proactive_replied(group_id: int, now: float | None = None) -> None:
@@ -4263,16 +2899,6 @@ def mark_event_seen(event: dict[str, Any]) -> bool:
 
 def is_at_me(event: dict[str, Any]) -> bool:
     return onebot.is_at_me(event, bot_qq=BOT_QQ)
-
-
-def self_learning_context_for_prompt(group_id: int | None = None) -> str:
-    return self_learning.learning_context_for_prompt(
-        group_id,
-        target_group_id=TARGET_GROUP_ID,
-        group_config_dir=GROUP_CONFIG_DIR,
-        config=SELF_LEARNING_CONFIG,
-        on_error=lambda exc: log({"type": "self_learning_prompt_error", "error": type(exc).__name__}),
-    )
 
 
 def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) -> dict[str, Any]:
@@ -4440,41 +3066,37 @@ def speech_scope_permits(group_id: int | None) -> bool:
     return SPEECH_EXPERIMENT_GROUP_IDS is None or group_id in SPEECH_EXPERIMENT_GROUP_IDS
 
 
-def speech_intent_active(event: dict[str, Any]) -> bool:
-    return bool(SPEECH_INTENT_ENABLED and speech_scope_permits(group_id_from_event(event, default=None))
+def speech_gate_active(event: dict[str, Any]) -> bool:
+    return bool(SPEECH_GATE_ENABLED and speech_scope_permits(group_id_from_event(event, default=None))
                 and direct_reply_actions_active(event))
 
 
-def speech_gate_active(event: dict[str, Any]) -> bool:
-    return bool(SPEECH_GATE_ENABLED and speech_intent_active(event))
+def speech_group_hash(group_id: int) -> str:
+    return runtime_stats.safe_hash(group_id, salt=RUNTIME_STATS_USER_HASH_SALT)
 
 
 def record_speech_opt_out(group_id: int, kind: str) -> None:
     name = "speech_opt_out_" + kind
-    fields = {"group_hash": speech_feedback_group_hash(group_id), "count": 1}
+    fields = {"group_hash": speech_group_hash(group_id), "count": 1}
     increment_runtime_counter(name)
     runtime_stat(name, **fields)
     log({"type": name, **fields})
 
 
 def speech_opt_out_blocks(event: dict[str, Any], *, own_until: float | None = None) -> bool:
-    if not speech_intent_active(event) or is_at_me(event):
+    if not speech_gate_active(event) or is_at_me(event):
         return False
     group_id = group_id_from_event(event)
-    if not SPEECH_EXIT_STATE.active(speech_feedback_group_hash(group_id), now=time.time(), own_until=own_until):
+    if not SPEECH_EXIT_STATE.active(speech_group_hash(group_id), now=time.time(), own_until=own_until):
         return False
     record_speech_opt_out(group_id, "skip")
     return True
 
 
 def resume_speech_on_at(event: dict[str, Any]) -> None:
-    if (speech_intent_active(event) and is_at_me(event)
+    if (speech_gate_active(event) and is_at_me(event)
             and str(event.get("user_id") or "") != str(event.get("self_id") or BOT_QQ)):
-        SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(group_id_from_event(event)), now=time.time())
-
-
-def speech_probe_active(group_id: int | None) -> bool:
-    return bool(REACTION_EVENT_PROBE_ENABLED and speech_scope_permits(group_id))
+        SPEECH_EXIT_STATE.clear(speech_group_hash(group_id_from_event(event)), now=time.time())
 
 
 def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> None:
@@ -4484,66 +3106,6 @@ def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> Non
     increment_runtime_counter(name if decision.enter else "speech_gate_" + decision.kind + "_silent")
     runtime_stat(name, **fields)
     log({"type": name, **fields})
-
-
-def _observe_speech_probe(callback: Callable, *args, **kwargs) -> None:
-    try:
-        callback(*args, **kwargs)
-    except Exception:
-        # Passive diagnostics cannot fail a reply or start another one.
-        _runtime_counters["speech_feedback_errors"] = int(_runtime_counters.get("speech_feedback_errors", 0)) + 1
-
-
-def speech_feedback_group_hash(group_id: int) -> str:
-    return runtime_stats.safe_hash(group_id, salt=RUNTIME_STATS_USER_HASH_SALT)
-
-
-def speech_feedback_reply_key(group_id: int, message_id: str) -> str:
-    return runtime_stats.safe_hash(f"{group_id}:{message_id}", salt=RUNTIME_STATS_USER_HASH_SALT, length=32) if message_id else ""
-
-
-def observe_speech_sent(group_id: int, data: dict, *, stance: str, spontaneous: bool) -> None:
-    if not speech_probe_active(group_id) or not send_group_msg_succeeded(data):
-        return
-    reply_key = speech_feedback_reply_key(group_id, chat_archive.outbound_message_id(data))
-    SPEECH_FEEDBACK_PROBE.sent(speech_feedback_group_hash(group_id), reply_key,
-        now=time.time(), stance=stance, spontaneous=spontaneous)
-
-
-def observe_speech_reaction(event: dict) -> None:
-    counts = onebot.reaction_counts(event)
-    group_id = required_group_id_from_event(event)
-    if not counts or group_id is None or not group_access_enabled(group_id) or not speech_probe_active(group_id):
-        return
-    group_hash = speech_feedback_group_hash(group_id)
-    matched = SPEECH_FEEDBACK_PROBE.reaction(group_hash,
-        speech_feedback_reply_key(group_id, str(message_id_from_event(event) or "")), counts, now=time.time())
-    runtime_stat("speech_reaction", group_hash=group_hash, matched=matched, count=1)
-
-
-def observe_speech_feedback_inbound(group_id: int, event: dict) -> None:
-    if not speech_probe_active(group_id):
-        return
-    if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
-        return
-    segments = message_content.segments(event.get("message"))
-    text = "".join(str(seg.get("data", {}).get("text") or "") for seg in segments if seg.get("type") == "text" and isinstance(seg.get("data"), dict))
-    if any(seg.get("type") not in {"text", "reply", "at"} for seg in segments):
-        text = ""
-    group_hash = speech_feedback_group_hash(group_id)
-    kind = SPEECH_FEEDBACK_PROBE.inbound(group_hash, text,
-        reply_key=speech_feedback_reply_key(group_id, feedback_reply_id_from_event(event)), now=time.time())
-    if kind:
-        runtime_stat("speech_feedback", group_hash=group_hash, kind=kind, count=1)
-
-
-def speech_feedback_report(group_id: int, limit: int = 20) -> dict:
-    active = speech_probe_active(group_id)
-    owner = SPEECH_FEEDBACK_PROBE if active else speech_feedback.Probe()
-    report = owner.review(speech_feedback_group_hash(group_id), now=time.time(), limit=limit)
-    return {**report, "enabled": REACTION_EVENT_PROBE_ENABLED, "active": active, "process_local": True,
-            "errors": max(0, int(_runtime_counters.get("speech_feedback_errors", 0))),
-            "reaction_status": report["reaction_status"] if active else "disabled"}
 
 
 def reply_action_targets_for_event(event: dict[str, Any], text: str = "") -> reply_actions.Targets:
@@ -4702,12 +3264,6 @@ def build_prompt(
         fact_mode=fact_mode,
     )
     reply_brief = reply_decision.brief
-    session_resolution = session_rhythm_resolution_for_group(
-        group_id,
-        reply_brief,
-        current_text=clipped,
-    )
-    reply_brief = session_resolution.brief
     background_context = background_fact_context_for_prompt(
         event,
         clipped,
@@ -4741,7 +3297,6 @@ def build_prompt(
             else conversation_state.style_guidance_for(reply_brief)
         ),
         media_context=media_context,
-        learning_context=self_learning_context_for_prompt(group_id),
         background_context=background_context,
         episodic_context=episodic_context_for_prompt(event, clipped),
         external_search_context=external_search_context,
@@ -4759,23 +3314,11 @@ def build_prompt(
     identity_context = speaker_identity_context_for_prompt(group_id)
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
-    group_style_card = style_learning.StyleCard()
-    user_style_card = style_learning.UserStyleCard()
-    if live_renderer == "social_v2":
-        group_style_card = style_learning_card_object_for_prompt(group_id)
-        user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
     if live_renderer == "transcript_v1":
         rendered, voice_context, public_records, visible_history = render_direct_transcript_prompt(
             event, user_text, prompt_kwargs, accounts, information_view=True)
     elif live_renderer == "social_v2":
-        rendered = prompt_service.build_rendered_chat_social_v2(
-            **prompt_kwargs,
-            group_style_card=group_style_card.text if group_style_card.active else "",
-            user_style_card=user_style_card.text if user_style_card.active else "",
-            session_style_card=(
-                session_resolution.card.text if session_resolution.card.active else ""
-            ),
-        )
+        rendered = prompt_service.build_rendered_chat_social_v2(**prompt_kwargs)
     elif live_renderer == "envelope":
         rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
     else:
@@ -4785,15 +3328,6 @@ def build_prompt(
         # This builds a local DTO only; it makes no model or provider request.
         voice_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
         voice_context = transcript_prompt.voice_for_editor(voice_request, rendered)
-    event.pop("_style_application_trace", None)
-    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
-        event["_style_application_trace"] = style_application_trace(
-            group_card=group_style_card,
-            user_card=user_style_card,
-            session_card=session_resolution.card,
-            route="direct",
-            user_key=style_learning_speaker_key(group_id, user_id),
-        )
     log_prompt_render("direct", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
@@ -4804,7 +3338,7 @@ def build_prompt(
         brief=reply_brief,
         group_id=group_id,
         current_text=clipped,
-        serious_clamp=session_resolution.serious_clamp,
+        serious_clamp=False,
     )
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
         return attach_naturalness_context(
@@ -5239,11 +3773,6 @@ def build_proactive_prompt(
         )
     if type(reply_decision) is not conversation_state.ReplyDecision:
         reply_decision = None
-    session_resolution = (
-        session_rhythm_resolution_for_group(group_id, reply_decision.brief)
-        if reply_decision is not None and reply_decision.brief is not None
-        else None
-    )
     proactive_text = message_to_text(event.get("message"), include_at=False)
     background_context = background_fact_context_for_prompt(
         event,
@@ -5251,6 +3780,7 @@ def build_proactive_prompt(
         route="proactive",
         frame=event.get("_conversation_frame"),
     )
+    effective_brief = reply_decision.brief if reply_decision is not None else None
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -5260,11 +3790,7 @@ def build_proactive_prompt(
         reasons=reasons,
         external_search_context=external_search_context,
         background_context=background_context,
-        reply_brief=(
-            session_resolution.brief
-            if session_resolution is not None
-            else (reply_decision.brief if reply_decision is not None else None)
-        ),
+        reply_brief=effective_brief,
         reply_strategy=live_reply_strategy,
     )
     focus_context = dialogue_focus_context_for_prompt(event, route=dialogue_frame.DialogueRoute.PROACTIVE)
@@ -5276,41 +3802,17 @@ def build_proactive_prompt(
     identity_context = speaker_identity_context_for_prompt(group_id)
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
-    group_style_card = style_learning.StyleCard()
     if live_renderer == "social_v2":
-        group_style_card = style_learning_card_object_for_prompt(group_id)
-        rendered = prompt_service.build_rendered_proactive_social_v2(
-            **prompt_kwargs,
-            group_style_card=group_style_card.text if group_style_card.active else "",
-            session_style_card=(
-                session_resolution.card.text
-                if session_resolution is not None and session_resolution.card.active
-                else ""
-            ),
-        )
+        rendered = prompt_service.build_rendered_proactive_social_v2(**prompt_kwargs)
     elif live_renderer == "envelope":
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
-    event.pop("_style_application_trace", None)
-    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
-        event["_style_application_trace"] = style_application_trace(
-            group_card=group_style_card,
-            user_card=style_learning.UserStyleCard(),
-            session_card=(session_resolution.card if session_resolution is not None else session_rhythm.SessionStyleCard()),
-            route="proactive",
-            user_key="",
-        )
     log_prompt_render("proactive", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
             return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
         return rendered.text
-    effective_brief = (
-        session_resolution.brief
-        if session_resolution is not None
-        else (reply_decision.brief if reply_decision is not None else None)
-    )
     if effective_brief is None:
         return ""
     naturalness_context = naturalness_context_for_reply(
@@ -5318,7 +3820,7 @@ def build_proactive_prompt(
         brief=effective_brief,
         group_id=group_id,
         current_text=message_to_text(event.get("message"), include_at=False),
-        serious_clamp=session_resolution.serious_clamp if session_resolution is not None else False,
+        serious_clamp=False,
     )
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
         return attach_naturalness_context(
@@ -7640,10 +6142,8 @@ def direct_model_timeout_seconds() -> int:
 
 
 def direct_max_output_chars() -> int:
-    if DIRECT_REPLY_COMPRESSION_ENABLED:
-        return 0  # Optional model editing retains its no-truncation contract.
-    # Zero is an intentional no-cap setting, independent of the editor. Never
-    # fall back to the shorter command/proactive presentation limit here.
+    # Zero is an intentional no-cap setting. Never fall back to the shorter
+    # command/proactive presentation limit here.
     return max(0, DIRECT_MAX_OUTPUT_CHARS)
 
 
@@ -7776,9 +6276,6 @@ def run_proactive_reply(
             return ""
         prompt_event["_conversation_reply_decision"] = decision
     prompt = build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context)
-    trace_candidate = prompt_event.get("_style_application_trace")
-    if type(trace_candidate) is style_learning.StyleApplicationTrace:
-        event["_style_application_trace"] = trace_candidate
     raw = generate_text_raw(
         prompt,
         group_id=group_id,
@@ -7989,7 +6486,7 @@ def run_text_http_result(
             max_reply_chars = direct_max_output_chars()
         effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
         if is_direct:
-            effective_max_reply_chars = 0 if DIRECT_REPLY_COMPRESSION_ENABLED else max(0, int(max_reply_chars))
+            effective_max_reply_chars = max(0, int(max_reply_chars))
         else:
             effective_max_reply_chars = (MAX_REPLY_CHARS if max_reply_chars is None
                                          else max(1, int(max_reply_chars or MAX_REPLY_CHARS)))
@@ -8860,19 +7357,8 @@ async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any],
             "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
         })
         return {"ok": False, "replied": False, "trigger": trigger, "error": "send_failed", "response": data}
-    if REACTION_EVENT_PROBE_ENABLED:
-        _observe_speech_probe(observe_speech_sent, group_id, data, stance="unknown", spontaneous=False)
     if remember_context:
         remember_bot_reply(group_id, reply, event.get("self_id"))
-    content_analysis_log(
-        "immediate_reply_sent",
-        group_id,
-        **content_analysis_user_fields(event),
-        trigger=trigger,
-        log_type=log_type,
-        reply=reply_to_analysis_text(reply),
-        extra=extra,
-    )
     mark_user_replied(group_id, event.get("user_id"))
     log({"type": f"{log_type}_reply_sent", "group_id": group_id, "user_id": event.get("user_id"), **extra})
     return {"ok": True, "replied": True, "trigger": trigger, **extra}
@@ -8958,7 +7444,7 @@ def runtime_dialogue_application_context() -> dialogue_frame.ApplicationContext:
         sender_name_from_event=lambda event: _sender_name(event),
         message_id_from_event=lambda event: message_id_from_event(event),
         reply_context_from_event=lambda event: reply_context_from_event(event),
-        segment_type_counts_from_event=lambda event: segment_types_for_analysis(event),
+        segment_type_counts_from_event=lambda event: runtime_stats.segment_type_counts(event.get("message")),
         recent_messages_for_group=lambda group_id: recent_messages_for_group(group_id),
         is_bot_context_item=lambda item: context_store.is_bot_context_item(item),
         is_pending_bot_context_item=lambda item: (
@@ -9064,7 +7550,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop", "speech_consistency_drop"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -9148,7 +7634,7 @@ async def generate_direct_agent_reply(
     shared_accounts = account_roster_for_event(event)
     initial_snapshot = queued_intent.get("_reply_context_snapshot")
     understanding_epoch = _reply_trace_epochs.get(group_id, 0)
-    opt_out_started_at = time.time() if speech_intent_active(event) else None
+    opt_out_started_at = time.time() if speech_gate_active(event) else None
     arrival_records = list(initial_snapshot.messages) if type(initial_snapshot) is reply_actions.ContextSnapshot else list(recent_messages_for_group(group_id))
     arrival_reader = chat_arrivals.Reader(group_id, shared_accounts, arrival_records, reply_actions.message_id(event))
     targets = None
@@ -9549,21 +8035,18 @@ async def generate_direct_agent_reply(
     speak_request = event.get("_speak_command") is True
     if speak_request:
         messages.insert(0, {"role": "system", "content": speak_command.POLICY})
-    intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
-        available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent)))) if not speak_request and speech_intent_active(event) and targets is not None else None
     understanding_state = (turn_understanding.Understanding(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
             and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
-        if not speak_request and (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
+        if not speak_request and (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_gate_active(event)) and targets is not None else None)
     name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
     name_opportunity_decision: speech_gate.GateDecision | None = None
     own_opt_out_until: float | None = None
     def commit_opt_out(minutes: int) -> None:
         nonlocal own_opt_out_until
-        if not speech_intent_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
+        if not speech_gate_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
             return
-        own_opt_out_until = SPEECH_EXIT_STATE.set(speech_feedback_group_hash(group_id), minutes,
+        own_opt_out_until = SPEECH_EXIT_STATE.set(speech_group_hash(group_id), minutes,
             now=time.time(), since=opt_out_started_at)
         if own_opt_out_until is not None:
             record_speech_opt_out(group_id, "set")
@@ -9595,7 +8078,7 @@ async def generate_direct_agent_reply(
             name_entry=is_name_mention(event) or queued_intent.get("_atmosphere_entry") == "ambient",
             view_refs=getattr(prompt, "view_refs", ()),
             view_sources=view_sources,
-            opt_out_enabled=intent_state is not None,
+            opt_out_enabled=speech_gate_active(event),
             send_time_remaining=lambda: (min(
                 SPEECH_SEND_MAX_QUEUE_SECONDS - max(0, runtime_now() - queued_intent.get("_perf_enqueued_at", runtime_now())),
                 SPEECH_SEND_MAX_ANCHOR_SECONDS - max(0, time.time() - (prompt_time.message_timestamp(event.get("time")) or time.time())))
@@ -9608,7 +8091,7 @@ async def generate_direct_agent_reply(
                 and _reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
                 and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
-        intent_state = understanding_state = None
+        understanding_state = None
         tools = [*tools, answer_agent.CALCULATE_TOOL]
     if (DIRECT_SAME_NAME_MODEL and controller_state is not None and is_at_me(event)
             and conversation_view.same_name_authors_visible(controller_state.view_sources, targets)):
@@ -9618,11 +8101,7 @@ async def generate_direct_agent_reply(
             all_routes.remove(preferred)
             all_routes.insert(0, preferred)
             runtime_stat("same_name_model_selected", model=preferred[0]["model"])
-    candidate_review = controller_state is not None and conversation_candidate.reviewed(candidate_stage)
-    consistency_enabled = bool((CONSISTENCY_GUARD_ENABLED and intent_state is not None) or candidate_review)
-    consistency_evidence = []
     def observe_answer(stage, data):
-        nonlocal consistency_evidence
         if stage == "controller_context_budget":
             log({"type": stage, **data})
         if stage == "controller_protocol":
@@ -9633,9 +8112,6 @@ async def generate_direct_agent_reply(
                 tool=name if name in {t["function"]["name"] for t in tools} | text_sending.NAMES else "unknown",
                 round=data.get("round"), duration_ms=data.get("duration_ms"),
                 returned=data.get("returned") is True)
-        if consistency_enabled and stage == "model_round_start":
-            consistency_evidence = [{"role": m.get("role", ""), "content": m.get("content", "")}
-                                    for m in data.get("messages", ())]
         trace_reply_event(event, stage, **data)
     answer_deadline = time.monotonic() + max(1, min(240, DIRECT_AGENT_TIMEOUT_SECONDS))
     context_budget = (CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS if controller_state is not None
@@ -9703,12 +8179,12 @@ async def generate_direct_agent_reply(
     runtime_stat("answer_owner", interaction_id=runtime_interaction_id(event),
         owner="controller" if controller_state is not None else "legacy_understanding" if understanding_state is not None else "native",
         candidate_stage=candidate_stage if controller_state is not None else "",
-        understanding=understanding_state is not None, intent=intent_state is not None)
+        understanding=understanding_state is not None)
     async def package_answer(result):
         nonlocal last_reason
         search_result = research.outcome()
         # A separately generated spoken script becomes the actual candidate body.
-        # It passes the same guard, finalization and consistency review as any reply.
+        # It passes the same guard and finalization as any reply.
         if result.delivery is not None and result.delivery.output_mode == "voice":
             spoken = voice_output.script_text(result.delivery.voice_script)
             written_reason = last_reason
@@ -9719,51 +8195,15 @@ async def generate_direct_agent_reply(
             else:
                 last_reason = written_reason
                 result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=(), voice_translation=""))
-        consistency_fields = {}
-        if consistency_enabled:
-            # Private closure lasts only for this request, through final compression.
-            understanding_copy = (controller_state.expression_context() if candidate_review else
-                                  json.loads(json.dumps(understanding_state.proposal)))
-            intent_copy = ({"point": controller_state.plan.point, "unresolved": controller_state.plan.unresolved,
-                            "action": controller_state.action} if candidate_review else
-                           json.loads(json.dumps(intent_state.proposal)))
-            def sources_available():
-                return ((controller_state.available() if candidate_review else
-                         intent_state.available() and understanding_state.available())
-                        and not queued_intent.get("_trigger_recalled"))
-            def normalize_repair(raw):
-                clean = plain_text_reply(finalize_direct_reply(review_generated_reply(raw)))
-                if (not clean or _direct_output_is_failure_notice(clean)
-                        or background_facts_extractor.contains_authentication_secret(clean)
-                        or not model_output.output_safe_when_guard_unavailable(clean)):
-                    return ""
-                if context is not None:
-                    assessment = _direct_naturalness_assessment(clean, context)
-                    if assessment is not None and not assessment.acceptable:
-                        return ""
-                return clean
-            async def complete_consistency(session, phase, remaining, tokens_left):
-                return await complete(session, [], False, remaining, tokens_left,
-                                      purpose="speech_consistency_" + phase)
-            async def review_consistency(final_body):
-                return await speech_consistency.review(final_body,
-                    understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
-                    deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
-                    context_budget=context_budget,
-                    complete=complete_consistency, available=sources_available, normalize=normalize_repair,
-                    **({"strict_final": True} if candidate_review else {}))
-            consistency_fields = {"_speech_consistency_review": review_consistency,
-                                  "_speech_consistency_available": sources_available}
         return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
                 "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
-                "_answer_model_phase": answer_model_phase, **consistency_fields,
+                "_answer_model_phase": answer_model_phase,
                 **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
                 **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
                 **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
                 **({"_subagent_available": delegation.valid} if delegation is not None else {}),
                 **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
-                    and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
-                **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
+                    and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {})}, search_result
 
     text_turn = queued_intent.get("_text_turn")
     if isinstance(text_turn, text_sending.TextTurn) and action_outputs is not None:
@@ -9803,10 +8243,10 @@ async def generate_direct_agent_reply(
         opportunity=queued_intent.get("_speech_opportunity") is True,
         understanding=understanding_state,
         name_mention_gate=admit_name_mention if name_candidate else None,
-        speech_intent=intent_state,
         controller=controller_state,
+        opt_out_enabled=speech_gate_active(event),
         **({"voice_enabled": True} if voice_output_active(event) else {}),
-        commit_opt_out=commit_opt_out if intent_state is not None or (controller_state is not None and controller_state.opt_out_enabled) else None,
+        commit_opt_out=commit_opt_out if speech_gate_active(event) or (controller_state is not None and controller_state.opt_out_enabled) else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
@@ -9832,11 +8272,8 @@ async def generate_direct_agent_reply(
          "action": "silence" if silent else "speak" if result.text else "failed",
          "rounds": result.rounds, "tool_calls": result.tool_calls, "output_tokens": result.output_tokens,
          "truncated": result.truncated})
-    if result.reason == "silence_no_point":
-        increment_runtime_counter("speech_intent_silence")
-        runtime_stat("speech_intent_silence", count=1)
     search_result = research.outcome()
-    if (result.reason in {"participation_decision_missing", "understanding_source_changed", "speech_intent_source_changed", "controller_source_changed"}
+    if (result.reason in {"participation_decision_missing", "understanding_source_changed", "controller_source_changed"}
             or (targets is not None and not targets.reply_required and result.delivery is None and not result.text)):
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": result.reason}, search_result
@@ -9846,82 +8283,6 @@ async def generate_direct_agent_reply(
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
     return await package_answer(result)
-
-
-async def compress_direct_reply(draft: str, question: str, *, prompt: str, group_id: int,
-                                strong: bool = False, delivery_context: str = "",
-                                trace_event: dict[str, Any] | None = None, model_phase: str = "primary") -> str:
-    """Edit one accepted draft before source cleanup, envelope, storage and send."""
-    if not DIRECT_REPLY_COMPRESSION_ENABLED:
-        return draft
-    config = (second_fallback_text_http_config() if model_phase == "fallback2" else
-              fallback_text_http_config() if model_phase == "fallback" else
-              direct_text_http_config_for_group(group_id, strong=strong))
-    model_phase = "primary" if model_phase == "primary" else "fallback"
-    if not config:
-        return draft
-    context = naturalness_context_from_prompt(prompt, expected_route="direct") if NATURALNESS_GUARD_ENABLED else None
-
-    def accept(raw: str) -> bool:
-        clean = review_generated_reply(raw)
-        if (not clean or _direct_output_is_failure_notice(clean)
-                or background_facts_extractor.contains_authentication_secret(clean)
-                or not model_output.output_safe_when_guard_unavailable(clean)):
-            return False
-        if context is None:
-            return True
-        assessment = _direct_naturalness_assessment(clean, context)
-        return assessment is None or assessment.acceptable or assessment.safe_to_finalize
-
-    started = time.monotonic()
-    voice_context = getattr(prompt, "voice_context", None)
-    editor_skipped = False
-    async def complete_edit(messages, tools, **kwargs):
-        nonlocal editor_skipped
-        gate = primary_chat_gate(config, "direct_reply_compression")
-        lease, skip = gate.acquire() if gate is not None else (None, "")
-        if skip:
-            editor_skipped = True
-            runtime_stat("model_route_skip", purpose="direct_reply_compression", reason=skip)
-            return native_chat.Turn(False, reason="primary_congested", diagnostics={"usage_reported": True})
-        edit_turn = None
-        try:
-            trace_reply_event(trace_event or {}, "editor_model_start", messages=messages, model=config["model"], phase=model_phase)
-            edit_turn = await native_chat.complete(messages, tools, **kwargs)
-        finally:
-            if gate is not None and lease is not None:
-                gate.finish(lease, failed=None if edit_turn is None else model_congestion.congested(
-                    edit_turn.reason, edit_turn.diagnostics.get("http_status")))
-        trace_reply_event(trace_event or {}, "editor_model_result", ok=edit_turn.ok, reason=edit_turn.reason,
-            message=edit_turn.message, diagnostics=edit_turn.diagnostics, output_tokens=edit_turn.output_tokens)
-        return edit_turn
-    try:
-        result = await reply_compression.compress(question, draft,
-            config=model_client.OpenAICompatibleTextConfig(
-                base_url=config["base_url"], model=config["model"], api_key_env=config["api_key_env"],
-                timeout=DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
-                max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS, reasoning_effort="off", usage_phase=model_phase), accept=accept,
-            voice=voice_context, delivery_context=delivery_context,
-            complete=complete_edit)
-    except Exception as exc:
-        trace_reply_event(trace_event or {}, "editor_error", error_type=type(exc).__name__)
-        return draft
-    trace_reply_event(trace_event or {}, "editor_outcome", outcome=result.outcome,
-                      attempted=result.attempted, output_tokens=result.output_tokens)
-    if result.attempted and not editor_skipped:
-        increment_runtime_counter("model_calls")
-        if result.outcome not in {"edited", "unchanged"}:
-            increment_runtime_counter("model_errors")
-        runtime_stat("model_call", purpose="direct_reply_compression", group_id=group_id,
-                     duration_ms=runtime_stats.duration_ms(started), ok=result.outcome in {"edited", "unchanged"},
-                     input_chars=len(question) + len(draft) + (
-                         len(voice_context.persona) + len(voice_context.group_preferences)
-                         if type(voice_context) is conversation_voice.VoiceContext else 0), output_len=len(result.text),
-                     transport="http", phase=model_phase)
-    log({"type": "direct_reply_compression", "outcome": result.outcome,
-         "input_chars": len(draft), "output_chars": len(result.text),
-         "duration_ms": runtime_stats.duration_ms(started), "output_tokens": result.output_tokens})
-    return finalize_direct_reply(result.text)
 
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
@@ -10006,7 +8367,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     }
     trace_current_stage = "context"
     search_result: dict[str, Any] = {}
-    application_trace: style_learning.StyleApplicationTrace | None = None
     if model_actions and queued_intent.get("_trigger_recalled"):
         result = {"ok": True, "replied": False, "ignored": "direct_message_recalled", "trigger": trigger}
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
@@ -10021,28 +8381,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 ignored=outcome.get("ignored", ""), sequence=text_turn.sent_count + 1)
 
     async def deliver_generated(generated, search_result):
-        nonlocal application_trace
         if generated.get("reply") and not generated.get("generation_failed"):
-            if (DIRECT_REPLY_COMPRESSION_ENABLED
-                    and not conversation_candidate.unedited(generated.get("_conversation_candidate_stage", ""))):
-                generated = dict(generated)
-                edit_start = runtime_now()
-                draft = str(generated["reply"])
-                try:
-                    editor_context = ""
-                    if type(generated.get("delivery")) is reply_actions.Delivery and model_actions:
-                        editor_context = reply_actions.editor_context(generated["delivery"], queued_intent["_reply_action_targets"])
-                    generated["reply"] = await compress_direct_reply(draft, prompt_user_text,
-                        prompt=prompt, group_id=group_id, strong=direct_model_strong, delivery_context=editor_context, trace_event=event,
-                        model_phase=generated.get("_answer_model_phase", "primary"))
-                except Exception as exc:
-                    trace_reply_event(event, "editor_error", error_type=type(exc).__name__)
-                trace_reply_event(event, "editor", enabled=True,
-                    before=draft, after=generated["reply"], duration_ms=runtime_elapsed_ms(edit_start))
-            else:
-                # The accepted answer already used the full conversation and
-                # tool results. Do not reinterpret it in a second model session.
-                trace_reply_event(event, "editor", enabled=False, outcome="disabled", duration_ms=0)
+            trace_reply_event(event, "editor", enabled=False, outcome="disabled", duration_ms=0)
         perf["prompt_build_ms"] = prompt_build_ms
         perf["generation_ms"] = generation_ms
         perf["search_ms"] = search_ms
@@ -10077,17 +8417,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         generation_failed = bool(generated.get("generation_failed"))
         trace_reply_event(event, "validation", failed=generation_failed, reason=reason, text=reply,
                           guard_reason=generated.get("guard_reason"), guard_action=generated.get("guard_action"))
-        if application_trace is not None:
-            guard_reason = str(generated.get("guard_reason") or "none")
-            guard_action = str(generated.get("guard_action") or "none")
-            try:
-                application_trace = replace(
-                    application_trace,
-                    guard_reason=guard_reason,
-                    guard_action=guard_action,
-                )
-            except Exception:
-                pass
         if not reply:
             reply = pick_template("model_error", str(group_id or ""))
             reason = reason or "direct_model_empty"
@@ -10132,36 +8461,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             reason = reply_processing.generation_failure_reason(reason or "direct_model_empty")
             reply = direct_failure_notice_for_event(event, reason)
             generation_failed = True
-        consistency_review = generated.get("_speech_consistency_review")
-        if not generation_failed and consistency_review is not None:
-            check_start = runtime_now()
-            checked = await consistency_review(reply)
-            perf["trace_validation_ms"] = perf.get("trace_validation_ms", 0) + runtime_elapsed_ms(check_start)
-            candidate_release = conversation_candidate.reviewed(generated.get("_conversation_candidate_stage", ""))
-            released = (conversation_release.select(reply, checked,
-                available=generated["_speech_consistency_available"], reply_required=is_at_me(event) and (text_turn is None or not text_turn.has_output),
-                normalize=lambda text: plain_text_reply(text).strip()) if candidate_release else None)
-            drop = (not released.text if released is not None else
-                    checked.status == "source_changed" or (checked.status != "consistent" and (not is_at_me(event) or (text_turn is not None and text_turn.has_output))))
-            if released is not None:
-                increment_runtime_counter("conversation_release_" + released.kind)
-                trace_reply_event(event, "conversation_release", kind=released.kind, checks=checked.checks,
-                                  repairs=checked.repairs, duration_ms=runtime_elapsed_ms(check_start))
-            outcome = "drop" if drop else "pass" if checked.status == "consistent" else "obligation_send"
-            increment_runtime_counter("speech_consistency_" + outcome)
-            increment_runtime_counter("speech_consistency_checks", checked.checks)
-            increment_runtime_counter("speech_consistency_repairs", checked.repairs)
-            fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": checked.status, "count": 1}
-            log({"type": "speech_consistency_" + outcome, **fields})
-            runtime_stat("speech_consistency_" + outcome, **fields)
-            if drop:
-                perf["trace_validation_status"], perf["trace_send_status"] = "ok", "skipped"
-                result = {"ok": True, "replied": False, "ignored": "speech_consistency_drop",
-                          "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
-                record_delivery_result(group_id, event, trigger=trigger, result=result,
-                                                  output_len=0, duration_start=start, perf=perf)
-                return result
-            reply = released.text if released is not None else checked.text
         if generation_failed:
             outbound_reply = reply
         elif model_actions and type(delivery) is reply_actions.Delivery:
@@ -10239,13 +8538,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                     record_speech_gate(group_id, send_decision)
                 if not send_decision.enter:
                     return "speech_gate_send"
-            available = generated.get("_speech_consistency_available")
-            if available is not None and not available():
-                increment_runtime_counter("speech_consistency_drop")
-                fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": "source_changed", "count": 1}
-                log({"type": "speech_consistency_drop", **fields})
-                runtime_stat("speech_consistency_drop", **fields)
-                return "speech_consistency_drop"
             if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
                 return "speech_opt_out"
             if opportunity and not is_at_me(event) and not queued_intent.get("_atmosphere_entry"):
@@ -10257,14 +8549,14 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                     queue_seconds=SPEECH_SEND_MAX_QUEUE_SECONDS, anchor_seconds=SPEECH_SEND_MAX_ANCHOR_SECONDS)
                 if reason:
                     increment_runtime_counter("speech_stale_drop_" + reason)
-                    fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": reason, "count": 1}
+                    fields = {"group_hash": speech_group_hash(group_id), "reason": reason, "count": 1}
                     runtime_stat("speech_stale_drop", **fields)
                     log({"type": "speech_stale_drop", **fields})
                     return "speech_stale_drop"
             if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
                 return "speech_opportunity_source_changed"
             return ""
-        send_options = {"before_send": speech_send_check} if text_turn is not None or voice_requested or view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
+        send_options = {"before_send": speech_send_check} if text_turn is not None or voice_requested or view_source_guard or opportunity or (speech_gate_active(event) and not generation_failed) else {}
         if text_turn is not None:
             if text_turn.duplicate(reply):
                 return {"ok": True, "replied": False, "ignored": "duplicate_text"}
@@ -10332,15 +8624,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 trigger=trigger,
                 queue_remaining=reply_queue_size(group_id),
             )
-            content_analysis_log(
-                "direct_reply_suppressed",
-                group_id,
-                **content_analysis_user_fields(event),
-                trigger=trigger,
-                reason="duplicate_outbound",
-                generation_failed=generation_failed,
-                queue_remaining=reply_queue_size(group_id),
-            )
             record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
             return result
         if data.get("error") == "forward_receipt_missing" and is_at_me(event):
@@ -10365,15 +8648,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 "status_code": data.get("status_code") if isinstance(data, dict) else None,
                 "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
             })
-            content_analysis_log(
-                "direct_reply_failed",
-                group_id,
-                **content_analysis_user_fields(event),
-                trigger=trigger,
-                reason="send_failed",
-                generation_failed=generation_failed,
-                queue_remaining=reply_queue_size(group_id),
-            )
             if generation_failed:
                 result = reply_processing.direct_reply_generation_failed_result(
                     trigger=trigger,
@@ -10419,23 +8693,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 failure_notice_sent=True,
                 response=data,
             )
-            content_analysis_log(
-                "direct_reply_sent",
-                group_id,
-                **content_analysis_user_fields(event),
-                trigger=trigger,
-                reply=reply_to_analysis_text(reply),
-                generation_failed=True,
-                failure_notice_sent=True,
-                reason=reason or "direct_model_empty",
-                queue_remaining=reply_queue_size(group_id),
-            )
             record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
             return result
-        if REACTION_EVENT_PROBE_ENABLED:
-            _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"),
-                spontaneous=opportunity and not (queued_intent.get("_speech_name_mention") is True
-                    and generated.get("_speech_name_addressed") is True))
         web_research_status = search_provenance.from_outcome(search_result)
         capsule = evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
         if model_actions:
@@ -10456,49 +8715,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status)
         else:
             replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id)
-        if application_trace is not None:
-            register_sent_feedback_interaction(
-                group_id,
-                user_id=event.get("user_id"),
-                data=data,
-                trace=application_trace,
-                outbound_text=reply_actions.segments(delivery, reply) if voice_audio else outbound_reply,
-            )
-            if application_trace.guard_action == "retry":
-                group_key = feedback_opaque_key(group_id, "group")
-                guard_event_key = feedback_opaque_key(group_id, "guard", message_id_from_event(event))
-                try:
-                    guard_event = style_learning.CanonicalFeedbackEvent(
-                        kind=style_learning.FeedbackEventKind.GUARD,
-                        group_key=group_key,
-                        reply_key=feedback_opaque_key(group_id, "reply", feedback_reply_id_from_send_result(data)),
-                        guard_reason=application_trace.guard_reason,
-                        guard_action="retry",
-                    )
-                    guard_signal = style_learning.classify_feedback(guard_event)
-                except Exception:
-                    guard_signal = style_learning.FeedbackSignal()
-                if guard_event_key and guard_signal.kind is style_learning.FeedbackSignalKind.NATURALNESS_REPAIR:
-                    schedule_feedback_update(
-                        group_id,
-                        event_key=guard_event_key,
-                        speaker_key=application_trace.user_key,
-                        signal=guard_signal,
-                        trace=application_trace,
-                    )
         mark_user_replied(group_id, event.get("user_id"))
         result = reply_processing.direct_reply_success_result(
             trigger=trigger,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        content_analysis_log(
-            "direct_reply_sent",
-            group_id,
-            **content_analysis_user_fields(event),
-            trigger=trigger,
-            reply=reply_to_analysis_text(reply),
-            generation_failed=False,
-            failure_notice_sent=False,
             queue_remaining=reply_queue_size(group_id),
         )
         record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
@@ -10521,15 +8740,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     try:
         if not model_actions:
             remember_bot_pending_reply(group_id, user_text, event.get("self_id"), pending_id=pending_id)
-        content_analysis_log(
-            "direct_generation_start",
-            group_id,
-            **content_analysis_user_fields(event),
-            trigger=trigger,
-            user_text=analysis_log_utils.sanitize_text(user_text, CONTENT_ANALYSIS_MAX_TEXT_CHARS),
-            context=analysis_context_snapshot(group_id),
-            queue_size=reply_queue_size(group_id),
-        )
         prompt_start = runtime_now()
         if OCR_INCLUDE_IN_PROMPT:
             ocr_prompt_wait = await wait_direct_ocr_task(queued_intent, wait_ms=OCR_DIRECT_PROMPT_WAIT_MS)
@@ -10611,9 +8821,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             return {"ok": True, "replied": False, "ignored": "direct_context_changed"}
         trace_reply_event(event, "context", messages=model_client.safe_chat_messages(getattr(prompt, "messages", ())),
                           prompt=str(prompt), media_context=prompt_media_context)
-        trace_candidate = prompt_event.get("_style_application_trace")
-        if type(trace_candidate) is style_learning.StyleApplicationTrace:
-            application_trace = trace_candidate
         # Keep search latency separately observable instead of double-counting it
         # inside prompt construction (OCR wait remains part of prompt_build_ms).
         prompt_build_ms = max(0, runtime_elapsed_ms(prompt_start) - search_ms)
@@ -10761,22 +8968,6 @@ def complete_proactive_skip(
         queue_remaining=reply_queue_size(group_id),
         reason=result_reason,
         blocked=blocked,
-    )
-    analysis_fields: dict[str, Any] = {
-        "score": proactive_data.get("score"),
-        "reasons": proactive_data.get("reasons", []),
-        "direct_name_trigger": proactive_data.get("direct_name_trigger", False),
-        "queue_remaining": reply_queue_size(group_id),
-    }
-    if analysis_reason:
-        analysis_fields["reason"] = analysis_reason
-    if blocked:
-        analysis_fields["blocked"] = blocked
-    content_analysis_log(
-        "proactive_skipped",
-        group_id,
-        **content_analysis_user_fields(event),
-        **analysis_fields,
     )
     record_proactive_runtime_result(
         group_id,
@@ -10929,17 +9120,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             duration_start=start,
             perf=perf,
         )
-    content_analysis_log(
-        "proactive_generation_start",
-        group_id,
-        **content_analysis_user_fields(event),
-        trigger_text=message_to_analysis_text(event, include_at=False),
-        score=proactive.get("score"),
-        reasons=proactive.get("reasons", []),
-        direct_name_trigger=proactive.get("direct_name_trigger", False),
-        context=analysis_context_snapshot(group_id),
-        queue_size=reply_queue_size(group_id),
-    )
     generation_start = runtime_now()
     generation_event = dict(event)
     if type(conversation_frame) is dialogue_frame.ConversationFrame:
@@ -11029,15 +9209,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
                 proactive,
                 queue_remaining=reply_queue_size(group_id),
             )
-            content_analysis_log(
-                "proactive_suppressed",
-                group_id,
-                **content_analysis_user_fields(event),
-                reason="duplicate_outbound",
-                score=proactive.get("score"),
-                reasons=proactive.get("reasons", []),
-                queue_remaining=reply_queue_size(group_id),
-            )
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=True, duration_start=start, perf=perf)
             return result
         if not send_group_msg_succeeded(data):
@@ -11050,44 +9221,14 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
                 "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
             })
             result = reply_processing.proactive_send_failed_result(data)
-            content_analysis_log(
-                "proactive_suppressed",
-                group_id,
-                **content_analysis_user_fields(event),
-                reason="send_failed",
-                score=proactive.get("score"),
-                reasons=proactive.get("reasons", []),
-                queue_remaining=reply_queue_size(group_id),
-            )
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
             return result
         perf["trace_send_status"] = "ok"
-        if REACTION_EVENT_PROBE_ENABLED:
-            _observe_speech_probe(observe_speech_sent, group_id, data, stance="unknown", spontaneous=True)
         remember_bot_reply(group_id, reply, event.get("self_id"))
-        trace_candidate = generation_event.get("_style_application_trace")
-        if type(trace_candidate) is style_learning.StyleApplicationTrace:
-            register_sent_feedback_interaction(
-                group_id,
-                user_id="",
-                data=data,
-                trace=trace_candidate,
-                outbound_text=reply,
-            )
         mark_proactive_replied(group_id)
         log({"type": "proactive_reply_sent", "group_id": group_id, "score": proactive.get("score"), "reasons": proactive.get("reasons", []), "direct_name_trigger": proactive.get("direct_name_trigger", False), "queue_remaining": reply_queue_size(group_id)})
         result = reply_processing.proactive_sent_result(
             proactive,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        content_analysis_log(
-            "proactive_reply_sent",
-            group_id,
-            **content_analysis_user_fields(event),
-            reply=reply_to_analysis_text(reply),
-            score=proactive.get("score"),
-            reasons=proactive.get("reasons", []),
-            direct_name_trigger=proactive.get("direct_name_trigger", False),
             queue_remaining=reply_queue_size(group_id),
         )
         record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
@@ -11348,7 +9489,6 @@ async def app_lifespan(app: FastAPI):
         ONEBOT_REVERSE_WS.on_status = observe_connection
         availability_task = asyncio.create_task(checkpoint_availability())
     try:
-        await warm_style_learning_cards()
         await warm_local_ocr_runtime()
         if EPISODIC_MEMORY_SETTINGS.reconciliation_enabled:
             for group_id in sorted(ALLOWED_GROUP_IDS if EPISODIC_MEMORY_SETTINGS.all_groups else EPISODIC_MEMORY_SETTINGS.allowed_group_ids):
@@ -11405,8 +9545,6 @@ async def app_lifespan(app: FastAPI):
                 timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
             )
         await wait_ocr_semantic_tasks()
-        await wait_feedback_learning_tasks()
-        await wait_style_learning_tasks()
         if _admin_operation_tasks:
             done, pending = await asyncio.wait(tuple(_admin_operation_tasks), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
             for task in pending:
@@ -11467,8 +9605,7 @@ def _reject_duplicate_admin_fields(pairs):
 async def content_safe_admin_body_guard(req: Request, call_next):
     path = str(getattr(getattr(req, "url", None), "path", "") or "")
     guarded = (
-        path.startswith("/admin/style-learning/")
-        or path.startswith("/admin/background-facts")
+        path.startswith("/admin/background-facts")
         or path == "/admin/persona"
         or path.startswith("/admin/persona/")
         or path == "/admin/groups"
@@ -11544,13 +9681,6 @@ _admin_group_thread_locks: dict[int, threading.Lock] = {}
 _admin_group_thread_locks_guard = threading.Lock()
 
 
-def _admin_authorization_source(req: Request) -> style_learning.AuthorizationSource:
-    headers = getattr(req, "headers", {})
-    if bool(BRIDGE_INBOUND_TOKEN) and app_helpers.request_is_authorized(headers, BRIDGE_INBOUND_TOKEN):
-        return style_learning.AuthorizationSource.TOKEN
-    return style_learning.AuthorizationSource.LOCAL
-
-
 def _phase9_group_id(value: object) -> int:
     if not group_access_enabled(value):
         raise HTTPException(status_code=404, detail="unsupported_group")
@@ -11610,98 +9740,6 @@ async def _run_phase9_operation(group_id: int, callback, *, on_complete=None) ->
         raise
     except Exception:
         return "error", None
-
-
-def _invalidate_group_style_caches(group_id: int) -> None:
-    _invalidate_group_style_card_cache(group_id)
-    _invalidate_group_user_style_caches(group_id)
-
-
-def _invalidate_group_user_style_caches(group_id: int) -> None:
-    for cache_key in tuple(key for key in _user_style_card_cache if key[0] == group_id):
-        _invalidate_user_style_cache(group_id, cache_key[1])
-
-
-def _invalidate_group_style_card_cache(group_id: int) -> None:
-    _style_learning_card_cache.pop(group_id, None)
-    _style_learning_card_cached_at.pop(group_id, None)
-    _style_learning_dirty_groups.discard(group_id)
-
-
-def _phase9_group_mutation_completed(group_id: int, value: object) -> None:
-    if value is style_learning.AdminResult.SUCCESS:
-        _invalidate_group_style_caches(group_id)
-
-
-def _phase9_mode_completed(
-    group_id: int,
-    target: style_learning.AdminTarget,
-    value: object,
-) -> None:
-    if value is not style_learning.AdminResult.SUCCESS:
-        return
-    if target is style_learning.AdminTarget.GROUP_MODE:
-        _invalidate_group_style_card_cache(group_id)
-    elif target is style_learning.AdminTarget.USER_MODE:
-        _invalidate_group_user_style_caches(group_id)
-
-
-def _phase9_user_mutation_completed(group_id: int, speaker_key: str, value: object) -> None:
-    if value is style_learning.AdminResult.SUCCESS:
-        _invalidate_user_style_cache(group_id, speaker_key)
-
-
-def _phase9_reset_completed(
-    group_id: int,
-    target: style_learning.AdminTarget,
-    value: object,
-    *,
-    speaker_key: str = "",
-) -> None:
-    if value is not style_learning.AdminResult.SUCCESS:
-        return
-    if target in {style_learning.AdminTarget.FEEDBACK, style_learning.AdminTarget.ALL_LEARNED}:
-        group_key = feedback_opaque_key(group_id, "group")
-        PENDING_FEEDBACK_TRACKER.reset_group(group_key)
-        BOT_ORIGIN_LEDGER.reset_group(group_key)
-    if target is style_learning.AdminTarget.ALL_LEARNED:
-        SESSION_RHYTHM_TRACKER.reset(session_rhythm_group_key(group_id))
-    if target is style_learning.AdminTarget.GROUP_AUTOMATIC:
-        _invalidate_group_style_card_cache(group_id)
-    elif target is style_learning.AdminTarget.USER_PROFILE:
-        _invalidate_user_style_cache(group_id, speaker_key)
-    elif target in {style_learning.AdminTarget.FEEDBACK, style_learning.AdminTarget.ALL_LEARNED}:
-        _invalidate_group_style_caches(group_id)
-
-
-def _phase9_preview_cached_cards(
-    group_id: int,
-    speaker_key: str,
-) -> tuple[style_learning.StyleCard | None, style_learning.UserStyleCard | None]:
-    current = time.monotonic()
-    group_card = None
-    cached_at = _style_learning_card_cached_at.get(group_id)
-    candidate = _style_learning_card_cache.get(group_id)
-    if (
-        type(cached_at) in {int, float}
-        and current - float(cached_at) <= STYLE_LEARNING_CARD_CACHE_SECONDS
-        and type(candidate) is style_learning.StyleCard
-        and candidate.active
-    ):
-        group_card = candidate
-    user_card = None
-    cache_key = (group_id, speaker_key)
-    user_cached_at = _user_style_card_cached_at.get(cache_key)
-    user_candidate = _user_style_card_cache.get(cache_key)
-    if (
-        speaker_key
-        and type(user_cached_at) in {int, float}
-        and current - float(user_cached_at) <= STYLE_LEARNING_CARD_CACHE_SECONDS
-        and type(user_candidate) is style_learning.UserStyleCard
-        and user_candidate.active
-    ):
-        user_card = user_candidate
-    return group_card, user_card
 
 
 def _admin_reply_queue_size_raw(group_id: int, kind: str) -> int:
@@ -11897,7 +9935,6 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
         return admin_memory.memory_summary(
             group_id,
             group_config_dir=GROUP_CONFIG_DIR,
-            config=SELF_LEARNING_CONFIG,
         )
     except Exception as exc:
         return {
@@ -11906,7 +9943,6 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
             "active": 0,
             "disabled": 0,
             "manual": 0,
-            "self_learning": 0,
             "strengthened": 0,
             "content_hidden": True,
             "error": type(exc).__name__,
@@ -11946,170 +9982,6 @@ def _admin_background_fact_summary_for_group(group_id: int) -> dict[str, Any]:
         "identifiers_hidden": True,
         "storage_path_hidden": True,
     }
-
-
-def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
-    try:
-        state = STYLE_LEARNING_SERVICE.diagnostics(group_id)
-        pending = PENDING_FEEDBACK_TRACKER.diagnostics()
-        echo = BOT_ORIGIN_LEDGER.diagnostics()
-        return {
-            "mode": state.get("mode") if state.get("mode") in {"disabled", "observe", "inject"} else "observe",
-            "collection_enabled": bool(state.get("collection_enabled")),
-            "injection_enabled": bool(state.get("injection_enabled")),
-            "schema_version": max(0, _admin_int(state.get("schema_version"), 0)),
-            "healthy": bool(state.get("healthy")),
-            "signal_count": max(0, _admin_int(state.get("signal_count"), 0)),
-            "qualified_count": max(0, _admin_int(state.get("qualified_count"), 0)),
-            "distinct_key_count": max(0, _admin_int(state.get("distinct_key_count"), 0)),
-            "control_count": max(0, _admin_int(state.get("control_count"), 0)),
-            "migration_status": state.get("migration_status") if state.get("migration_status") in {"missing", "migrated", "corrupt", "error"} else "error",
-            "pending_count": len(_style_learning_tasks),
-            "counters": dict(_style_learning_counters),
-            "user_mode": state.get("user_mode") if state.get("user_mode") in {"disabled", "observe", "inject"} else "observe",
-            "user_collection_enabled": bool(state.get("user_collection_enabled")),
-            "user_injection_enabled": bool(state.get("user_injection_enabled")),
-            "user_profile_count": max(0, _admin_int(state.get("user_profile_count"), 0)),
-            "user_qualified_count": max(0, _admin_int(state.get("user_qualified_count"), 0)),
-            "user_control_count": max(0, _admin_int(state.get("user_control_count"), 0)),
-            "user_freshness": {
-                "fresh": max(0, _admin_int(state.get("user_fresh_count"), 0)),
-                "stale": max(0, _admin_int(state.get("user_stale_count"), 0)),
-                "expired": max(0, _admin_int(state.get("user_expired_count"), 0)),
-            },
-            "user_cache_count": len(_user_style_card_cache),
-            "user_counters": dict(_user_style_counters),
-            "feedback": {
-                "mode": state.get("feedback_mode") if state.get("feedback_mode") in {"disabled", "observe", "apply"} else "observe",
-                "apply_enabled": bool(state.get("feedback_apply_enabled")),
-                "healthy": bool(state.get("feedback_healthy", True)) and bool(pending.get("healthy")) and bool(echo.get("healthy")),
-                "aggregate_count": max(0, _admin_int(state.get("feedback_aggregate_count"), 0)),
-                "positive_count": max(0, _admin_int(state.get("feedback_positive_count"), 0)),
-                "negative_count": max(0, _admin_int(state.get("feedback_negative_count"), 0)),
-                "ambiguous_count": max(0, _admin_int(state.get("feedback_ambiguous_count"), 0)),
-                "event_count": max(0, _admin_int(state.get("feedback_event_count"), 0)),
-                "repair_streak_bucket": state.get("feedback_repair_streak_bucket") if state.get("feedback_repair_streak_bucket") in {"none", "one", "repeated", "high"} else "none",
-                "pending_count": max(0, _admin_int(pending.get("pending_count"), 0)),
-                "expired_count": max(0, _admin_int(pending.get("expired_count"), 0)),
-                "drop_count": max(0, _admin_int(pending.get("capacity_drop_count"), 0)),
-                "echo_entry_count": max(0, _admin_int(echo.get("entry_count"), 0)),
-                "echo_held_count": max(0, _admin_int(echo.get("held_count"), 0)),
-                "echo_adopted_count": max(0, _admin_int(echo.get("adopted_count"), 0)),
-                "task_count": len(_feedback_learning_workers),
-                "counters": dict(_feedback_counters),
-                "content_hidden": True,
-            },
-            "content_hidden": True,
-            "speaker_keys_hidden": True,
-            "storage_path_hidden": True,
-        }
-    except Exception:
-        return {
-            "mode": "observe",
-            "collection_enabled": False,
-            "injection_enabled": False,
-            "schema_version": 0,
-            "healthy": False,
-            "signal_count": 0,
-            "qualified_count": 0,
-            "distinct_key_count": 0,
-            "control_count": 0,
-            "migration_status": "error",
-            "pending_count": 0,
-            "counters": dict(_style_learning_counters),
-            "user_mode": "observe",
-            "user_collection_enabled": False,
-            "user_injection_enabled": False,
-            "user_profile_count": 0,
-            "user_qualified_count": 0,
-            "user_control_count": 0,
-            "user_freshness": {"fresh": 0, "stale": 0, "expired": 0},
-            "user_cache_count": 0,
-            "user_counters": dict(_user_style_counters),
-            "feedback": {
-                "mode": "observe", "apply_enabled": False, "healthy": False,
-                "aggregate_count": 0, "positive_count": 0, "negative_count": 0,
-                "ambiguous_count": 0, "event_count": 0, "repair_streak_bucket": "none",
-                "pending_count": 0, "expired_count": 0, "drop_count": 0,
-                "echo_entry_count": 0, "echo_held_count": 0, "echo_adopted_count": 0,
-                "task_count": 0, "counters": dict(_feedback_counters), "content_hidden": True,
-            },
-            "content_hidden": True,
-            "speaker_keys_hidden": True,
-            "storage_path_hidden": True,
-        }
-
-
-def _admin_session_rhythm_summary_for_group(group_id: int) -> dict[str, Any]:
-    enabled = session_rhythm_enabled_for_group(group_id)
-    try:
-        state = session_rhythm_state_for_group(group_id)
-        tracker_data = SESSION_RHYTHM_TRACKER.diagnostics()
-        if tracker_data.get("healthy") is not True:
-            state = session_rhythm.SessionRhythmState()
-        state_data = session_rhythm.state_diagnostics(state)
-        metrics.set_session_rhythm_summary(
-            enabled=enabled,
-            state=state_data,
-            tracker=tracker_data,
-        )
-        return {
-            "enabled": enabled,
-            "global_enabled": SESSION_RHYTHM_ENABLED,
-            "group_override_configured": group_id in SESSION_RHYTHM_ENABLED_BY_GROUP,
-            "active": bool(state_data.get("active")),
-            "tempo": state_data.get("tempo") if state_data.get("tempo") in {"quiet", "steady", "rapid"} else "quiet",
-            "participation": state_data.get("participation") if state_data.get("participation") in {"solo", "small", "crowded"} else "solo",
-            "message_length": state_data.get("message_length") if state_data.get("message_length") in {"short", "normal", "long"} else "normal",
-            "expressiveness": state_data.get("expressiveness") if state_data.get("expressiveness") in {"sparse", "normal", "high"} else "normal",
-            "topic_heat": state_data.get("topic_heat") if state_data.get("topic_heat") in {"cool", "warm", "hot"} else "cool",
-            "emotional_temperature": state_data.get("emotional_temperature") if state_data.get("emotional_temperature") in {"cool", "warm", "heated"} else "cool",
-            "freshness": state_data.get("freshness") if state_data.get("freshness") in {"fresh", "expiring", "expired"} else "expired",
-            "confidence": state_data.get("confidence") if state_data.get("confidence") in {"low", "medium", "high"} else "low",
-            "serious_sensitive_clamp": bool(state_data.get("serious_sensitive_clamp")),
-            "recent_bot_participation": bool(state_data.get("recent_bot_participation")),
-            "observation_count_bucket": state_data.get("observation_count_bucket") if state_data.get("observation_count_bucket") in {"0", "1-4", "5-8", "9+"} else "0",
-            "group_state_count": max(0, _admin_int(tracker_data.get("group_state_count"), 0)),
-            "tracker_observation_count_bucket": tracker_data.get("observation_count_bucket") if tracker_data.get("observation_count_bucket") in {"0", "1-4", "5-8", "9+"} else "0",
-            "expired_count": max(0, _admin_int(tracker_data.get("expired_count"), 0)),
-            "topic_reset_count": max(0, _admin_int(tracker_data.get("topic_reset_count"), 0)),
-            "bounded": True,
-            "persistent": False,
-            "content_hidden": True,
-            "identifiers_hidden": True,
-            "topic_hidden": True,
-            "timestamps_hidden": True,
-            "card_hidden": True,
-        }
-    except Exception:
-        return {
-            "enabled": enabled,
-            "global_enabled": SESSION_RHYTHM_ENABLED,
-            "group_override_configured": group_id in SESSION_RHYTHM_ENABLED_BY_GROUP,
-            "active": False,
-            "tempo": "quiet",
-            "participation": "solo",
-            "message_length": "normal",
-            "expressiveness": "normal",
-            "topic_heat": "cool",
-            "emotional_temperature": "cool",
-            "freshness": "expired",
-            "confidence": "low",
-            "serious_sensitive_clamp": False,
-            "recent_bot_participation": False,
-            "observation_count_bucket": "0",
-            "group_state_count": 0,
-            "tracker_observation_count_bucket": "0",
-            "expired_count": 0,
-            "topic_reset_count": 0,
-            "bounded": True,
-            "persistent": False,
-            "content_hidden": True,
-            "identifiers_hidden": True,
-            "topic_hidden": True,
-            "timestamps_hidden": True,
-            "card_hidden": True,
-        }
 
 
 def _admin_naturalness_guard_summary() -> dict[str, Any]:
@@ -12190,8 +10062,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     selected_event = {"message_type": "group", "group_id": selected_group_id}
     controller_eligible = conversation_controller_active(selected_event)
-    intent_eligible = speech_intent_active(selected_event)
-    understanding_eligible = bool((DIRECT_TURN_UNDERSTANDING_ENABLED or intent_eligible)
+    gate_eligible = speech_gate_active(selected_event)
+    understanding_eligible = bool((DIRECT_TURN_UNDERSTANDING_ENABLED or gate_eligible)
                                  and direct_reply_actions_active(selected_event))
     legacy_active = not controller_eligible
     now = time.time()
@@ -12219,7 +10091,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         context_stats=selected_context_stats,
         max_prompt_chars=MAX_PROMPT_CHARS,
         ocr_enabled=OCR_ENABLED,
-        self_learning_enabled=SELF_LEARNING_ENABLED and SELF_LEARNING_INJECT_ENABLED,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         direct_prompt_total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
         prompt_renderer=PROMPT_RENDERER,
@@ -12247,8 +10118,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     reply_errors = admin_view.build_reply_error_summary(runtime_counters)
     strict_http = True
     primary_http_status = text_http_config_status(primary_text_http_config_for_group(selected_group_id))
-    compression_config = direct_text_http_config_for_group(selected_group_id)
-    direct_http_status = text_http_config_status(compression_config)
+    direct_http_status = text_http_config_status(direct_text_http_config_for_group(selected_group_id))
     fallback_http_status = text_http_config_status(
         fallback_text_http_config(),
         enabled=MODEL_FALLBACK_ENABLED,
@@ -12372,9 +10242,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                               "budget_fallback": True, "auxiliary_model": False,
                               "all_groups": CONVERSATION_VIEW_ALL_GROUPS,
                               "scope_group_count": len(ALLOWED_GROUP_IDS) if CONVERSATION_VIEW_ALL_GROUPS else int(CONVERSATION_VIEW_TEST_GROUP_ID is not None)},
-        "speech_feedback": speech_feedback_report(selected_group_id),
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
-                        "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
+                        "active": bool(SPEECH_GATE_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
                         "scoped": SPEECH_EXPERIMENT_GROUP_IDS is not None,
                         "scope_group_count": len(SPEECH_EXPERIMENT_GROUP_IDS or ()),
                         "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
@@ -12387,17 +10256,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                         "stale_anchor_drops": max(0, int(_runtime_counters.get("speech_stale_drop_anchor_stale", 0))),
                         "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
                         "send_default": SPEECH_GATE_SEND_DEFAULT},
-        "speech_consistency": {"enabled": CONSISTENCY_GUARD_ENABLED,
-                               "active": (conversation_candidate.reviewed(CONVERSATION_CANDIDATE_STAGE) if controller_eligible
-                                          else bool(CONSISTENCY_GUARD_ENABLED and intent_eligible)),
-                               "shared_budget": True, "max_repairs": 1,
-                               "drops": max(0, int(_runtime_counters.get("speech_consistency_drop", 0))),
-                               "obligation_sends": max(0, int(_runtime_counters.get("speech_consistency_obligation_send", 0)))},
-        "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
-                          "eligible": intent_eligible, "active": intent_eligible and legacy_active,
-                          "fallback_only": intent_eligible and controller_eligible,
-                          "request_local": True, "shared_budget": True,
-                          "silence_count": max(0, int(_runtime_counters.get("speech_intent_silence", 0)))},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
                                   "active": bool(DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                   "states": ["speak", "silence"], "model_selects_delivery": True,
@@ -12406,12 +10264,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                                   "separate_classifier": False, "proactive_scope_expanded": False},
         "reply_format": {"mode": "plain_text", "local_conversion": True,
                          "additional_model_calls": False},
-        "direct_reply_compression": {"enabled": DIRECT_REPLY_COMPRESSION_ENABLED,
-                                     "active": bool(DIRECT_REPLY_COMPRESSION_ENABLED and compression_config
-                                                    and direct_http_status.get("ready")
-                                                    and reply_compression.supports_endpoint(compression_config["base_url"])),
-                                     "timeout_seconds": DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
-                                     "model_decides_length": True, "character_cap_active": direct_max_output_chars() > 0},
         "web_search": WEB_SEARCH_RUNTIME.admin_status(),
         "ocr": {
             **ocr_primary,
@@ -12525,8 +10377,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "reply_errors": reply_errors,
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
         "background_facts": _admin_background_fact_summary_for_group(selected_group_id),
-        "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
-        "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "naturalness_guard": _admin_naturalness_guard_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
@@ -12570,16 +10420,6 @@ async def admin_reply_traces(req: Request, group_id: int, limit: int = 20) -> di
     except Exception:
         raise HTTPException(status_code=503, detail="reply_trace_unavailable") from None
     return {"ok": True, "summary": REPLY_TRACE_STORE.summary(), "traces": rows}
-
-
-@app.get("/admin/speech-feedback")
-async def admin_speech_feedback(req: Request, group_id: int, limit: int = 20) -> dict[str, Any]:
-    require_admin_access(req)
-    if not group_access_enabled(group_id):
-        raise HTTPException(status_code=403, detail="group_not_allowed")
-    if not 1 <= limit <= 200:
-        raise HTTPException(status_code=400, detail="invalid_feedback_limit")
-    return speech_feedback_report(group_id, limit)
 
 
 @app.get("/admin/model-usage")
@@ -12694,41 +10534,6 @@ class AdminMemoryStrengthenRequest(BaseModel):
     amount: int = 1
 
 
-class AdminStyleLearningResetRequest(BaseModel):
-    group_id: int | None = None
-    keep_controls: bool = True
-
-
-class AdminUserStyleResetRequest(BaseModel):
-    group_id: int | None = None
-    user_id: int
-    keep_controls: bool = False
-
-
-class AdminUserStyleEnableRequest(BaseModel):
-    group_id: int | None = None
-    user_id: int
-    enabled: bool
-
-
-class AdminUserStyleOverrideRequest(BaseModel):
-    group_id: int | None = None
-    user_id: int
-    preference: str
-    value: str
-    enabled: bool = True
-    pinned: bool = True
-
-
-class AdminFeedbackRequest(BaseModel):
-    group_id: int | None = None
-    action: str
-    target: str = "group"
-    feature_name: str
-    feature_value: str
-    user_id: int | None = None
-
-
 class _StrictAdminModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -12782,63 +10587,6 @@ async def admin_history_recover(req: Request, payload: AdminHistoryRecoveryReque
         schedule_history_index(group_id)
 
 
-class AdminModeRequest(_StrictAdminModel):
-    group_id: int
-    target: Literal["group_mode", "user_mode", "feedback_mode"]
-    mode: Literal["disabled", "observe", "inject", "apply"]
-
-
-class AdminFeatureRequest(_StrictAdminModel):
-    group_id: int
-    action: Literal["pin", "weaken", "disable"]
-    name: str = Field(min_length=1, max_length=40)
-    value: str = Field(min_length=1, max_length=40)
-    step: int = Field(default=1, ge=1, le=10)
-
-
-class AdminUserPreferenceRequest(_StrictAdminModel):
-    group_id: int
-    action: Literal["reinforce_user", "disable_user"]
-    user_id: int
-    name: str = Field(min_length=1, max_length=40)
-    value: str = Field(min_length=1, max_length=40)
-
-
-class AdminLearnedResetRequest(_StrictAdminModel):
-    group_id: int
-    scope: Literal["group_automatic", "user_profile", "feedback", "session", "all_learned"]
-    user_id: int | None = None
-
-
-class AdminExportFeatureModel(_StrictAdminModel):
-    name: str = Field(min_length=1, max_length=40)
-    value: str = Field(min_length=1, max_length=40)
-    pinned: bool
-    disabled: bool
-    weight: Literal["weak", "normal", "strong"]
-
-
-class AdminExportUserModel(_StrictAdminModel):
-    slot: str = Field(pattern=r"^u[1-9][0-9]{0,5}$", max_length=7)
-    name: str = Field(min_length=1, max_length=40)
-    value: str = Field(min_length=1, max_length=40)
-    pinned: bool
-    disabled: bool
-
-
-class AdminRestoreRequest(_StrictAdminModel):
-    group_id: int
-    version: Literal[1]
-    group_mode: Literal["disabled", "observe", "inject"]
-    user_mode: Literal["disabled", "observe", "inject"]
-    feedback_mode: Literal["disabled", "observe", "apply"]
-    features: list[AdminExportFeatureModel] = Field(max_length=64)
-    users: list[AdminExportUserModel] = Field(max_length=256)
-    persona_configured: bool
-    persona_size: Literal["empty", "short", "medium", "long"]
-    snapshot_id: str = Field(pattern=r"^[0-9a-f]{32}$", min_length=32, max_length=32)
-
-
 class AdminPersonaReplaceRequest(_StrictAdminModel):
     group_id: int
     text: str = Field(min_length=1, max_length=4000)
@@ -12846,21 +10594,6 @@ class AdminPersonaReplaceRequest(_StrictAdminModel):
 
 class AdminPersonaResetRequest(_StrictAdminModel):
     group_id: int
-
-
-class AdminPreviewRequest(_StrictAdminModel):
-    group_id: int
-    current_text: str = Field(min_length=1, max_length=600)
-    quoted: bool = False
-    reply_to_bot: bool = False
-    explicit_group_address: bool = False
-    searched: bool = False
-    uncertain: bool = False
-    proactive: bool = False
-    insertion_point: bool = True
-    sensitive: bool = False
-    user_id: int | None = None
-    compiler: Literal["social_v2", "envelope", "legacy"] = "social_v2"
 
 
 class AdminBackgroundFactActionRequest(_StrictAdminModel):
@@ -12879,10 +10612,8 @@ class AdminBackgroundGroupRequest(_StrictAdminModel):
 
 
 for _phase9_model in (
-    AdminModeRequest, AdminFeatureRequest, AdminUserPreferenceRequest,
-    AdminLearnedResetRequest, AdminExportFeatureModel, AdminExportUserModel,
-    AdminRestoreRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest,
-    AdminPreviewRequest, AdminBackgroundFactActionRequest,
+    AdminPersonaReplaceRequest, AdminPersonaResetRequest,
+    AdminBackgroundFactActionRequest,
     AdminBackgroundSubjectDeleteRequest, AdminBackgroundGroupRequest,
 ):
     _phase9_model.model_rebuild(_types_namespace=globals())
@@ -13050,73 +10781,6 @@ def _raise_admin_memory_error(exc: Exception) -> None:
     raise HTTPException(status_code=500, detail="admin memory operation failed") from exc
 
 
-def _sync_style_learning_legacy_controls(group_id: int) -> None:
-    try:
-        STYLE_LEARNING_SERVICE.migrate_group_legacy(
-            group_id,
-            GROUP_CONFIG_DIR / str(group_id) / SELF_LEARNING_DATA_FILENAME,
-        )
-        _style_learning_card_cache.pop(group_id, None)
-        _style_learning_card_cached_at.pop(group_id, None)
-        if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is style_learning.LearningMode.INJECT:
-            card = STYLE_LEARNING_SERVICE.style_card(group_id)
-            if type(card) is style_learning.StyleCard and card.active:
-                _style_learning_card_cache[group_id] = card
-                _style_learning_card_cached_at[group_id] = time.monotonic()
-    except Exception:
-        return
-
-
-@app.post("/admin/feedback")
-async def admin_feedback(req: Request, payload: AdminFeedbackRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    if payload.action not in {"reinforce", "disable"} or payload.target not in {"group", "user"}:
-        raise HTTPException(status_code=400, detail="invalid feedback action")
-    user_key = style_learning_speaker_key(gid, payload.user_id) if payload.target == "user" else ""
-    try:
-        if payload.target == "group":
-            trace = style_learning.StyleApplicationTrace(
-                group_features=((payload.feature_name, payload.feature_value),),
-                route="direct",
-                user_key="0" * 32,
-            )
-        else:
-            if not user_key:
-                raise ValueError("invalid user")
-            trace = style_learning.StyleApplicationTrace(
-                user_preferences=((payload.feature_name, payload.feature_value),),
-                route="direct",
-                user_key=user_key,
-            )
-        canonical = style_learning.CanonicalFeedbackEvent(
-            kind=style_learning.FeedbackEventKind.ADMIN,
-            group_key=feedback_opaque_key(gid, "group"),
-            speaker_key=user_key or ("0" * 32),
-            reply_key="",
-            administrator=True,
-            admin_reinforce=payload.action == "reinforce",
-            admin_disable=payload.action == "disable",
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail="invalid feedback feature") from exc
-    signal = style_learning.classify_feedback(canonical)
-    status = schedule_feedback_update(
-        gid,
-        event_key=feedback_opaque_key(gid, "event", os.urandom(16).hex()),
-        speaker_key=user_key or "",
-        signal=signal,
-        trace=trace,
-    )
-    return {
-        "ok": status == "queued",
-        "status": status if status in {"queued", "disabled", "busy", "error"} else "error",
-        "action": payload.action,
-        "target": payload.target,
-        "content_hidden": True,
-    }
-
-
 @app.get("/admin/memory")
 async def admin_memory_list(req: Request, group_id: int | None = None) -> dict[str, Any]:
     require_admin_access(req)
@@ -13125,7 +10789,6 @@ async def admin_memory_list(req: Request, group_id: int | None = None) -> dict[s
         return admin_memory.list_memory_entries(
             gid,
             group_config_dir=GROUP_CONFIG_DIR,
-            config=SELF_LEARNING_CONFIG,
         )
     except Exception as exc:
         _raise_admin_memory_error(exc)
@@ -13137,16 +10800,13 @@ async def admin_memory_add(req: Request, payload: AdminMemoryAddRequest) -> dict
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        result = admin_memory.add_manual_entry(
+        return admin_memory.add_manual_entry(
             gid,
             entry_type=payload.entry_type,
             text=payload.text,
             weight=payload.weight,
             group_config_dir=GROUP_CONFIG_DIR,
-            config=SELF_LEARNING_CONFIG,
         )
-        _sync_style_learning_legacy_controls(gid)
-        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
@@ -13157,15 +10817,12 @@ async def admin_memory_delete(req: Request, payload: AdminMemoryDeleteRequest) -
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        result = admin_memory.delete_or_disable_entry(
+        return admin_memory.delete_or_disable_entry(
             gid,
             entry_id=payload.entry_id,
             mode=payload.mode,
             group_config_dir=GROUP_CONFIG_DIR,
-            config=SELF_LEARNING_CONFIG,
         )
-        _sync_style_learning_legacy_controls(gid)
-        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
@@ -13176,357 +10833,15 @@ async def admin_memory_strengthen(req: Request, payload: AdminMemoryStrengthenRe
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        result = admin_memory.strengthen_entry(
+        return admin_memory.strengthen_entry(
             gid,
             entry_id=payload.entry_id,
             amount=payload.amount,
             group_config_dir=GROUP_CONFIG_DIR,
-            config=SELF_LEARNING_CONFIG,
         )
-        _sync_style_learning_legacy_controls(gid)
-        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
-
-
-@app.post("/admin/style-learning/backup")
-async def admin_style_learning_backup(req: Request, payload: AdminStyleLearningResetRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    try:
-        ok = STYLE_LEARNING_SERVICE.backup_group(gid)
-    except Exception:
-        ok = False
-    return {"ok": bool(ok), "content_hidden": True}
-
-
-@app.post("/admin/style-learning/reset")
-async def admin_style_learning_reset(req: Request, payload: AdminStyleLearningResetRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    try:
-        ok = STYLE_LEARNING_SERVICE.reset_group(gid, keep_controls=bool(payload.keep_controls))
-    except Exception:
-        ok = False
-    _style_learning_card_cache.pop(gid, None)
-    _style_learning_card_cached_at.pop(gid, None)
-    for cache_key in [key for key in _user_style_card_cache if key[0] == gid]:
-        _user_style_card_cache.pop(cache_key, None)
-        _user_style_card_cached_at.pop(cache_key, None)
-    return {"ok": bool(ok), "controls_preserved": bool(payload.keep_controls), "content_hidden": True}
-
-
-def _admin_user_style_key(group_id: int, user_id: object) -> str:
-    return style_learning_speaker_key(group_id, user_id)
-
-
-def _invalidate_user_style_cache(group_id: int, speaker_key: str) -> None:
-    cache_key = (group_id, speaker_key)
-    _user_style_card_cache.pop(cache_key, None)
-    _user_style_card_cached_at.pop(cache_key, None)
-    _user_style_dirty_keys.discard(cache_key)
-
-
-def _refresh_user_style_cache(group_id: int, speaker_key: str) -> None:
-    _invalidate_user_style_cache(group_id, speaker_key)
-    try:
-        if STYLE_LEARNING_SERVICE.user_mode_for_group(group_id) is not style_learning.LearningMode.INJECT:
-            return
-        card = STYLE_LEARNING_SERVICE.user_style_card(
-            group_id,
-            speaker_key=speaker_key,
-            eligible=True,
-        )
-        if type(card) is style_learning.UserStyleCard and card.active and card.qualified_signal_count:
-            cache_key = (group_id, speaker_key)
-            _user_style_card_cache[cache_key] = card
-            _user_style_card_cached_at[cache_key] = time.monotonic()
-    except Exception:
-        return
-
-
-@app.post("/admin/user-style/reset")
-async def admin_user_style_reset(req: Request, payload: AdminUserStyleResetRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    speaker_key = _admin_user_style_key(gid, payload.user_id)
-    try:
-        ok = bool(speaker_key) and STYLE_LEARNING_SERVICE.reset_user(
-            gid,
-            speaker_key=speaker_key,
-            keep_controls=bool(payload.keep_controls),
-        )
-    except Exception:
-        ok = False
-    if speaker_key:
-        _refresh_user_style_cache(gid, speaker_key)
-    return {"ok": bool(ok), "controls_preserved": bool(payload.keep_controls), "content_hidden": True}
-
-
-@app.post("/admin/user-style/enable")
-async def admin_user_style_enable(req: Request, payload: AdminUserStyleEnableRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    speaker_key = _admin_user_style_key(gid, payload.user_id)
-    try:
-        ok = bool(speaker_key) and STYLE_LEARNING_SERVICE.set_user_enabled(
-            gid,
-            speaker_key=speaker_key,
-            enabled=bool(payload.enabled),
-        )
-    except Exception:
-        ok = False
-    if speaker_key:
-        _refresh_user_style_cache(gid, speaker_key)
-    return {"ok": bool(ok), "enabled": bool(payload.enabled), "content_hidden": True}
-
-
-@app.post("/admin/user-style/override")
-async def admin_user_style_override(req: Request, payload: AdminUserStyleOverrideRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _admin_memory_group_id(payload.group_id)
-    speaker_key = _admin_user_style_key(gid, payload.user_id)
-    try:
-        control = style_learning.UserPreferenceControl(
-            name=payload.preference,
-            value=payload.value,
-            enabled=bool(payload.enabled),
-            pinned=bool(payload.pinned),
-        )
-        ok = bool(speaker_key) and STYLE_LEARNING_SERVICE.set_user_preference_control(
-            gid,
-            speaker_key=speaker_key,
-            control=control,
-        )
-    except Exception:
-        ok = False
-    if speaker_key:
-        _refresh_user_style_cache(gid, speaker_key)
-    return {
-        "ok": bool(ok),
-        "enabled": bool(payload.enabled),
-        "pinned": bool(payload.pinned),
-        "content_hidden": True,
-    }
-
-
-@app.get("/admin/style-learning/summary")
-async def admin_style_summary(req: Request, group_id: int) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(group_id)
-    status, value = await _run_phase9_operation(
-        gid,
-        lambda: (
-            STYLE_LEARNING_SERVICE.admin_summary(gid),
-            PERSONA_ADMIN_SERVICE.summary(gid).to_public(),
-        ),
-    )
-    if (
-        status != "ok"
-        or type(value) is not tuple
-        or len(value) != 2
-        or type(value[0]) is not dict
-        or type(value[1]) is not dict
-    ):
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    summary, persona = value
-    return {"ok": True, **summary, "persona": persona}
-
-
-@app.post("/admin/style-learning/mode")
-async def admin_style_mode(req: Request, payload: AdminModeRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    raise HTTPException(status_code=410, detail="group_modes_removed_use_global_configuration")
-
-
-@app.post("/admin/style-learning/feature")
-async def admin_style_feature(req: Request, payload: AdminFeatureRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    action = style_learning.AdminAction(payload.action)
-    source = _admin_authorization_source(req)
-    status, result = await _run_phase9_operation(
-        gid,
-        lambda: STYLE_LEARNING_SERVICE.mutate_group_feature(
-            gid, action=action, name=payload.name, value=payload.value, step=payload.step,
-            authorization_source=source,
-        ),
-        on_complete=lambda value: (
-            _invalidate_group_style_card_cache(gid)
-            if value is style_learning.AdminResult.SUCCESS
-            else None
-        ),
-    )
-    if status != "ok":
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    if result not in {style_learning.AdminResult.SUCCESS, style_learning.AdminResult.NOT_FOUND, style_learning.AdminResult.CONFLICT}:
-        raise HTTPException(status_code=400, detail="feature_rejected")
-    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": action.value,
-            "target": "group_feature", "result": result.value, "content_hidden": True}
-
-
-@app.post("/admin/style-learning/user")
-async def admin_style_user(req: Request, payload: AdminUserPreferenceRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    speaker_key = style_learning_speaker_key(gid, payload.user_id)
-    if not speaker_key:
-        raise HTTPException(status_code=400, detail="invalid_user")
-    action = style_learning.AdminAction(payload.action)
-    source = _admin_authorization_source(req)
-    status, result = await _run_phase9_operation(
-        gid,
-        lambda: STYLE_LEARNING_SERVICE.mutate_user_preference(
-            gid, action=action, speaker_key=speaker_key, name=payload.name, value=payload.value,
-            authorization_source=source,
-        ),
-        on_complete=lambda value: _phase9_user_mutation_completed(gid, speaker_key, value),
-    )
-    if status != "ok":
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": action.value,
-            "target": "user_preference", "result": result.value, "content_hidden": True}
-
-
-@app.post("/admin/style-learning/reset-v2")
-async def admin_style_reset_v2(req: Request, payload: AdminLearnedResetRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    target = style_learning.AdminTarget(payload.scope)
-    source = _admin_authorization_source(req)
-    speaker_key = ""
-    if target is style_learning.AdminTarget.USER_PROFILE:
-        speaker_key = style_learning_speaker_key(gid, payload.user_id)
-        if not speaker_key:
-            raise HTTPException(status_code=400, detail="invalid_user")
-    if target is style_learning.AdminTarget.SESSION:
-        def reset_session() -> style_learning.AdminResult:
-            group_key = session_rhythm_group_key(gid)
-            state = SESSION_RHYTHM_TRACKER.preview_snapshot(group_key)
-            changed = bool(
-                type(state) is session_rhythm.SessionRhythmState
-                and state.observation_count
-            )
-            audited = STYLE_LEARNING_SERVICE.record_admin_audit(
-                gid, action=style_learning.AdminAction.RESET, target=target,
-                result=style_learning.AdminResult.SUCCESS,
-                authorization_source=source, changed=changed,
-                delta_count=-1 if changed else 0,
-            )
-            if not audited:
-                return style_learning.AdminResult.ERROR
-            SESSION_RHYTHM_TRACKER.reset(group_key)
-            return style_learning.AdminResult.SUCCESS
-
-        status, result = await _run_phase9_operation(
-            gid,
-            reset_session,
-            on_complete=lambda value: _phase9_reset_completed(gid, target, value),
-        )
-        if status != "ok":
-            raise HTTPException(status_code=503, detail=f"admin_{status}")
-    else:
-        status, result = await _run_phase9_operation(
-            gid,
-            lambda: STYLE_LEARNING_SERVICE.reset_admin_scope(
-                gid, target=target, speaker_key=speaker_key,
-                authorization_source=source,
-            ),
-            on_complete=lambda value: _phase9_reset_completed(
-                gid, target, value, speaker_key=speaker_key,
-            ),
-        )
-        if status != "ok":
-            raise HTTPException(status_code=503, detail=f"admin_{status}")
-    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": "reset",
-            "target": target.value, "result": result.value, "content_hidden": True}
-
-
-@app.get("/admin/style-learning/export")
-async def admin_style_export(req: Request, group_id: int) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(group_id)
-    source = _admin_authorization_source(req)
-    status, export = await _run_phase9_operation(
-        gid,
-        lambda: (
-            lambda persona: STYLE_LEARNING_SERVICE.export_configuration(
-                gid, persona_configured=persona.configured, persona_size=persona.size,
-                authorization_source=source,
-            )
-        )(PERSONA_ADMIN_SERVICE.summary(gid)),
-    )
-    if status != "ok" or type(export) is not style_learning.NonContentExport:
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    return {"ok": True, "export": export.to_public(), "content_hidden": True}
-
-
-@app.post("/admin/style-learning/restore")
-async def admin_style_restore(req: Request, payload: AdminRestoreRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    source = _admin_authorization_source(req)
-    try:
-        export = style_learning.NonContentExport(
-            version=payload.version,
-            group_mode=style_learning.LearningMode(payload.group_mode),
-            user_mode=style_learning.LearningMode(payload.user_mode),
-            feedback_mode=style_learning.FeedbackMode(payload.feedback_mode),
-            features=tuple(style_learning.ExportFeature(
-                item.name, item.value, pinned=item.pinned, disabled=item.disabled,
-                weight=style_learning.WeightBand(item.weight),
-            ) for item in payload.features),
-            users=tuple(style_learning.ExportUserPreference(
-                item.slot, item.name, item.value, pinned=item.pinned, disabled=item.disabled,
-            ) for item in payload.users),
-            persona_configured=payload.persona_configured,
-            persona_size=style_learning.PersonaSizeBand(payload.persona_size),
-            snapshot_id=payload.snapshot_id,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail="invalid_export") from exc
-    status, result = await _run_phase9_operation(
-        gid,
-        lambda: STYLE_LEARNING_SERVICE.restore_configuration(
-            gid, export, authorization_source=source,
-        ),
-        on_complete=lambda value: _phase9_group_mutation_completed(gid, value),
-    )
-    if status != "ok":
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    if result is not style_learning.AdminResult.SUCCESS:
-        raise HTTPException(status_code=400, detail="restore_rejected")
-    return {"ok": True, "action": "restore", "target": "configuration", "result": result.value, "content_hidden": True}
-
-
-@app.post("/admin/style-learning/retry-migration")
-async def admin_style_retry_migration(req: Request, payload: AdminPersonaResetRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    source = _admin_authorization_source(req)
-    def retry_migration():
-        state = STYLE_LEARNING_SERVICE.repository_for_group(gid).migration_state()
-        result = (
-            style_learning.AdminResult.SUCCESS
-            if state is style_learning.MigrationState.READY
-            else style_learning.AdminResult.ERROR
-        )
-        audited = STYLE_LEARNING_SERVICE.record_admin_audit(
-            gid, action=style_learning.AdminAction.RETRY_MIGRATION,
-            target=style_learning.AdminTarget.MIGRATION,
-            result=result, authorization_source=source, changed=False,
-        )
-        return state, result if audited else style_learning.AdminResult.ERROR
-
-    status, outcome = await _run_phase9_operation(gid, retry_migration)
-    if status != "ok":
-        raise HTTPException(status_code=503, detail=f"admin_{status}")
-    if type(outcome) is not tuple or len(outcome) != 2:
-        raise HTTPException(status_code=503, detail="admin_error")
-    state, result = outcome
-    return {"ok": result is style_learning.AdminResult.SUCCESS, "migration_state": state.value,
-            "result": result.value, "content_hidden": True}
 
 
 @app.get("/admin/persona")
@@ -13536,7 +10851,7 @@ async def admin_persona_summary(req: Request, group_id: int) -> dict[str, Any]:
     status, summary = await _run_phase9_operation(
         gid, lambda: PERSONA_ADMIN_SERVICE.summary(gid),
     )
-    if status != "ok" or type(summary) is not style_learning.PersonaSummary:
+    if status != "ok" or type(summary) is not persona_service.PersonaSummary:
         raise HTTPException(status_code=503, detail=f"admin_{status}")
     return {"ok": True, **summary.to_public()}
 
@@ -13545,135 +10860,36 @@ async def admin_persona_summary(req: Request, group_id: int) -> dict[str, Any]:
 async def admin_persona_replace(req: Request, payload: AdminPersonaReplaceRequest) -> dict[str, Any]:
     require_admin_access(req)
     gid = _phase9_group_id(payload.group_id)
-    source = _admin_authorization_source(req)
     def replace_persona():
-        def audit_success() -> bool:
-            return STYLE_LEARNING_SERVICE.record_admin_audit(
-                gid, action=style_learning.AdminAction.PERSONA_REPLACE,
-                target=style_learning.AdminTarget.PERSONA,
-                result=style_learning.AdminResult.SUCCESS,
-                authorization_source=source, changed=True, delta_count=1,
-            )
-
-        changed = PERSONA_ADMIN_SERVICE.replace(gid, payload.text, commit=audit_success)
-        if changed:
-            final_result = style_learning.AdminResult.SUCCESS
-        else:
-            audited = STYLE_LEARNING_SERVICE.record_admin_audit(
-                gid, action=style_learning.AdminAction.PERSONA_REPLACE,
-                target=style_learning.AdminTarget.PERSONA,
-                result=style_learning.AdminResult.REJECTED,
-                authorization_source=source, changed=False, delta_count=0,
-            )
-            final_result = (
-                style_learning.AdminResult.REJECTED
-                if audited
-                else style_learning.AdminResult.ERROR
-            )
-        return final_result, PERSONA_ADMIN_SERVICE.summary(gid)
+        changed = PERSONA_ADMIN_SERVICE.replace(gid, payload.text)
+        return changed, PERSONA_ADMIN_SERVICE.summary(gid)
 
     status, outcome = await _run_phase9_operation(gid, replace_persona)
     if status != "ok":
         raise HTTPException(status_code=503, detail=f"admin_{status}")
-    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not style_learning.PersonaSummary:
+    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not persona_service.PersonaSummary:
         raise HTTPException(status_code=503, detail="admin_error")
-    result, summary = outcome
-    if result is style_learning.AdminResult.REJECTED:
+    changed, summary = outcome
+    if not changed:
         raise HTTPException(status_code=400, detail="persona_rejected")
-    if result is not style_learning.AdminResult.SUCCESS:
-        raise HTTPException(status_code=503, detail="admin_error")
-    return {"ok": True, "action": "persona_replace", "result": result.value, **summary.to_public()}
+    return {"ok": True, "action": "persona_replace", "result": "success", **summary.to_public()}
 
 
 @app.post("/admin/persona/reset")
 async def admin_persona_reset(req: Request, payload: AdminPersonaResetRequest) -> dict[str, Any]:
     require_admin_access(req)
     gid = _phase9_group_id(payload.group_id)
-    source = _admin_authorization_source(req)
     def reset_persona():
-        configured = PERSONA_ADMIN_SERVICE.summary(gid).configured
-
-        def audit_success() -> bool:
-            return STYLE_LEARNING_SERVICE.record_admin_audit(
-                gid, action=style_learning.AdminAction.PERSONA_RESET,
-                target=style_learning.AdminTarget.PERSONA,
-                result=style_learning.AdminResult.SUCCESS,
-                authorization_source=source, changed=configured,
-                delta_count=-1 if configured else 0,
-            )
-
-        changed = PERSONA_ADMIN_SERVICE.reset(gid, commit=audit_success)
-        final_result = (
-            style_learning.AdminResult.SUCCESS
-            if changed
-            else style_learning.AdminResult.ERROR
-        )
-        return final_result, PERSONA_ADMIN_SERVICE.summary(gid)
+        changed = PERSONA_ADMIN_SERVICE.reset(gid)
+        return changed, PERSONA_ADMIN_SERVICE.summary(gid)
 
     status, outcome = await _run_phase9_operation(gid, reset_persona)
     if status != "ok":
         raise HTTPException(status_code=503, detail=f"admin_{status}")
-    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not style_learning.PersonaSummary:
+    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not persona_service.PersonaSummary:
         raise HTTPException(status_code=503, detail="admin_error")
-    result, summary = outcome
-    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": "persona_reset", "result": result.value, **summary.to_public()}
-
-
-@app.post("/admin/style-learning/preview")
-async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dict[str, Any]:
-    require_admin_access(req)
-    gid = _phase9_group_id(payload.group_id)
-    try:
-        preview = style_learning.SyntheticPreviewInput(
-            payload.current_text, quoted=payload.quoted, reply_to_bot=payload.reply_to_bot,
-            explicit_group_address=payload.explicit_group_address, searched=payload.searched,
-            uncertain=payload.uncertain, proactive=payload.proactive,
-            insertion_point=payload.insertion_point, sensitive=payload.sensitive,
-            user_identifier=payload.user_id,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail="invalid_preview") from exc
-    speaker_key = style_learning_speaker_key(gid, payload.user_id) if payload.user_id is not None else ""
-    compiler = PROMPT_RENDERER
-    reply_strategy = REPLY_STRATEGY
-    group_style = bool(reply_strategy != "legacy" and STYLE_LEARNING_MODE is style_learning.LearningMode.INJECT)
-    session_style = bool(group_style and session_rhythm_enabled_for_group(gid))
-    user_style = bool(session_style and USER_STYLE_MODE is style_learning.LearningMode.INJECT)
-    state = (
-        SESSION_RHYTHM_TRACKER.preview_snapshot(session_rhythm_group_key(gid))
-        if session_style
-        else session_rhythm.SessionRhythmState()
-    )
-    cached_group, cached_user = (
-        _phase9_preview_cached_cards(gid, speaker_key)
-        if group_style or user_style
-        else (None, None)
-    )
-    group_card = (
-        cached_group
-        if group_style and type(cached_group) is style_learning.StyleCard
-        else style_learning.StyleCard()
-    )
-    user_card = (
-        cached_user
-        if user_style and type(cached_user) is style_learning.UserStyleCard
-        else style_learning.UserStyleCard()
-    )
-    effective_speaker_key = speaker_key if user_style else ""
-    status, result = await _run_phase9_operation(
-        gid,
-        lambda: style_preview.preview_style(
-            gid, preview, style_service=STYLE_LEARNING_SERVICE, speaker_key=effective_speaker_key,
-            compiler=compiler, reply_strategy=reply_strategy, session_state=state,
-            group_style_card=group_card, user_style_card=user_card,
-        ),
-    )
-    if status != "ok" or type(result) is not style_learning.SyntheticPreviewResult:
-        raise HTTPException(status_code=503, detail=f"preview_{status}")
-    return {
-        "ok": True,
-        **result.to_public(),
-    }
+    changed, summary = outcome
+    return {"ok": bool(changed), "action": "persona_reset", "result": "success" if changed else "error", **summary.to_public()}
 
 
 @app.get("/health")
@@ -14605,8 +11821,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         management = group_moderation.command(event)
         if management is not None:
             return await process_moderation_command(event, management)
-    if REACTION_EVENT_PROBE_ENABLED:
-        _observe_speech_probe(observe_speech_reaction, event)
     await initialize_discovered_group(event)
     request_start = runtime_now()
     if event.get("post_type") == "notice" and event.get("notice_type") in {"group_recall", "message_recall"}:
@@ -14614,8 +11828,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         recalled_id = str(event.get("message_id") or "")
         if recalled_group is not None and recalled_id:
             # Purge this group's transient observations on any source recall.
-            SPEECH_FEEDBACK_PROBE.clear(speech_feedback_group_hash(recalled_group))
-            SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(recalled_group))
+            SPEECH_EXIT_STATE.clear(speech_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             if _atmosphere_observer is not None:
                 _atmosphere_observer.invalidate(recalled_group)
@@ -14641,14 +11854,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
                         messages.remove(item)
             if CONTEXT_PERSIST_ENABLED:
                 save_context_cache()
-    if (
-        type(event) is dict
-        and event.get("post_type") == "notice"
-        and event.get("notice_type") in {"group_recall", "message_recall"}
-        and feedback_mode_for_group(required_group_id_from_event(event)) is not style_learning.FeedbackMode.DISABLED
-    ):
-        status = schedule_feedback_for_delete_notice(event)
-        return {"ok": True, "feedback": status if status in {"queued", "disabled"} else "ignored"}
     interaction_id = runtime_interaction_id(event)
     remember_interaction_start(interaction_id, request_start)
     event_record = runtime_event_record(event)
@@ -14708,16 +11913,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             )
         except Exception:
             episodic_source_record = None
-    content_analysis_log(
-        "inbound_message",
-        group_id,
-        **content_analysis_user_fields(event),
-        message=message_to_analysis_text(event, include_at=False),
-        segment_types=segment_types_for_analysis(event),
-    )
-
-    if REACTION_EVENT_PROBE_ENABLED:
-        _observe_speech_probe(observe_speech_feedback_inbound, group_id, event)
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     # Explicit command exceptions coexist with their model-owned tools.
     if is_jrrp_command(user_text) or stat_command.is_stat_command(user_text):
@@ -14754,21 +11949,13 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     direct_trigger = should_trigger_direct_reply(event)
     trace_reply_event(event, "input_prepared", quote_status=quote_status,
                       direct_candidate=direct_trigger, text=message_to_text(event.get("message")))
-    schedule_feedback_for_inbound_event(
-        group_id,
-        event,
-        message_to_text(event.get("message"), include_at=False),
-        direct_to_bot=direct_trigger,
-    )
     if (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
             and conversation_controller_active(event)):
         if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
             remember_message_and_schedule_context_ocr(event)
             return {"ok": True, "ignored": "atmosphere_self"}
-        observe_session_rhythm_event(group_id, event, user_text)
         if direct_trigger:
             remember_message(event)
-            schedule_user_style_learning_for_event(group_id, event, user_text)
         else:
             remember_message_and_schedule_context_ocr(event)
         trigger = ("at" if is_at_me(event) else "name" if is_name_mention(event)
@@ -14781,7 +11968,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         remember_message_and_schedule_context_ocr(event)
         return {"ok": True, "ignored": "speech_gate_self"}
     if speech_gate_active(event) and speech_opt_out_blocks(event):
-        observe_session_rhythm_event(group_id, event, user_text)
         remember_message_and_schedule_context_ocr(event)
         return {"ok": True, "ignored": "speech_opt_out"}
     if speech_gate_active(event) and not is_at_me(event) and is_name_mention(event):
@@ -14798,13 +11984,11 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         if decision is not None:
             record_speech_gate(group_id, decision)
         if decision is None or not decision.enter:
-            observe_session_rhythm_event(group_id, event, user_text)
             remember_message_and_schedule_context_ocr(event)
             return {"ok": True, "ignored": "speech_gate_opportunity"}
         speech_opportunity = True
         direct_trigger = True
     if not direct_trigger:
-        observe_session_rhythm_event(group_id, event, user_text)
         remember_message_and_schedule_context_ocr(event)
         action = select_proactive_route_action(event, group_id)
         proactive_score = action.get("proactive_score") or (action.get("intent") or {}).get("proactive", {}).get("score")
@@ -14823,9 +12007,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = (message_to_text(event.get("message")) or "（非文本消息）") if speech_opportunity else message_to_text(event.get("message"))
     base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
-    observe_session_rhythm_event(group_id, event, base_context_text)
     remember_message(event, base_context_text)
-    schedule_user_style_learning_for_event(group_id, event, user_text)
     # Native participation must decide before new image work. Images remain
     # selectable by open_images; existing cached observations are still reusable.
     ocr_task = (None if direct_reply_actions_active(event)

@@ -190,9 +190,9 @@ def test_auxiliary_model_only_inherits_transport_and_never_changes_answer_or_edi
     assert bridge.auxiliary_text_http_config_for_group(101) == {**primary, "model": "flash"}
     routes = []
     monkeypatch.setattr(bridge, "run_text_http_result", lambda *a, **kw: routes.append(kw["config"]) or {"ok": True, "text": "ok"})
-    for purpose in ("context_summary", "background_fact_extraction", "memory_organization", "direct_reply", "direct_reply_compression"):
+    for purpose in ("context_summary", "background_fact_extraction", "memory_organization", "direct_reply"):
         bridge._generate_standard_text_result("invented", 101, purpose=purpose)
-    assert [c["model"] for c in routes] == ["flash", "flash", "flash", "pro", "pro"]
+    assert [c["model"] for c in routes] == ["flash", "flash", "flash", "pro"]
     monkeypatch.setattr(bridge, "AUXILIARY_MODEL_BASE_URL", "https://another.example/v1")
     assert bridge.auxiliary_text_http_config_for_group(101) is None  # No implicit primary key at another host.
     monkeypatch.setattr(bridge, "run_model_fallback_result", lambda *a, **kw: pytest.fail("background must not escalate price"))

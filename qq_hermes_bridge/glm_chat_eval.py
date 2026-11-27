@@ -78,7 +78,7 @@ def prepare(suite, case, *, stage='context', source_focus=False, turn_record=Fal
         nick=accounts.names[uid], user_id=int(uid), mentioned_labels='、'.join(accounts.describe(i) for i in mention_ids), user_text=case['current'],
         person_profile='', mentioned_profiles='', related_profiles='', persona=suite['personas'][case['persona']],
         max_prompt_chars=48000, style_hint='', media_context=(json.dumps({'images': case['images']}, ensure_ascii=False)
-        if case.get('images') else ''), learning_context='', episodic_context='', total_budget_chars=48000,
+        if case.get('images') else ''), episodic_context='', total_budget_chars=48000,
         direct_prompt_profile='fast')
     req = replace(req, turn_focus=dialogue_focus.TurnFocus('p1', case['current'], '', ''))
     if quoted:

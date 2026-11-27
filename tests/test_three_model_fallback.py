@@ -94,20 +94,6 @@ def test_optional_config(monkeypatch):
     assert c.second_fallback_model == 'third' and c.second_fallback_api_key_env == 'SYNTHETIC_KEY'
 
 
-def test_final_editor_stays_on_third_route(monkeypatch):
-    from types import SimpleNamespace
-    b = configure(monkeypatch)
-    monkeypatch.setattr(b, 'DIRECT_REPLY_COMPRESSION_ENABLED', True)
-    seen = []
-    async def compress(question, draft, *, config, **kw):
-        seen.append(config)
-        return SimpleNamespace(text=draft, outcome='unchanged', attempted=True, output_tokens=1)
-    monkeypatch.setattr(b.reply_compression, 'compress', compress)
-    result = asyncio.run(b.compress_direct_reply('可以。', 'test', prompt='test', group_id=GROUP, model_phase='fallback2'))
-    assert result == '可以。'
-    assert seen[0].model == 'third' and seen[0].usage_phase == 'fallback'
-
-
 def test_explicit_drawing_route_is_independent_of_primary_key(monkeypatch):
     monkeypatch.setenv('DRAW_MODEL_URL', 'https://draw.example/v1')
     monkeypatch.setenv('DRAW_MODEL_API_KEY_ENV', 'DRAW_KEY')

@@ -55,7 +55,6 @@ _SECTION_SUMMARIES = {
     "sender_profile": "提问者资料可作为弱线索；管理员视图不展示资料内容。",
     "mentioned_profiles": "被提及对象资料可作为弱线索；管理员视图不展示资料内容。",
     "related_profiles": "关键词相关群友资料可作为低权重线索；管理员视图不展示资料内容。",
-    "self_learning": "群内用语/风格学习提示可作为低权重线索；管理员视图不展示样例或学习文本。",
     "style_examples": "内置回复风格样例与反例。",
     "persona": "基础人设与群聊提示词会进入上下文；管理员视图只展示组成，不展示内容。",
     "decision_strategy": "主动发言判断策略和沉默条件。",
@@ -390,13 +389,12 @@ def _request_for_kind(
         max_prompt_chars=max_prompt_chars,
         style_hint="hidden",
         media_context="hidden",
-        learning_context="hidden",
         direct_prompt_profile=direct_prompt_profile,
         total_budget_chars=direct_prompt_total_budget_chars,
     )
 
 
-def _section_metrics(key: str, *, context_stats: Mapping[str, Any], ocr_enabled: bool, self_learning_enabled: bool) -> dict[str, Any]:
+def _section_metrics(key: str, *, context_stats: Mapping[str, Any], ocr_enabled: bool) -> dict[str, Any]:
     if key == "summary_context":
         return {
             "summary_count": _safe_int(context_stats.get("summary_count")),
@@ -416,8 +414,6 @@ def _section_metrics(key: str, *, context_stats: Mapping[str, Any], ocr_enabled:
             "media_ref_count": _safe_int(context_stats.get("media_ref_count")),
             "ocr_text_hidden": True,
         }
-    if key == "self_learning":
-        return {"enabled": bool(self_learning_enabled), "examples_hidden": True}
     if key in {"current_message", "quoted_context"}:
         return {"raw_text_hidden": True}
     if key in {"sender_profile", "mentioned_profiles", "related_profiles", "persona"}:
@@ -432,7 +428,6 @@ def _prompt_kind_overview(
     context_stats: Mapping[str, Any],
     max_prompt_chars: int,
     ocr_enabled: bool,
-    self_learning_enabled: bool,
     direct_prompt_profile: str = "rich",
     direct_prompt_total_budget_chars: int | None = None,
     prompt_renderer: str = "social_v2",
@@ -464,7 +459,7 @@ def _prompt_kind_overview(
                          "source": "conversation_state", "priority": 20, "budget_chars": None,
                          "summary": "历史逐条保留说话人与 user/assistant 角色。",
                          "metrics": _section_metrics("recent_context", context_stats=context_stats,
-                                                    ocr_enabled=ocr_enabled, self_learning_enabled=self_learning_enabled),
+                                                    ocr_enabled=ocr_enabled),
                          "content_hidden": True})
     elif renderer == "social_v2":
         envelope = prompt_service.build_social_prompt_envelope(request)
@@ -486,7 +481,6 @@ def _prompt_kind_overview(
                     part.key,
                     context_stats=context_stats,
                     ocr_enabled=ocr_enabled,
-                    self_learning_enabled=self_learning_enabled,
                 ),
                 "content_hidden": True,
             })
@@ -504,7 +498,6 @@ def _prompt_kind_overview(
                     section.key,
                     context_stats=context_stats,
                     ocr_enabled=ocr_enabled,
-                    self_learning_enabled=self_learning_enabled,
                 ),
                 "content_hidden": True,
             })
@@ -528,7 +521,6 @@ def build_context_composition_overview(
     context_stats: Mapping[str, Any],
     max_prompt_chars: int,
     ocr_enabled: bool,
-    self_learning_enabled: bool,
     direct_prompt_profile: str = "rich",
     direct_prompt_total_budget_chars: int | None = None,
     prompt_renderer: str = "social_v2",
@@ -543,7 +535,6 @@ def build_context_composition_overview(
             context_stats=context_stats,
             max_prompt_chars=max_prompt_chars,
             ocr_enabled=ocr_enabled,
-            self_learning_enabled=self_learning_enabled,
             direct_prompt_profile=direct_prompt_profile,
             direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
             prompt_renderer=prompt_renderer,
@@ -554,7 +545,6 @@ def build_context_composition_overview(
             context_stats=context_stats,
             max_prompt_chars=max_prompt_chars,
             ocr_enabled=ocr_enabled,
-            self_learning_enabled=self_learning_enabled,
             direct_prompt_profile=direct_prompt_profile,
             direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
             prompt_renderer=prompt_renderer,

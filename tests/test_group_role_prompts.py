@@ -1,15 +1,15 @@
-"""Administrator role reaches every compiler/editor without runtime classifiers."""
+"""Administrator role reaches every compiler without runtime classifiers."""
 import asyncio
-import json
 from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import group_files, persona_prompt as pp, prompt_service as ps
-from qq_hermes_bridge import transcript_prompt as tp, reply_compression as rc, conversation_voice as cv
+from qq_hermes_bridge import conversation_voice as cv, group_files, persona_prompt as pp
+from qq_hermes_bridge import prompt_service as ps, transcript_prompt as tp
+from test_answer_agent import turn
 from test_dialogue_memory_context_repair import request
-from test_reply_compression import bridge_for_test, config, turn
 from test_direct_reply_inflight import make_at_event
+from test_reply_actions import configure_native
 
 
 BASE = "默认性格随和，默认称呼测试伙伴；使用纯文本，按真实账号判断人物。"
@@ -18,6 +18,13 @@ COMMON = "# 通用回复规则\n按真实记录回应，使用纯文本。"
 DEFAULT_CHARACTER = "默认角色为测试喜剧演员；示例：荒诞的玩笑和反击。"
 LAYERED_BASE = COMMON + "\n\n" + pp.DEFAULT_ROLE_HEADER + "\n" + DEFAULT_CHARACTER
 SHORT_ROLE = pp.GROUP_ROLE_HEADER + "\n" + ROLE + "日常以一句话或两句话为主，必要的详细解答可以展开。"
+
+
+def _bridge_for_role(monkeypatch):
+    bridge = configure_native(monkeypatch)
+    monkeypatch.setattr(bridge, "DIRECT_REPLY_ACTIONS_ENABLED", False)
+    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {101})
+    return bridge
 
 
 @pytest.mark.parametrize("role", ["", pp.EMPTY_GROUP, "本群少用流行语。", "# 群聊偏好\n日常简短。"])
@@ -39,8 +46,6 @@ def test_explicit_role_heading_is_configuration_not_identity_keyword_guessing():
 @pytest.mark.parametrize("compiler", ["transcript_v1", "social_v2", "envelope", "legacy"])
 @pytest.mark.parametrize("prebundled", [False, True])
 def test_full_character_excludes_default_examples_for_generation_and_editor(compiler, prebundled):
-    # Compatibility callers may construct the old markers themselves. Every
-    # renderer must normalize those as well as the file loader's composition.
     text = (f"{pp.BASE_MARKER}\n{LAYERED_BASE}\n\n{pp.GROUP_MARKER}\n{SHORT_ROLE}"
             if prebundled else pp.bundle(LAYERED_BASE, SHORT_ROLE))
     req = configured_request()
@@ -54,28 +59,6 @@ def test_full_character_excludes_default_examples_for_generation_and_editor(comp
     assert voice.persona == COMMON and voice.group_preferences == SHORT_ROLE
     other = pp.split(pp.bundle(LAYERED_BASE, "另一群只调整称呼。"))
     assert other.base == LAYERED_BASE and "一句话或两句话" not in other.role
-
-
-@pytest.mark.parametrize("detailed", [False, True])
-def test_same_editor_uses_local_brevity_without_clipping_required_detail(detailed):
-    calls = []
-    draft = ("第一步准备材料。第二步核实条件。第三步执行。第四步检查结果。"
-             if detailed else "我明白了。多余的背景。顺手的建议。最后的总结。")
-    edited = draft if detailed else "我明白了。"
-    async def complete(messages, tools, **kwargs):
-        calls.append(messages)
-        payload = json.loads(messages[-1]["content"])
-        assert payload["voice"] == {"persona": COMMON, "group_preferences": SHORT_ROLE}
-        assert DEFAULT_CHARACTER not in str(messages)
-        assert messages[0]["content"] == rc.CUSTOM_POLICY
-        assert "保留原意" in messages[0]["content"]
-        assert not tools and not kwargs["allow_tools"]
-        return turn(edited)
-    result = asyncio.run(rc.compress("请完整说明步骤" if detailed else "知道了吗？", draft,
-        config=config(), accept=bool, voice=cv.VoiceContext(COMMON, SHORT_ROLE),
-        complete=complete))
-    assert len(calls) == 1 and result.text == edited
-    assert result.outcome == ("unchanged" if detailed else "edited")
 
 
 def configured_request(budget=9000, role=ROLE):
@@ -136,8 +119,8 @@ def test_group_role_loading_keeps_tool_attitudes_and_group_isolation(tmp_path):
 
 @pytest.mark.parametrize("compiler", ["transcript_v1", "social_v2", "envelope", "legacy"])
 @pytest.mark.parametrize("guard_enabled", [False, True])
-def test_runtime_preserves_role_snapshot_for_existing_single_editor_call(monkeypatch, compiler, guard_enabled):
-    bridge = bridge_for_test(monkeypatch)
+def test_runtime_preserves_role_snapshot_across_config_changes(monkeypatch, compiler, guard_enabled):
+    bridge = _bridge_for_role(monkeypatch)
     monkeypatch.setattr(bridge, "PROMPT_RENDERER", compiler)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", guard_enabled)
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda gid: pp.bundle(LAYERED_BASE, SHORT_ROLE))
@@ -148,28 +131,14 @@ def test_runtime_preserves_role_snapshot_for_existing_single_editor_call(monkeyp
     prompt = bridge.build_prompt(event, "电脑报错怎么看？")
     assert prompt.voice_context.group_preferences == SHORT_ROLE
     assert prompt.voice_context.persona == COMMON and DEFAULT_CHARACTER not in str(prompt)
-    # A file/config change during generation must not change the editor's role.
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda gid: pp.bundle(BASE, "替换角色"))
-    calls = []
-    async def complete(messages, tools, **kwargs):
-        calls.append(messages)
-        payload = json.loads(messages[-1]["content"])
-        assert payload["voice"] == prompt.voice_context.as_data()
-        assert "替换角色" not in str(payload) and SHORT_ROLE == payload["voice"]["group_preferences"]
-        assert messages[0]["content"] == rc.CUSTOM_POLICY
-        assert not tools and not kwargs["allow_tools"]
-        return turn(rc.KEEP_DRAFT)
-    draft = "这个词我还没接触过，你能先讲讲它是什么意思吗？"
-    result = asyncio.run(rc.compress("电脑报错怎么看？", draft, config=config(),
-        accept=bool, voice=prompt.voice_context, complete=complete))
-    assert len(calls) == 1 and result.text == draft
-    assert result.outcome == "unchanged"
+    assert prompt.voice_context.group_preferences == SHORT_ROLE
 
 
 @pytest.mark.parametrize("body", ["", "电脑报错怎么看？"])
 @pytest.mark.parametrize("compiler", ["transcript_v1", "social_v2", "envelope", "legacy"])
 def test_native_generation_and_send_keep_character_without_extra_model_rounds(monkeypatch, body, compiler):
-    bridge = bridge_for_test(monkeypatch)
+    bridge = _bridge_for_role(monkeypatch)
     monkeypatch.setattr(bridge, "PROMPT_RENDERER", compiler)
     monkeypatch.setattr(bridge, "MODEL_FALLBACK_ENABLED", False)
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda gid: pp.bundle(LAYERED_BASE, SHORT_ROLE))
@@ -178,17 +147,13 @@ def test_native_generation_and_send_keep_character_without_extra_model_rounds(mo
     draft = "我在。这些术语还没学过，你能讲讲吗？" if body else "我在，你找我？"
     async def complete(messages, tools, **kwargs):
         calls.append(messages)
-        if len(calls) == 1:
-            assert SHORT_ROLE in messages[0]["content"] and pp.MERGE_POLICY in messages[0]["content"]
-            assert DEFAULT_CHARACTER not in str(messages)
-            assert cv.CUSTOM_RULES in messages[0]["content"]
-            assert cv.REPLY_SCOPE_RULE in messages[0]["content"]
-            assert sum(m["role"] == "system" for m in messages) == 1
-            return turn(draft, editor=False)
-        assert len(calls) == 2 and not tools
-        assert messages[0]["content"].startswith(rc.CUSTOM_POLICY)
-        assert json.loads(messages[-1]["content"])["voice"] == {"persona": COMMON, "group_preferences": SHORT_ROLE}
-        return turn(rc.KEEP_DRAFT)
+        assert len(calls) == 1
+        assert SHORT_ROLE in messages[0]["content"] and pp.MERGE_POLICY in messages[0]["content"]
+        assert DEFAULT_CHARACTER not in str(messages)
+        assert cv.CUSTOM_RULES in messages[0]["content"]
+        assert cv.REPLY_SCOPE_RULE in messages[0]["content"]
+        assert sum(m["role"] == "system" for m in messages) == 1
+        return turn(draft)
     async def send(gid, message):
         assert gid == 101
         sent.append(message)
@@ -198,5 +163,5 @@ def test_native_generation_and_send_keep_character_without_extra_model_rounds(mo
     event = make_at_event(text=body, group_id=101, user_id=22, self_id=999, message_id=21)
     result = asyncio.run(bridge.process_direct_reply_intent(101,
         {"event": event, "user_text": body, "trigger": "at"}))
-    assert result["replied"] and len(calls) == 2 and len(sent) == 1
+    assert result["replied"] and len(calls) == 1 and len(sent) == 1
     assert sent[0].endswith(draft)

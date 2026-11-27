@@ -65,16 +65,13 @@ def test_onebot_learning_is_nonblocking_and_does_not_change_route_result(monkeyp
     scheduled: list[tuple[object, object]] = []
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _req: None)
     monkeypatch.setattr(bridge, "archive_inbound_event", lambda _event: "stored")
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(
         bridge,
         "schedule_background_fact_learning",
         lambda incoming, text: scheduled.append((incoming, text)) or "queued",
     )
-    monkeypatch.setattr(bridge, "schedule_feedback_for_inbound_event", lambda *_args, **_kwargs: "disabled")
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "remember_message_and_schedule_context_ocr", lambda *_args, **_kwargs: None)
     expected = {"ok": True, "ignored": "not_at_me"}
     monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *_args, **_kwargs: expected)

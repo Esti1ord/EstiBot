@@ -3,7 +3,7 @@ from .conversation_controller import Controller
 from .conversation_expression import ExpressionContextController, DirectExpressionController
 from .conversation_plan_repair import RepairController
 
-STAGES = ("participation", "context", "language", "unedited", "release", "continuity")
+STAGES = ("participation", "context", "language", "continuity")
 
 
 def parse_stage(value):
@@ -18,11 +18,3 @@ def build(stage, targets, *, name_entry=False, **kwargs):
     return cls(targets, final_recheck=stage == "continuity",
                plan_optional=stage == "context",
                allow_unaddressed=bool(stage and name_entry and not targets.reply_required), **kwargs)
-
-
-def unedited(stage):
-    return stage in ("unedited", "release", "continuity")
-
-
-def reviewed(stage):
-    return stage in ("release", "continuity")

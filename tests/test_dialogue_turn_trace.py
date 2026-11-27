@@ -342,7 +342,6 @@ def test_direct_runtime_emits_one_trace_without_changing_reply(monkeypatch):
     monkeypatch.setattr(bridge, "remember_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "replace_last_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *args, **kwargs: None)
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         bridge.WEB_SEARCH_RUNTIME,
@@ -428,7 +427,6 @@ def test_proactive_runtime_emits_one_trace_without_changing_reply(monkeypatch):
     monkeypatch.setattr(bridge, "proactive_queue_skip_reason", lambda *args, **kwargs: "")
     monkeypatch.setattr(bridge, "revalidate_proactive_score", lambda *args, **kwargs: dict(proactive))
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "remember_bot_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_proactive_replied", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "log", lambda *args, **kwargs: None)

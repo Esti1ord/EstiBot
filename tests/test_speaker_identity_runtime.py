@@ -22,7 +22,6 @@ def bridge(monkeypatch):
     monkeypatch.setattr(module, "current_date_context", lambda: "")
     monkeypatch.setattr(module, "normal_chat_persona_bundle_for_prompt", lambda *a: "")
     monkeypatch.setattr(module, "background_fact_context_for_prompt", lambda *a, **kw: "")
-    monkeypatch.setattr(module, "self_learning_context_for_prompt", lambda *a: "")
     monkeypatch.setattr(module, "format_context_summaries", lambda *a: "")
     monkeypatch.setattr(module, "format_recent_context", lambda *a: "成员甲：可以用我的画笔")
     monkeypatch.setattr(module, "format_proactive_recent_context", lambda *a: "成员甲：可以用我的画笔")

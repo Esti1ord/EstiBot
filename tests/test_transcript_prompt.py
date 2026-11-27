@@ -51,7 +51,7 @@ def test_admin_reports_actual_transcript_compiler_without_content():
     from qq_hermes_bridge import admin_view
     result = admin_view._prompt_kind_overview(
         "direct", group_id=101, context_stats={}, max_prompt_chars=3500,
-        ocr_enabled=True, self_learning_enabled=False, direct_prompt_profile="fast",
+        ocr_enabled=True, direct_prompt_profile="fast",
         direct_prompt_total_budget_chars=16000, prompt_renderer="transcript_v1",
     )
     assert result["compiler_version"] == "transcript_v1"

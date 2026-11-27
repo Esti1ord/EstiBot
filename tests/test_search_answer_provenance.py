@@ -108,7 +108,6 @@ def test_only_successfully_sent_native_reply_gets_status(monkeypatch, send_statu
     bridge = load_bridge_module()
     configure_bridge(bridge)
     monkeypatch.setattr(bridge, "DIRECT_ANSWER_AGENT_ENABLED", True)
-    monkeypatch.setattr(bridge, "DIRECT_REPLY_COMPRESSION_ENABLED", False)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
     monkeypatch.setattr(bridge, "CONTEXT_PERSIST_ENABLED", False)
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **k: {"model": "fixture"})

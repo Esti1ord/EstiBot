@@ -102,7 +102,7 @@ def test_cache_and_runtime_snapshot_both_guard_modes(tmp_path, monkeypatch, guar
 @pytest.mark.parametrize("send_status", ["ok", "failed", "suppressed", "generation_failed"])
 def test_actual_send_owns_persistence(monkeypatch, send_status):
     bridge = load_bridge_module(); configure_bridge(bridge)
-    for name, value in (("DIRECT_ANSWER_AGENT_ENABLED", True), ("DIRECT_REPLY_COMPRESSION_ENABLED", False), ("NATURALNESS_GUARD_ENABLED", False), ("CONTEXT_PERSIST_ENABLED", False)):
+    for name, value in (("DIRECT_ANSWER_AGENT_ENABLED", True), ("NATURALNESS_GUARD_ENABLED", False), ("CONTEXT_PERSIST_ENABLED", False)):
         monkeypatch.setattr(bridge, name, value)
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **k: {"model": "fixture"})
     async def generate(*a, **k):

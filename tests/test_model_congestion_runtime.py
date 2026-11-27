@@ -98,19 +98,6 @@ def test_scope_no_backup_and_background_bypass(monkeypatch):
     assert b.primary_chat_gate(primary,'direct_reply') is None
 
 
-def test_optional_editor_keeps_accepted_draft_when_busy(monkeypatch):
-    b,gate,_=setup(monkeypatch);leases=occupy(gate)
-    monkeypatch.setattr(b,'DIRECT_REPLY_COMPRESSION_ENABLED',True)
-    async def forbidden(*a,**kw):pytest.fail('busy primary editor should not send HTTP')
-    monkeypatch.setattr(b.native_chat,'complete',forbidden)
-    counters=[]
-    monkeypatch.setattr(b,'increment_runtime_counter',lambda name,*a:counters.append(name))
-    draft='可以先检查一下配置。'
-    result=asyncio.run(b.compress_direct_reply(draft,'test',prompt='test',group_id=GROUP))
-    assert result==draft and 'model_calls' not in counters
-    for lease in leases:gate.finish(lease,failed=None)
-
-
 def test_unused_ledger_reservation_releases_admission(monkeypatch):
     b,gate,_=setup(monkeypatch)
     monkeypatch.setattr(b,'subagent_active',lambda e:True)

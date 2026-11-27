@@ -1,22 +1,24 @@
-"""Admin-only memory/self-learning management helpers.
+"""Admin-only manual group memory management helpers.
 
-The helpers in this module adapt the existing per-group self_learning JSON store
-for manual curation. They validate mutation inputs, keep serialized admin data
-short and content-safe, and avoid exposing unrelated runtime chat state.
+Validates mutation inputs, persists per-group manual entries atomically, keeps
+serialized admin data short and content-safe, and avoids exposing runtime chat.
 """
 from __future__ import annotations
 
 from datetime import datetime
 import hashlib
+import json
 import math
+import os
 import re
 import time
 from pathlib import Path
 from typing import Any
 
-from . import admin_view, self_learning
+from . import admin_view
 
-ENTRY_TYPES = {"prompt_guidance", "memory", "self_learning"}
+MANUAL_MEMORY_FILENAME = "manual_memory.json"
+ENTRY_TYPES = {"prompt_guidance", "memory"}
 ENTRY_TYPE_ALIASES = {
     "guidance": "prompt_guidance",
     "prompt": "prompt_guidance",
@@ -25,11 +27,6 @@ ENTRY_TYPE_ALIASES = {
     "memory": "memory",
     "note": "memory",
     "fact": "memory",
-    "meme": "self_learning",
-    "style": "self_learning",
-    "self-learning": "self_learning",
-    "selflearning": "self_learning",
-    "self_learning": "self_learning",
 }
 DEFAULT_TEXT_MAX_CHARS = 600
 PREVIEW_MAX_CHARS = 90
@@ -51,7 +48,6 @@ _SENSITIVE_TEXT_MARKERS = (
     "密钥",
     "令牌",
     "密码",
-    "cookie",
 )
 
 
@@ -206,24 +202,22 @@ def safe_entry_preview(value: Any, *, max_chars: int = PREVIEW_MAX_CHARS) -> dic
     }
 
 
-def _serialize_entry(*, group_id: int, collection: str, index: int, item: dict[str, Any]) -> dict[str, Any]:
-    prefix = "manual" if collection == "manual_entries" else "sample"
-    entry_id = _entry_id(prefix, index, item)
-    source = "manual" if collection == "manual_entries" else "self_learning"
-    if collection == "manual_entries":
-        entry_type = normalize_entry_type(item.get("entry_type") or item.get("type") or "memory")
-    else:
-        entry_type = "self_learning"
+def _serialize_entry(*, group_id: int, index: int, item: dict[str, Any]) -> dict[str, Any]:
+    entry_id = _entry_id("manual", index, item)
+    raw_type = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
+    entry_type = ENTRY_TYPE_ALIASES.get(raw_type, raw_type)
+    if entry_type not in ENTRY_TYPES:
+        entry_type = "memory"
     status = "disabled" if _is_disabled(item) else "active"
     reinforcement = max(0, _safe_int(item.get("reinforcement"), 0))
-    weight = max(0.0, _safe_float(item.get("weight"), 1.0 if collection == "manual_entries" else 0.0))
+    weight = max(0.0, _safe_float(item.get("weight"), 1.0))
     preview = safe_entry_preview(item.get("text"))
     return {
         "id": entry_id,
         "group_id": group_id,
         "type": entry_type,
-        "source": source,
-        "storage": collection,
+        "source": "manual",
+        "storage": "manual_entries",
         "status": status,
         "preview": preview["preview"],
         "preview_chars": preview["preview_chars"],
@@ -244,24 +238,50 @@ def _serialize_entry(*, group_id: int, collection: str, index: int, item: dict[s
     }
 
 
-def _load(group_id: int, *, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]:
-    return self_learning.load_learning_data_for_group(group_id, group_config_dir=group_config_dir, config=config)
+def _store_path(group_id: int, *, group_config_dir: Path) -> Path:
+    return group_config_dir / str(group_id) / MANUAL_MEMORY_FILENAME
 
 
-def _save(group_id: int, data: dict[str, Any], *, group_config_dir: Path, config: self_learning.SelfLearningConfig, now: float | None = None) -> None:
-    self_learning.save_learning_data_for_group(group_id, data, group_config_dir=group_config_dir, config=config, now=now)
+def _load(group_id: int, *, group_config_dir: Path) -> dict[str, Any]:
+    path = _store_path(group_id, group_config_dir=group_config_dir)
+    if not path.exists():
+        return {"version": 1, "manual_entries": []}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {"version": 1, "manual_entries": []}
+    if not isinstance(loaded, dict):
+        return {"version": 1, "manual_entries": []}
+    entries = loaded.get("manual_entries")
+    return {
+        "version": 1,
+        "manual_entries": [dict(item) for item in entries if isinstance(item, dict)] if isinstance(entries, list) else [],
+    }
+
+
+def _save(group_id: int, data: dict[str, Any], *, group_config_dir: Path, now: float | None = None) -> None:
+    path = _store_path(group_id, group_config_dir=group_config_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "version": 1,
+        "updated_at": time.time() if now is None else now,
+        "manual_entries": data.get("manual_entries") if isinstance(data.get("manual_entries"), list) else [],
+    }
+    tmp = path.with_name(f".{path.name}.{os.urandom(6).hex()}.tmp")
+    raw = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    tmp.write_text(raw, encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
 
 
 def _all_entries(group_id: int, data: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for collection in ("manual_entries", "samples"):
-        items = data.get(collection) or []
-        if not isinstance(items, list):
-            continue
+    items = data.get("manual_entries") or []
+    if isinstance(items, list):
         for index, item in enumerate(items):
             if isinstance(item, dict):
-                rows.append(_serialize_entry(group_id=group_id, collection=collection, index=index, item=item))
-    rows.sort(key=lambda item: (item.get("status") != "active", item.get("source") != "manual", item.get("created_at") or ""))
+                rows.append(_serialize_entry(group_id=group_id, index=index, item=item))
+    rows.sort(key=lambda item: (item.get("status") != "active", item.get("created_at") or ""))
     return rows
 
 
@@ -269,20 +289,18 @@ def summarize_entries(entries: list[dict[str, Any]]) -> dict[str, int]:
     active = sum(1 for item in entries if item.get("status") == "active")
     disabled = sum(1 for item in entries if item.get("status") == "disabled")
     manual = sum(1 for item in entries if item.get("source") == "manual")
-    learned = sum(1 for item in entries if item.get("source") == "self_learning")
     strengthened = sum(1 for item in entries if _safe_int(item.get("reinforcement"), 0) > 0)
     return {
         "total": len(entries),
         "active": active,
         "disabled": disabled,
         "manual": manual,
-        "self_learning": learned,
         "strengthened": strengthened,
     }
 
 
-def list_memory_entries(group_id: int, *, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]:
-    data = _load(group_id, group_config_dir=group_config_dir, config=config)
+def list_memory_entries(group_id: int, *, group_config_dir: Path) -> dict[str, Any]:
+    data = _load(group_id, group_config_dir=group_config_dir)
     entries = _all_entries(group_id, data)
     return {
         "ok": True,
@@ -305,8 +323,8 @@ def list_memory_entries(group_id: int, *, group_config_dir: Path, config: self_l
     }
 
 
-def memory_summary(group_id: int, *, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]:
-    state = list_memory_entries(group_id, group_config_dir=group_config_dir, config=config)
+def memory_summary(group_id: int, *, group_config_dir: Path) -> dict[str, Any]:
+    state = list_memory_entries(group_id, group_config_dir=group_config_dir)
     return {
         "group_id": group_id,
         **state["summary"],
@@ -315,18 +333,15 @@ def memory_summary(group_id: int, *, group_config_dir: Path, config: self_learni
     }
 
 
-def _find_entry(data: dict[str, Any], entry_id: str) -> tuple[str, int, dict[str, Any]]:
+def _find_entry(data: dict[str, Any], entry_id: str) -> tuple[int, dict[str, Any]]:
     wanted = _safe_id(entry_id)
     if not wanted:
         raise AdminMemoryError("invalid entry_id")
-    for collection in ("manual_entries", "samples"):
-        items = data.get(collection) or []
-        if not isinstance(items, list):
-            continue
-        prefix = "manual" if collection == "manual_entries" else "sample"
+    items = data.get("manual_entries") or []
+    if isinstance(items, list):
         for index, item in enumerate(items):
-            if isinstance(item, dict) and _entry_id(prefix, index, item) == wanted:
-                return collection, index, item
+            if isinstance(item, dict) and _entry_id("manual", index, item) == wanted:
+                return index, item
     raise AdminMemoryNotFound("entry not found")
 
 
@@ -337,13 +352,12 @@ def add_manual_entry(
     text: str,
     weight: float,
     group_config_dir: Path,
-    config: self_learning.SelfLearningConfig,
     now: float | None = None,
 ) -> dict[str, Any]:
     clean_text = validate_manual_text(text)
     normalized_type = normalize_entry_type(entry_type)
     current = time.time() if now is None else now
-    data = _load(group_id, group_config_dir=group_config_dir, config=config)
+    data = _load(group_id, group_config_dir=group_config_dir)
     entries = data.get("manual_entries")
     if not isinstance(entries, list):
         entries = []
@@ -359,10 +373,10 @@ def add_manual_entry(
     }
     entries.append(entry)
     data["manual_entries"] = entries
-    _save(group_id, data, group_config_dir=group_config_dir, config=config, now=current)
-    saved = _load(group_id, group_config_dir=group_config_dir, config=config)
-    collection, index, item = _find_entry(saved, entry["id"])
-    serialized = _serialize_entry(group_id=group_id, collection=collection, index=index, item=item)
+    _save(group_id, data, group_config_dir=group_config_dir, now=current)
+    saved = _load(group_id, group_config_dir=group_config_dir)
+    index, item = _find_entry(saved, entry["id"])
+    serialized = _serialize_entry(group_id=group_id, index=index, item=item)
     return {"ok": True, "action": "added", "entry": serialized, "summary": summarize_entries(_all_entries(group_id, saved))}
 
 
@@ -372,20 +386,22 @@ def delete_or_disable_entry(
     entry_id: str,
     mode: str,
     group_config_dir: Path,
-    config: self_learning.SelfLearningConfig,
 ) -> dict[str, Any]:
     normalized_mode = normalize_mode(mode)
-    data = _load(group_id, group_config_dir=group_config_dir, config=config)
-    collection, index, item = _find_entry(data, entry_id)
-    before = _serialize_entry(group_id=group_id, collection=collection, index=index, item=item)
-    items = data.get(collection)
+    data = _load(group_id, group_config_dir=group_config_dir)
+    index, item = _find_entry(data, entry_id)
+    before = _serialize_entry(group_id=group_id, index=index, item=item)
+    items = data.get("manual_entries")
     if not isinstance(items, list):
         raise AdminMemoryNotFound("entry not found")
     if normalized_mode == "delete":
+        for idx, entry_item in enumerate(items):
+            if isinstance(entry_item, dict) and not _safe_id(entry_item.get("id")):
+                entry_item["id"] = _entry_id("manual", idx, entry_item)
         items.pop(index)
-        data[collection] = items
-        _save(group_id, data, group_config_dir=group_config_dir, config=config)
-        saved = _load(group_id, group_config_dir=group_config_dir, config=config)
+        data["manual_entries"] = items
+        _save(group_id, data, group_config_dir=group_config_dir)
+        saved = _load(group_id, group_config_dir=group_config_dir)
         return {"ok": True, "action": "deleted", "entry": before, "summary": summarize_entries(_all_entries(group_id, saved))}
     if not _safe_id(item.get("id")):
         item["id"] = before["id"]
@@ -393,14 +409,14 @@ def delete_or_disable_entry(
     item["disabled"] = True
     item["status"] = "disabled"
     items[index] = item
-    data[collection] = items
-    _save(group_id, data, group_config_dir=group_config_dir, config=config)
-    saved = _load(group_id, group_config_dir=group_config_dir, config=config)
-    collection2, index2, item2 = _find_entry(saved, entry_id)
+    data["manual_entries"] = items
+    _save(group_id, data, group_config_dir=group_config_dir)
+    saved = _load(group_id, group_config_dir=group_config_dir)
+    index2, item2 = _find_entry(saved, entry_id)
     return {
         "ok": True,
         "action": "disabled",
-        "entry": _serialize_entry(group_id=group_id, collection=collection2, index=index2, item=item2),
+        "entry": _serialize_entry(group_id=group_id, index=index2, item=item2),
         "summary": summarize_entries(_all_entries(group_id, saved)),
     }
 
@@ -411,36 +427,33 @@ def strengthen_entry(
     entry_id: str,
     amount: int,
     group_config_dir: Path,
-    config: self_learning.SelfLearningConfig,
 ) -> dict[str, Any]:
     normalized_amount = normalize_strength_amount(amount)
-    data = _load(group_id, group_config_dir=group_config_dir, config=config)
-    collection, index, item = _find_entry(data, entry_id)
+    data = _load(group_id, group_config_dir=group_config_dir)
+    index, item = _find_entry(data, entry_id)
     if _is_disabled(item):
         raise AdminMemoryError("entry disabled")
-    before = _serialize_entry(group_id=group_id, collection=collection, index=index, item=item)
+    before = _serialize_entry(group_id=group_id, index=index, item=item)
     if not _safe_id(item.get("id")):
         item["id"] = before["id"]
     preview = safe_entry_preview(item.get("text"))
     if preview.get("redacted"):
         raise AdminMemoryError("entry contains sensitive value")
     current_reinforcement = max(0, _safe_int(item.get("reinforcement"), 0))
-    current_weight = max(0.0, _safe_float(item.get("weight"), 1.0 if collection == "manual_entries" else 0.0))
+    current_weight = max(0.0, _safe_float(item.get("weight"), 1.0))
     item["reinforcement"] = min(999, current_reinforcement + normalized_amount)
     item["weight"] = round(min(100.0, max(1.0, current_weight) + normalized_amount), 3)
-    if collection == "samples":
-        item["admin_strengthened"] = True
-    items = data.get(collection)
+    items = data.get("manual_entries")
     if not isinstance(items, list):
         raise AdminMemoryNotFound("entry not found")
     items[index] = item
-    data[collection] = items
-    _save(group_id, data, group_config_dir=group_config_dir, config=config)
-    saved = _load(group_id, group_config_dir=group_config_dir, config=config)
-    collection2, index2, item2 = _find_entry(saved, entry_id)
+    data["manual_entries"] = items
+    _save(group_id, data, group_config_dir=group_config_dir)
+    saved = _load(group_id, group_config_dir=group_config_dir)
+    index2, item2 = _find_entry(saved, entry_id)
     return {
         "ok": True,
         "action": "strengthened",
-        "entry": _serialize_entry(group_id=group_id, collection=collection2, index=index2, item=item2),
+        "entry": _serialize_entry(group_id=group_id, index=index2, item=item2),
         "summary": summarize_entries(_all_entries(group_id, saved)),
     }

@@ -104,9 +104,7 @@ def test_lifespan_owns_watchdog_and_stops_before_cleanup(monkeypatch):
     monkeypatch.setenv("EVENT_LOOP_WATCHDOG_SECONDS", "120")
     monkeypatch.setattr(bridge.loop_watchdog, "LoopWatchdog", FakeWatchdog)
     monkeypatch.setattr(bridge, "start_memory_organization", lambda: None)
-    for name in ("warm_style_learning_cards", "warm_local_ocr_runtime",
-                 "wait_feedback_learning_tasks", "wait_style_learning_tasks"):
-        monkeypatch.setattr(bridge, name, noop)
+    monkeypatch.setattr(bridge, "warm_local_ocr_runtime", noop)
     monkeypatch.setattr(bridge, "wait_ocr_semantic_tasks", cleanup)
 
     async def run():

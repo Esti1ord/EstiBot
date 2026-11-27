@@ -79,12 +79,9 @@ def test_accepted_ingress_writes_structure_without_changing_route(
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _request: None)
     monkeypatch.setattr(bridge, "is_allowed_group", lambda _event: True)
     monkeypatch.setattr(bridge, "archive_inbound_event", lambda _event: "stored")
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(bridge, "schedule_background_fact_learning", lambda *_args: "disabled")
-    monkeypatch.setattr(bridge, "schedule_feedback_for_inbound_event", lambda *_args, **_kwargs: "disabled")
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "remember_message_and_schedule_context_ocr", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *_args, **_kwargs: expected)
     monkeypatch.setattr(
@@ -167,20 +164,11 @@ def test_real_archive_ingress_persists_reconstructible_v2_source(
     monkeypatch.setattr(bridge, "CHAT_ARCHIVE_SERVICE", archive)
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _request: None)
     monkeypatch.setattr(bridge, "is_allowed_group", lambda _event: True)
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(
         bridge, "schedule_background_fact_learning", lambda *_args: "disabled"
     )
-    monkeypatch.setattr(
-        bridge,
-        "schedule_feedback_for_inbound_event",
-        lambda *_args, **_kwargs: "disabled",
-    )
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(
-        bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None
-    )
     monkeypatch.setattr(
         bridge,
         "remember_message_and_schedule_context_ocr",
@@ -275,12 +263,9 @@ def test_d11_controlled_write_only_projection_smoke_has_zero_reply_effect(
     monkeypatch.setattr(bridge, "episodic_memory_coordinator_runtime", lambda: structural)
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _request: None)
     monkeypatch.setattr(bridge, "is_allowed_group", lambda _event: True)
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(bridge, "schedule_background_fact_learning", lambda *_args: "disabled")
-    monkeypatch.setattr(bridge, "schedule_feedback_for_inbound_event", lambda *_args, **_kwargs: "disabled")
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "remember_message_and_schedule_context_ocr", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *_args, **_kwargs: expected)
     monkeypatch.setattr(

@@ -31,9 +31,9 @@ def test_direct_activity_has_one_request_owner_even_with_overlapping_callers(mon
     asyncio.run(run())
 
 
-def test_deprecated_scoring_and_allowlist_values_are_not_parsed(monkeypatch):
+def test_deprecated_scoring_values_are_not_parsed(monkeypatch):
     for key in ('PROACTIVE_BURST_MESSAGE_THRESHOLD', 'PROACTIVE_BURST_USER_THRESHOLD',
-                'PROACTIVE_SCORE_BURST', 'PROACTIVE_SCORE_MULTI_USER', 'SELF_LEARNING_ALLOWED_GROUP_IDS'):
+                'PROACTIVE_SCORE_BURST', 'PROACTIVE_SCORE_MULTI_USER'):
         monkeypatch.setenv(key, 'retired-value')
     bridge = load_bridge_module()
-    assert bridge.SELF_LEARNING_CONFIG.allowed_group_ids == frozenset()
+    assert not hasattr(bridge, 'PROACTIVE_BURST_MESSAGE_THRESHOLD')

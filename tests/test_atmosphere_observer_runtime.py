@@ -14,8 +14,6 @@ def configure(monkeypatch, tmp_path):
     monkeypatch.setattr(bridge, 'CONTEXT_PERSIST_ENABLED', False)
     monkeypatch.setattr(bridge, 'group_access_enabled', lambda g: g in (101,102))
     monkeypatch.setattr(bridge, 'normal_chat_persona_bundle_for_prompt', lambda g: f'虚构角色{g}')
-    monkeypatch.setattr(bridge, 'collect_self_learning_sample_for_item', lambda *a,**kw: None)
-    monkeypatch.setattr(bridge, 'schedule_style_learning_for_item', lambda *a,**kw: None)
     monkeypatch.setattr(bridge, 'mark_repeated_bot_wording_for_human_message', lambda *a: None)
     monkeypatch.setattr(bridge, 'REPLY_TRACE_STORE', reply_trace.Store(reply_trace.Config(True, tmp_path)))
     async def forbidden(*args, **kwargs):

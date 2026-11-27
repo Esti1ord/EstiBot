@@ -103,17 +103,11 @@ model to reinterpret or shorten that body. Existing output validation, local
 plain-text conversion, quotation/mention controls and successful-send storage
 still apply.
 
-`DIRECT_REPLY_COMPRESSION_ENABLED=false` selects this path. Setting it to `true`
-opts into the previous one-pass editor; ordinary editor failures still keep the
-accepted draft. This rollback adds a sequential model request and gives that
-editor only its existing question/draft/voice/delivery context.
-
-`DIRECT_MAX_OUTPUT_CHARS=0` means no character truncation independently of the
-editor switch. It no longer falls back to the shorter command/proactive limit.
-An explicitly positive value opts into a hard cap when editing is disabled.
+`DIRECT_MAX_OUTPUT_CHARS=0` means no character truncation. An explicitly
+positive value opts into a hard cap.
 The existing output-token, request-time and tool-round budgets remain in force.
-The dashboard displays the effective finalization path; reply traces mark a
-disabled editor without duplicating the answer as before/after drafts.
+The dashboard displays the effective finalization path; reply traces mark the
+finalization path without duplicating the answer as before/after drafts.
 
 ## Answer organization (2026-10-21)
 

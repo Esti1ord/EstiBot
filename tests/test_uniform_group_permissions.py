@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import background_facts_runtime, episodic_memory_runtime, self_learning, style_learning
+from qq_hermes_bridge import background_facts_runtime, episodic_memory_runtime
 from qq_hermes_bridge.background_facts_service import BackgroundFactCoordinator
 from qq_hermes_bridge.episodic_memory_service import EpisodicMemoryCoordinator
 from test_background_facts import semantic_service
@@ -49,46 +49,11 @@ def test_legacy_coordinator_scope_cannot_reject_future_group(tmp_path, cls, fact
     asyncio.run(run())
 
 
-def test_log_identity_and_rhythm_ignore_stale_group_controls(bridge, monkeypatch):
-    monkeypatch.setattr(bridge, "CONTENT_ANALYSIS_LOG_ENABLED", True)
-    monkeypatch.setattr(bridge, "CONTENT_ANALYSIS_ALLOWED_GROUP_IDS", {123})
-    monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED", True)
-    monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED_BY_GROUP", {456: False})
+def test_identity_ignores_stale_group_controls(bridge, monkeypatch):
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", True)
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_GROUP_IDS", frozenset({123}))
-    assert bridge.content_analysis_enabled_for_group(456)
-    assert bridge.session_rhythm_enabled_for_group(456)
     assert bridge.speaker_identity_context_for_prompt(456) is not None
     assert bridge._phase9_group_id(456) == 456
-
-
-def test_style_modes_ignore_configured_and_persisted_group_overrides(tmp_path):
-    owner = style_learning.GroupStyleLearningService(
-        tmp_path, default_mode=style_learning.LearningMode.INJECT,
-        default_user_mode=style_learning.LearningMode.OBSERVE,
-        default_feedback_mode=style_learning.FeedbackMode.OBSERVE,
-        group_modes={202: style_learning.LearningMode.DISABLED},
-        group_user_modes={202: style_learning.LearningMode.DISABLED},
-        group_feedback_modes={202: style_learning.FeedbackMode.DISABLED})
-    repo = owner.repository_for_group(202)
-    assert repo.set_admin_mode(style_learning.AdminTarget.GROUP_MODE,
-                               style_learning.LearningMode.DISABLED,
-                               authorization_source=style_learning.AuthorizationSource.LOCAL) is style_learning.AdminResult.SUCCESS
-    for group in (101, 202, 303):
-        assert owner.mode_for_group(group) is style_learning.LearningMode.INJECT
-        assert owner.user_mode_for_group(group) is style_learning.LearningMode.OBSERVE
-        assert owner.feedback_mode_for_group(group) is style_learning.FeedbackMode.OBSERVE
-    assert owner.admin_summary(202)["modes"]["group"] == "inject"
-
-
-def test_self_learning_collects_all_groups_without_combining_data(tmp_path):
-    from test_self_learning import make_config
-    config = make_config(allowed_group_ids={101})
-    assert self_learning.collect_learning_sample(101, "本群口头禅甲", group_config_dir=tmp_path, config=config)
-    assert self_learning.collect_learning_sample(202, "本群口头禅乙", group_config_dir=tmp_path, config=config)
-    local = self_learning.load_learning_data_for_group(202, group_config_dir=tmp_path, config=config)
-    assert local["group_id"] == 202
-    assert "口头禅乙" in repr(local) and "口头禅甲" not in repr(local)
 
 
 def test_new_group_discovery_ignores_old_admission_switch(bridge, monkeypatch):

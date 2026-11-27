@@ -115,8 +115,7 @@ def test_runtime_starts_and_stops_context_recovery(monkeypatch):
     monkeypatch.setattr(bridge.context_watchdog, 'ContextWatchdog', Watchdog)
     async def noop(*args, **kwargs):
         pass
-    for name in ('warm_style_learning_cards', 'warm_local_ocr_runtime', 'wait_ocr_semantic_tasks',
-                 'wait_feedback_learning_tasks'):
+    for name in ('warm_local_ocr_runtime', 'wait_ocr_semantic_tasks'):
         monkeypatch.setattr(bridge, name, noop)
     monkeypatch.setattr(bridge, 'start_memory_organization', lambda: None)
     monkeypatch.setattr(bridge, 'schedule_episodic_memory_reconciliation', lambda group: None)

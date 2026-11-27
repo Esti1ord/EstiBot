@@ -138,6 +138,19 @@ def env_list(name: str, default: str) -> list[str]:
     return [x.strip() for x in re.split(r"[,，]", raw) if x.strip()]
 
 
+def parse_group_ids(raw: str) -> set[int]:
+    ids: set[int] = set()
+    for part in str(raw or "").replace(";", ",").split(","):
+        item = part.strip()
+        if not item:
+            continue
+        try:
+            ids.add(int(item))
+        except ValueError:
+            continue
+    return ids
+
+
 def parse_group_float_map(raw: str) -> dict[int, float]:
     mapping: dict[int, float] = {}
     for item in re.split(r"[,，]", raw or ""):

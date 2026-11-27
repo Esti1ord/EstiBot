@@ -166,7 +166,7 @@ class PromptEnvelope:
 
     @property
     def dynamic_style_card(self) -> tuple[PromptEnvelopePart, ...]:
-        return self.parts_named("style_card", "self_learning", "style_examples", "proactive_examples")
+        return self.parts_named("style_card", "style_examples", "proactive_examples")
 
     @property
     def output_contract(self) -> tuple[PromptEnvelopePart, ...]:

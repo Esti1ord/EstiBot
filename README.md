@@ -13,10 +13,9 @@ bridge.py -> qq_hermes_bridge/runtime.py
         +-> event/queue/proactive routing
         +-> typed SearchRuntime v2 -> bounded evidence
         +-> conversation_state -> ReplyBrief
-        +-> group/user/session style resolution
-        +-> prompt_service -> one model generation path
+        +-> prompt_service / transcript_prompt -> one model generation path
         +-> naturalness/output guards -> outbound OneBot send
-        +-> bounded feedback + aggregate admin/metrics
+        +-> aggregate admin/metrics
 ```
 
 核心边界：
@@ -32,25 +31,13 @@ bridge.py -> qq_hermes_bridge/runtime.py
 
 ### Prompt 与群聊自然度流水线
 
-social_v2 / `reply_brief` 的 direct 与 proactive 路径共用同一套核心解析器；
-live 路径使用配置的 `PROMPT_RENDERER`（默认 social_v2）与 `REPLY_STRATEGY`，各学习层由各自开关控制：
+`transcript_v1` / `social_v2` / `reply_brief` 的 direct 与 proactive 路径共用同一套核心解析器；
+live 路径使用配置的 `PROMPT_RENDERER` 与 `REPLY_STRATEGY`：
 
 1. `conversation_state.py` 根据当前事件和有界上下文生成 typed `ReplyBrief`，先确定回答、接梗、安慰、澄清、反对或主动插话等 social act。
-2. `style_learning/` 只提供满足门槛的抽象群文化与用户交互偏好；`session_rhythm.py` 提供不落盘的当前群聊节奏。当前消息、事实和管理员禁用始终优先。
-3. `prompt_service.py` 编译 legacy/envelope/social_v2 prompt。被选择的 live prompt 只进入一次模型请求。
+2. `base_persona.md` / `persona_service.py` / `persona_prompt.py` 与各群 `persona.md` 负责稳定身份与管理员设定。
+3. `prompt_service.py` / `transcript_prompt.py` 编译 prompt。被选择的 live prompt 只进入一次模型请求。
 4. `model_output.py` 执行确定性的自然度与安全检查。direct 最多做一次有针对性的修复，proactive 不自然时直接沉默。
-5. 只有成功发送后，`style_learning` feedback tracker 才可能记录有界、不可逆、无内容的反馈关联。
-
-### 四种适应生命周期
-
-| 生命周期 | Owner | 保存内容 | 生命周期 |
-|---|---|---|---|
-| 稳定身份 | `base_persona.md` / `persona_service.py` | 受控 persona 文本 | tracked 或管理员显式修改 |
-| 群文化 | `style_learning/repository.py` | 固定枚举、计数、置信度、审核状态 | 每群持久化，可迁移/重置 |
-| 用户交互偏好 | `style_learning` user profile | 六类有界偏好和不可逆 speaker key | 每群隔离、过期、可禁用 |
-| 当前会话节奏 | `session_rhythm.py` | 长度、速度、活跃度、情绪等聚合状态 | 仅内存，TTL/换题后消失 |
-
-原始聊天、模型回复、搜索证据和 OCR 文本都不是 style profile。
 
 ## 目录
 
@@ -74,10 +61,8 @@ qq-hermes/
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
-│   ├── style_learning/               # 群/用户风格、反馈、SQLite 与 admin contracts
-│   ├── session_rhythm.py             # bounded ephemeral group rhythm
+│   ├── transcript_prompt.py          # transcript_v1 prompt compiler
 │   ├── persona_service.py            # 安全 persona 管理
-│   ├── style_preview.py              # side-effect-free synthetic preview
 │   ├── context_store.py              # 群上下文和摘要
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   └── admin_view.py                 # 内容安全的本地管理页
@@ -483,7 +468,7 @@ GROUP_LIST_FILE=/path/to/qq-hermes/groups/groups.txt
 ```text
 groups/<group_id>/persona.md
 groups/<group_id>/knowledge.md
-groups/<group_id>/self_learning.json
+groups/<group_id>/manual_memory.json
 ```
 
 上下文、direct 队列、proactive 队列、发送锁、OCR task 和主动发言状态按群隔离。无效的 `group_id` 会在副作用前拒绝；所有接入群共享全局功能权限，群列表仅用于记录已发现的群。
@@ -522,28 +507,6 @@ JSONL 字段为带时区的 `ts`、`direction`、数值 `group_id/user_id`（存
 
 按当前聚合流量估计，半年约 39.6 万条消息：JSONL 名义约 108.5 MiB，TXT 约 67.6 MiB，两者约 176.1 MiB。建议预留 JSONL 200–300 MiB、TXT 120–200 MiB、both 350–500 MiB。归档包含真实聊天内容，应保持私有且不要提交或分享。
 
-### 有界反馈学习
-
-机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
-
-```dotenv
-FEEDBACK_LEARNING_MODE=observe
-FEEDBACK_LEARNING_MODE_BY_GROUP=
-FEEDBACK_PENDING_TTL_SECONDS=900
-FEEDBACK_MAX_PENDING=512
-FEEDBACK_MAX_PENDING_TASKS=32
-FEEDBACK_OPERATION_TIMEOUT_SECONDS=3
-FEEDBACK_BOT_ORIGIN_WINDOW_SECONDS=900
-FEEDBACK_ECHO_ADOPTION_TTL_SECONDS=86400
-FEEDBACK_ECHO_MIN_DISTINCT_SPEAKERS=2
-FEEDBACK_REPAIR_THRESHOLD=3
-FEEDBACK_AMBIGUOUS_MIN_DISTINCT_SPEAKERS=4
-```
-
-`observe` 是默认值：只写入脱敏聚合诊断，不改变 profile、style card 或 prompt。`apply` 才允许有界调整已经满足基础样本、人数和时间跨度门槛的特征；弱互动不能绕过这些门槛。`disabled` 会停止 trace、pending 和机器人用词回声跟踪，立即回到 Phase 7 行为。可以先按群灰度 `apply`，发现异常时把该群切回 `observe`，需要完全回滚时切到 `disabled`。
-
-反馈写入使用独立的有界异步任务和超时，不阻塞发消息。每群私有 SQLite 当前 schema 为 v4，只保存固定枚举、计数、权重、修复 streak、管理员模式/审计/快照和不可逆的群内 opaque key。机器人刚说过的受控口头词不会立刻反向学成“群风格”；必须过回声窗口后由多位不同真人独立使用才会放行。这个机制只调节抽象风格置信度，不会把引用、来源说明或“根据搜索结果”之类报告腔加入回复。
-
 ## 管理页与可观测性
 
 本地管理页：
@@ -559,9 +522,7 @@ loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_I
 
 页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中的已发现群列表，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
 
-现有经过认证的管理 API 还提供群风格/用户偏好模式切换、pin/weaken/disable、
-精确 reset、非内容配置 export/restore、persona replace/reset，以及无副作用的
-synthetic preview。preview 不读取或返回原始聊天。
+现有经过认证的管理 API 还提供 persona replace/reset、manual memory 管理以及 background facts 管理。
 
 runtime stats 默认写入 `logs/runtime_stats.jsonl`。文本模型调用 stat 为 `model_call`，counter 为 `model_calls` / `model_errors`。
 
@@ -582,12 +543,6 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_ocr_local_direct_inclusions_total`
 - `qq_hermes_ocr_semantic_continuations_total`
 - `qq_hermes_queue_size`
-- `qq_hermes_feedback_learning_events_total`
-- `qq_hermes_feedback_learning_pending`
-- `qq_hermes_feedback_learning_expired_total`
-- `qq_hermes_feedback_learning_dropped_total`
-- `qq_hermes_feedback_learning_tasks`
-- `qq_hermes_feedback_learning_repair_streak_bucket`
 
 默认不导出 `group_id` label。禁止把聊天、prompt、query、URL、token、OCR text、模型输出或原始错误正文放进 metric label。
 搜索 basic credit-equivalent 是 bridge 在实际发出 Tavily `basic` 请求前后按尝试
@@ -629,12 +584,6 @@ aggregate state。
 
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json
-```
-
-反馈学习回放同样完全离线，只输出固定 case、计数和分数：
-
-```bash
-./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
 评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。

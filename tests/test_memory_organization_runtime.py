@@ -57,8 +57,7 @@ def test_lifespan_stops_daily_worker(monkeypatch):
             called.append("stop")
     monkeypatch.setattr(bridge, "start_memory_organization", lambda: called.append("start"))
     monkeypatch.setattr(bridge, "_MEMORY_ORGANIZATION_COORDINATOR", Worker())
-    for name in ("warm_style_learning_cards", "warm_local_ocr_runtime", "wait_ocr_semantic_tasks",
-                 "wait_feedback_learning_tasks", "wait_style_learning_tasks"):
+    for name in ("warm_local_ocr_runtime", "wait_ocr_semantic_tasks"):
         monkeypatch.setattr(bridge, name, noop)
     async def run():
         async with bridge.app_lifespan(bridge.app):

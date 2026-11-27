@@ -58,7 +58,6 @@ def configure_proactive_path(monkeypatch, bridge, stats):
             "blocked": "",
         },
     )
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_proactive_skipped", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_proactive_replied", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "remember_bot_reply", lambda *args, **kwargs: None)
@@ -83,7 +82,6 @@ def configure_direct_path(monkeypatch, bridge, stats):
     monkeypatch.setattr(bridge, "REPLY_PREFIX", "")
     monkeypatch.setattr(bridge, "DIRECT_STRONG_MODEL_ALIAS", "")
     monkeypatch.setattr(bridge, "remember_bot_pending_reply", lambda *args, **kwargs: None)
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         bridge.WEB_SEARCH_RUNTIME,

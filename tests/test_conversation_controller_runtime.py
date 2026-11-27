@@ -22,7 +22,6 @@ def configure(monkeypatch):
     monkeypatch.setattr(bridge, "datetime", FixedDateTime)
     monkeypatch.setattr(bridge, "CONVERSATION_CONTROLLER_ENABLED", True)
     monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "")
-    monkeypatch.setattr(bridge, "SPEECH_INTENT_ENABLED", False)
     monkeypatch.setattr(bridge, "SPEECH_GATE_ENABLED", False)
     monkeypatch.setattr(bridge, "DIRECT_TURN_UNDERSTANDING_ENABLED", False)
     return bridge
@@ -104,7 +103,6 @@ def test_optional_silence_is_distinct_from_protocol_failure(monkeypatch, failure
         pytest.fail("optional failure/silence must not send or edit")
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge, "send_group_msg", forbidden)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
         "event": event, "user_text": "Esti怎么看", "trigger": "name"}))
     assert not result["replied"]

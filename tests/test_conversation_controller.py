@@ -7,7 +7,7 @@ import pytest
 
 from qq_hermes_bridge import answer_agent, conversation_controller as cc, native_chat
 from test_answer_agent import turn
-from test_speech_intent import targets
+from test_reply_actions import targets
 
 
 def plan(refs=None, **fields):
@@ -52,7 +52,7 @@ def test_two_round_plan_and_body_with_no_old_submissions(required):
     result, seen, executed, _ = run([submit(), turn("可以。")], required=required)
     assert result.text == "可以。" and result.rounds == 2 and not executed
     names = {s["function"]["name"] for s in seen[0][1]}
-    assert "submit_turn_understanding" not in names and "submit_speech_intent" not in names
+    assert "submit_turn_understanding" not in names
     assert ("skip_reply" in names) != required
     assert "有正文就承接正文" not in str(seen[0][0])
     assert seen[1][4] < seen[0][4]
@@ -264,7 +264,7 @@ def test_opt_out_uses_existing_callback():
     assert result.delivery.action == "silence" and committed == [10]
 
 
-@pytest.mark.parametrize("refs", [["s1"], ["message:100"], ["current", "s1"]])
+@pytest.mark.parametrize("refs", [["s1"], ["message:50"], ["current", "s1"]])
 def test_host_registered_refs_are_accepted_without_parsing_source_bodies(refs):
     result, _, _, _ = run([submit(plan(refs)), turn("回答")])
     assert result.text

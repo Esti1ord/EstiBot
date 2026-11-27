@@ -32,8 +32,7 @@ qq_hermes_bridge/runtime.py
         +-- generation ---------------> generation_service.py / model_client.py
         +-- output control -----------> model_output.py / reply_processing.py
         +-- outbound -----------------> outbound.py / onebot.py
-        +-- learning -----------------> style_learning/ / session_rhythm.py
-        +-- administration -----------> admin_view.py / persona_service.py
+        +-- administration -----------> admin_view.py / persona_service.py / admin_memory.py
         +-- observability ------------> metrics.py / runtime_stats.py / model_usage.py
 ```
 
@@ -203,10 +202,6 @@ system policy, style learning, model routing, or transport.
 | Automatic fact extraction/coordinator | `background_facts_extractor.py`, `background_facts_service.py`, `background_facts_runtime.py` | bounded process queues plus async text-provider calls |
 | Learned group facts | `background_facts_repository.py` | private `groups/<group_id>/background_facts.sqlite3` |
 | Background retrieval replay | `background_facts_replay.py` | tracked invented fixture only |
-| Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
-| User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
-| Session rhythm | `session_rhythm.py` | bounded process memory only |
-| Feedback | `style_learning/feedback_classifier.py`, `style_learning/feedback_tracker.py`, repository | bounded memory + aggregate SQLite |
 | Naturalness/output guard | `model_output.py` | aggregate counters only |
 
 Precedence is:
@@ -216,12 +211,8 @@ hard invariants
   > current task and verified facts
   > current conversation / explicit request
   > stable identity
-  > eligible session/user/group style
   > older summaries
 ```
-
-Learning changes delivery only. It cannot promote search evidence, weaken
-privacy/safety, invent identity facts, or override a current explicit request.
 
 ## 6. Administration graph
 
@@ -229,18 +220,15 @@ privacy/safety, invent identity facts, or override a current explicit request.
 authenticated admin request
   -> exact Pydantic contract
   -> per-group serialized operation
-       -> style mode / feature / user preference controls
-       -> precise reset / export / restore / migration retry
        -> persona replace / reset
+       -> manual memory list / add / strengthen / delete
        -> background fact list / enable / disable / delete / subject delete
        -> background fact index rebuild / private export / backup / reset
-       -> side-effect-free synthetic preview
   -> content-safe DTO
   -> admin_view.py DOM text nodes only
 ```
 
 `/admin/state` exposes fixed counts, booleans, enums and readiness only.
-Synthetic preview does not update telemetry or learning state.
 
 ## 7. Persistence and external-call boundaries
 
@@ -250,11 +238,11 @@ Tracked repository
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,
-  style SQLite, per-group background-fact SQLite, runtime logs/stats
+  per-group background-fact/episodic SQLite, runtime logs/stats
 
 Process memory
-  queues, cooldowns, recent context, subject memory, session rhythm,
-  pending feedback, one local OCR engine, bounded semantic continuations
+  queues, cooldowns, recent context, subject memory,
+  one local OCR engine, bounded semantic continuations
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,

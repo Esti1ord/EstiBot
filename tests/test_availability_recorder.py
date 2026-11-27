@@ -121,7 +121,6 @@ def test_actual_lifespan_and_transport_callback_stay_responsive_with_blocked_sto
     monkeypatch.setattr(bridge, 'ONEBOT_REVERSE_WS_ENABLED', True)
     async def noop():
         pass
-    monkeypatch.setattr(bridge, 'warm_style_learning_cards', noop)
     monkeypatch.setattr(bridge, 'warm_local_ocr_runtime', noop)
     monkeypatch.setattr(bridge, 'start_memory_organization', lambda: None)
     async def run():

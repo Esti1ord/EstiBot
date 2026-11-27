@@ -11,8 +11,7 @@ from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure
 from test_direct_reply_inflight import make_at_event
-from test_reply_actions import GROUP
-from test_speech_intent import targets
+from test_reply_actions import GROUP, targets
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -119,12 +118,12 @@ def test_live_tool_session_crosses_old_message_limit_and_reaches_transport(monke
 
 
 @pytest.mark.parametrize("mode,expected", [
-    ("context", 160000), ("release", 160000),
+    ("context", 160000), ("continuity", 160000),
     ("outside", 100000), ("disabled", 100000), ("fallback", 100000),
 ])
 def test_runtime_budget_scope_and_review_share_the_same_limit(monkeypatch, mode, expected):
     bridge = configure(monkeypatch)
-    monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "release" if mode == "release" else "context")
+    monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "continuity" if mode == "continuity" else "context")
     monkeypatch.setattr(bridge, "CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS", 160000)
     if mode == "outside":
         monkeypatch.setattr(bridge, "CONVERSATION_VIEW_TEST_GROUP_ID", GROUP + 1)
@@ -133,7 +132,7 @@ def test_runtime_budget_scope_and_review_share_the_same_limit(monkeypatch, mode,
     elif mode == "fallback":
         monkeypatch.setattr(bridge.conversation_view, "project", lambda baseline, *a, **kw: baseline)
     real_run = bridge.answer_agent.run
-    budgets, reviews = [], []
+    budgets = []
     async def run(*args, **kwargs):
         budgets.append(kwargs["context_budget"])
         return await real_run(*args, **kwargs)
@@ -141,24 +140,18 @@ def test_runtime_budget_scope_and_review_share_the_same_limit(monkeypatch, mode,
     async def complete(*args, **kwargs):
         nonlocal calls
         calls += 1
-        if calls == 1 and mode in {"context", "release"}:
+        if calls == 1 and mode in {"context", "continuity"}:
             return turn(calls=[("choose_delivery", {"turn_plan": {
                 "point": "只谈已有信息。", "focus_refs": ["current"], "unresolved": [],
                 "action": "answer", "addressee": {"kind": "group", "ref": ""}}})])
         return turn("虚构的完整正文。")
-    async def review(*args, **kwargs):
-        reviews.append(kwargs["context_budget"])
     monkeypatch.setattr(bridge.answer_agent, "run", run)
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
-    monkeypatch.setattr(bridge.speech_consistency, "review", review)
     event = make_at_event(message_id=51)
     prompt = bridge.build_prompt(event, "怎么看")
     result, _ = asyncio.run(bridge.generate_direct_agent_reply(prompt, GROUP, event, {}, "怎么看"))
     assert result["ok"] and budgets == [expected]
     assert bridge.build_admin_state(GROUP)["conversation_controller"]["context_budget_chars"] == 160000
-    if mode == "release":
-        asyncio.run(result["_speech_consistency_review"](result["reply"]))
-        assert reviews == [expected]
 
 
 def test_runtime_budget_failure_logs_counts_without_private_context(monkeypatch):

@@ -63,7 +63,6 @@ DIRECT_PROMPT_KWARGS = dict(
     max_prompt_chars=3500,
     style_hint="自然短句",
     media_context="（当前消息没有图片识别结果）",
-    learning_context="常见语气：笑死、离谱",
 )
 
 
@@ -119,7 +118,6 @@ def test_build_direct_prompt_request_sections_and_metadata():
         "sender_profile",
         "mentioned_profiles",
         "related_profiles",
-        "self_learning",
         "style_examples",
         "persona",
     ]
@@ -129,7 +127,6 @@ def test_build_direct_prompt_request_sections_and_metadata():
     assert metadata["response_strategy"] == ("runtime_policy", "high")
     assert metadata["recent_context"] == ("recent_context", "high")
     assert metadata["summary_context"] == ("generated_summary", "low")
-    assert metadata["self_learning"] == ("self_learning", "low")
     assert metadata["style_examples"] == ("runtime_policy", "low")
     assert metadata["persona"] == ("persona", "medium")
     assert request.output_contract == "只输出要发到群里的正文。\n" + conversation_voice.PLAIN_TEXT_RULE
@@ -398,7 +395,6 @@ def test_direct_recent_context_truncation_preserves_guidance_and_latest_tail():
 def test_direct_low_priority_sections_are_truncated_but_current_message_is_not():
     kwargs = dict(DIRECT_PROMPT_KWARGS)
     kwargs["context_summaries"] = "摘" * 1500
-    kwargs["learning_context"] = "学" * 1200
     kwargs["user_text"] = "问" * 3600
     kwargs["max_prompt_chars"] = 3500
     request = prompt_service.build_direct_prompt_request(**kwargs)
@@ -406,14 +402,10 @@ def test_direct_low_priority_sections_are_truncated_but_current_message_is_not()
     rendered = prompt_service.render_prompt(request)
 
     summary = rendered_section_by_key(rendered, "summary_context")
-    learning = rendered_section_by_key(rendered, "self_learning")
     current = rendered_section_by_key(rendered, "current_message")
     assert summary.budget_chars == 600
     assert summary.truncated is True
     assert summary.rendered_char_count == 600
-    assert learning.budget_chars == 500
-    assert learning.truncated is True
-    assert learning.rendered_char_count == 500
     assert current.budget_chars is None
     assert current.truncated is False
     assert prompt_service.TRUNCATION_SUFFIX in rendered.text
@@ -428,7 +420,6 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
         "person_profile": "资料" * 400,
         "mentioned_profiles": "被提及" * 300,
         "related_profiles": "相关" * 300,
-        "learning_context": "学习" * 400,
         "persona": "人设" * 600,
     })
 

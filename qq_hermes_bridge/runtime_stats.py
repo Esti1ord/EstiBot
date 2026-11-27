@@ -84,21 +84,6 @@ SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
     "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
     "false_refusal_proxy",
 })
-FEEDBACK_LEARNING_SAFE_FIELDS = frozenset({"status", "mode", "signal"})
-FEEDBACK_LEARNING_ENUMS = {
-    "status": frozenset({
-        "disabled", "unrelated", "ignored", "observed", "applied", "repair_tracked",
-        "busy", "error", "queued", "expired", "dropped", "echo_held", "echo_adopted", "unknown",
-    }),
-    "mode": frozenset({"disabled", "observe", "apply", "unknown"}),
-    "signal": frozenset({
-        "none", "explicit_approval", "positive_continuation", "positive_quote",
-        "admin_reinforce", "explicit_correction", "preference_rejection", "admin_disable",
-        "message_deletion", "naturalness_repair", "ambiguous_laughter", "ambiguous_followup",
-        "ambiguous_silence", "ambiguous_topic_change", "ambiguous_acknowledgement",
-        "ambiguous_activity", "unknown",
-    }),
-}
 BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
 BACKGROUND_FACT_CANDIDATE_ENUMS = {
     "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
@@ -648,18 +633,17 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         fields["reason"] = reason if type(reason) is str and reason in PROTOCOL_ERRORS else "unknown"
     if stat == "answer_owner":
         fields = {key: value for key, value in fields.items()
-                  if key in {"interaction_id", "owner", "candidate_stage", "understanding", "intent", "uptime_s"}}
+                  if key in {"interaction_id", "owner", "candidate_stage", "understanding", "uptime_s"}}
         fields["owner"] = fields.get("owner") if fields.get("owner") in (
             "controller", "legacy_understanding", "native") else "unknown"
         fields["candidate_stage"] = fields.get("candidate_stage") if fields.get("candidate_stage") in (
-            "", "participation", "context", "language", "unedited", "release", "continuity") else "unknown"
+            "", "participation", "context", "language", "continuity") else "unknown"
     stat_allowlists = {
         "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
         "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
         "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
-        "feedback_learning": FEEDBACK_LEARNING_SAFE_FIELDS,
         "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS,
         "background_fact_learning": BACKGROUND_FACT_LEARNING_SAFE_FIELDS,
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS,
@@ -686,7 +670,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
         "naturalness_guard": NATURALNESS_GUARD_ENUMS,
-        "feedback_learning": FEEDBACK_LEARNING_ENUMS,
         "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_ENUMS,
         "background_fact_learning": BACKGROUND_FACT_LEARNING_ENUMS,
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_ENUMS,

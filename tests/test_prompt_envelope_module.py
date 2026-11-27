@@ -21,7 +21,6 @@ DIRECT = dict(
     max_prompt_chars=3500,
     style_hint="自然短句",
     media_context="图片里写着媒体事实",
-    learning_context="群里通常说得很短",
     external_search_context="状态：搜索成功。外部事实成立。",
 )
 
@@ -73,7 +72,6 @@ def test_envelope_contains_all_phase1_typed_purposes():
         "summary_context",
         "external_search",
         "media_context",
-        "self_learning",
         "output_contract",
     } <= keys
     assert envelope.stable_identity[0].trust == "trusted"
@@ -97,7 +95,6 @@ def test_envelope_contains_all_phase1_typed_purposes():
         "mentioned_profiles",
         "related_profiles",
         "media_context",
-        "learning_context",
         "external_search_context",
     ],
 )
@@ -193,7 +190,6 @@ def test_envelope_has_exact_trust_and_precedence_classification():
     assert classified["quoted_context"] == ("conversation_state", "untrusted")
     assert classified["stable_identity"] == ("stable_identity", "trusted")
     assert classified["persona"] == ("stable_identity", "trusted")
-    assert classified["self_learning"] == ("group_style", "untrusted")
     assert classified["sender_profile"] == ("user_preference", "untrusted")
     assert classified["summary_context"] == ("old_summary", "untrusted")
 

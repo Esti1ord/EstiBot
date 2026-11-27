@@ -196,7 +196,6 @@ def test_quote_projection_reaches_one_model_request_and_one_qq_send(monkeypatch)
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge, "send_group_msg", send)
     monkeypatch.setattr(bridge, "fetch_quoted_message", forbidden)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
         {"event": event, "user_text": "？", "trigger": "at"}))
     assert result["replied"] and len(calls) == len(sent) == 1

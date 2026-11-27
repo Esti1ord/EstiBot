@@ -26,7 +26,6 @@ PromptSource = Literal[
     "media_recognition",
     "external_search",
     "group_profile",
-    "self_learning",
     "background_facts",
     "persona",
     "internal_diagnostic",
@@ -57,9 +56,6 @@ class PromptRequest:
     profile: str = "rich"
     total_budget_chars: int | None = None
     reply_brief: conversation_state.ReplyBrief | None = None
-    group_style_card: str = field(default="", repr=False)
-    user_style_card: str = field(default="", repr=False)
-    session_style_card: str = field(default="", repr=False)
     speaker_identity: speaker_identity.SpeakerIdentity | None = field(default=None, repr=False)
     turn_focus: dialogue_focus.TurnFocus | None = field(default=None, repr=False)
     response_policy: response_discipline.ResponseDiscipline | None = field(default=None, repr=False)
@@ -133,7 +129,6 @@ DIRECT_SECTION_BUDGETS = {
     "sender_profile": 600,
     "mentioned_profiles": 600,
     "related_profiles": 400,
-    "self_learning": 500,
     "background_facts": 1000,
     "episodic_memory": 9000,
     "style_examples": 700,
@@ -151,7 +146,6 @@ DIRECT_FAST_SECTION_BUDGETS = {
     "sender_profile": 350,
     "mentioned_profiles": 350,
     "related_profiles": 240,
-    "self_learning": 350,
     "background_facts": 600,
     "episodic_memory": 9000,
     "persona": 700,
@@ -170,7 +164,6 @@ DIRECT_FAST_SECTION_KEYS = {
     "sender_profile",
     "mentioned_profiles",
     "related_profiles",
-    "self_learning",
     "background_facts",
     "episodic_memory",
     "persona",
@@ -531,7 +524,6 @@ _UNTRUSTED_PROMPT_SOURCES = {
     "media_recognition",
     "external_search",
     "group_profile",
-    "self_learning",
     "background_facts",
     "internal_diagnostic",
 }
@@ -568,7 +560,7 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         if section.source not in {
             "runtime_policy", "runtime_identity", "current_message", "recent_context", "quoted_context",
             "generated_summary", "media_recognition", "external_search", "group_profile",
-            "self_learning", "persona", "internal_diagnostic",
+            "persona", "internal_diagnostic",
             "background_facts",
         }:
             raise ValueError("invalid prompt request section source")
@@ -583,12 +575,6 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request total budget must be an integer")
     if request.reply_brief is not None and type(request.reply_brief) is not conversation_state.ReplyBrief:
         raise TypeError("prompt request reply brief must be ReplyBrief")
-    if type(request.group_style_card) is not str or len(request.group_style_card) > 500:
-        raise TypeError("prompt request group style card must be bounded text")
-    if type(request.user_style_card) is not str or len(request.user_style_card) > 300:
-        raise TypeError("prompt request user style card must be bounded text")
-    if type(request.session_style_card) is not str or len(request.session_style_card) > 180:
-        raise TypeError("prompt request session style card must be bounded text")
     if request.speaker_identity is not None:
         speaker_identity.validate(request.speaker_identity)
     if request.turn_focus is not None:
@@ -605,7 +591,7 @@ def _envelope_layer_for_section(section: PromptSection) -> prompt_envelope.Envel
         return "old_summary"
     if section.key in {"sender_profile", "mentioned_profiles", "related_profiles"}:
         return "user_preference"
-    if section.key in {"self_learning", "style_examples", "proactive_examples"}:
+    if section.key in {"style_examples", "proactive_examples"}:
         return "group_style"
     if section.key in {"persona", "speaker_identity"}:
         return "stable_identity"
@@ -734,7 +720,6 @@ _ENVELOPE_PART_TITLES = {
     "sender_profile": "当前成员背景",
     "mentioned_profiles": "被提及成员背景",
     "related_profiles": "可能相关的成员背景",
-    "self_learning": "群聊表达偏好",
     "background_facts": "相关群聊背景事实",
     "episodic_memory": "本次查到的群聊往事",
     "style_examples": "表达样例",
@@ -848,8 +833,6 @@ _SOCIAL_PART_TITLES = {
     "factual_policy": "事实边界",
     "persona": "管理员设定",
     "style_card": "表达方式",
-    "user_preference": "和当前群友的互动方式",
-    "session_style": "这轮聊天节奏",
 }
 
 
@@ -1017,8 +1000,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
         else "有自然接话就只输出群聊正文；不该发言时只输出 <SILENT>。"
     )
     output += "\n" + conversation_voice.PLAIN_TEXT_RULE
-    style_card = request.group_style_card if type(request.group_style_card) is str else ""
-    style_card = "" if request.custom_role else style_card.strip() or _SOCIAL_STYLE_CARD
+    style_card = "" if request.custom_role else _SOCIAL_STYLE_CARD
     parts: list[prompt_envelope.PromptEnvelopePart] = [
         _social_part(
             key="hard_invariant_policy", layer="hard_invariant", trust="trusted",
@@ -1053,22 +1035,6 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
                 key="response_discipline", layer="hard_invariant", trust="trusted",
                 content="\n".join(policy_rules),
             ))
-
-    if request.session_style_card.strip():
-        parts.append(_social_part(
-            key="session_style",
-            layer="conversation_state",
-            trust="trusted",
-            content=request.session_style_card.strip(),
-        ))
-
-    if request.kind == "direct" and request.user_style_card.strip():
-        parts.append(_social_part(
-            key="user_preference",
-            layer="user_preference",
-            trust="untrusted",
-            content=request.user_style_card.strip(),
-        ))
 
     current = sections.get("current_message")
     if current is not None:
@@ -1194,8 +1160,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     # invariants, and the sendable-output contract remain intact.
     mutable = list(envelope.parts)
     shrink_order = (
-        "related_profiles", "sender_profile", "mentioned_profiles", "style_card", "user_preference",
-        "session_style",
+        "related_profiles", "sender_profile", "mentioned_profiles", "style_card",
         "persona", "background_facts", "episodic_memory", "media_context", "runtime_date",
         # Search evidence is part of the current factual task. It is reduced only
         # after every optional social/context part and is never the first source
@@ -1357,9 +1322,8 @@ def _request_for_role(request: PromptRequest) -> PromptRequest:
     sections = [replace(s, body=conversation_voice.CUSTOM_RULES,
                         instruction="表达与篇幅由独立群角色决定；来源与工具状态按公共协议处理。")
                 if s.key == "response_strategy" else s for s in request.sections
-                if s.key not in {"style_examples", "self_learning"}]
-    return replace(request, rules=rules, sections=sections, group_style_card="",
-                   user_style_card="", session_style_card="")
+                if s.key not in {"style_examples"}]
+    return replace(request, rules=rules, sections=sections)
 
 
 def _format_examples(items: list[str]) -> str:
@@ -1455,7 +1419,6 @@ def build_direct_prompt_request(
     max_prompt_chars: int,
     style_hint: str,
     media_context: str = "（当前消息没有图片识别结果）",
-    learning_context: str = "（暂无群内用语/风格学习提示）",
     background_context: str = "",
     episodic_context: str = "",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
@@ -1463,9 +1426,6 @@ def build_direct_prompt_request(
     total_budget_chars: int | None = None,
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
-    group_style_card: str = "",
-    user_style_card: str = "",
-    session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
     response_discipline_context: response_discipline.ResponseDiscipline | None = None,
@@ -1589,14 +1549,6 @@ def build_direct_prompt_request(
             priority="low",
             instruction="关键词弱匹配结果，相关性不确定时忽略。",
         ),
-        PromptSection(
-            key="self_learning",
-            title="群内用语与说话风格学习提示",
-            body=learning_context,
-            source="self_learning",
-            priority="low",
-            instruction="低权重理解线索；不能改写管理员角色的身份、性格和认知。不得主动复刻群友话术/梗，不要暴露学习数据。",
-        ),
         *(
             [PromptSection(
                 key="background_facts",
@@ -1644,9 +1596,6 @@ def build_direct_prompt_request(
         profile=profile,
         total_budget_chars=total_budget_chars,
         reply_brief=active_brief,
-        group_style_card=group_style_card if type(group_style_card) is str else "",
-        user_style_card=user_style_card if type(user_style_card) is str else "",
-        session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
     ), dialogue_focus_context, response_discipline_context)
 
@@ -1670,7 +1619,6 @@ def build_rendered_chat_prompt(
     max_prompt_chars: int,
     style_hint: str,
     media_context: str = "（当前消息没有图片识别结果）",
-    learning_context: str = "（暂无群内用语/风格学习提示）",
     background_context: str = "",
     episodic_context: str = "",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
@@ -1678,9 +1626,6 @@ def build_rendered_chat_prompt(
     total_budget_chars: int | None = None,
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
-    group_style_card: str = "",
-    user_style_card: str = "",
-    session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
     response_discipline_context: response_discipline.ResponseDiscipline | None = None,
@@ -1703,7 +1648,6 @@ def build_rendered_chat_prompt(
         max_prompt_chars=max_prompt_chars,
         style_hint=style_hint,
         media_context=media_context,
-        learning_context=learning_context,
         background_context=background_context,
         episodic_context=episodic_context,
         external_search_context=external_search_context,
@@ -1711,9 +1655,6 @@ def build_rendered_chat_prompt(
         total_budget_chars=total_budget_chars,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
-        group_style_card=group_style_card,
-        user_style_card=user_style_card,
-        session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
         dialogue_focus_context=dialogue_focus_context,
         response_discipline_context=response_discipline_context,
@@ -1764,8 +1705,6 @@ def build_proactive_prompt_request(
     background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
-    group_style_card: str = "",
-    session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
     response_discipline_context: response_discipline.ResponseDiscipline | None = None,
@@ -1878,8 +1817,6 @@ def build_proactive_prompt_request(
         ),
         output_contract="只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。\n" + conversation_voice.PLAIN_TEXT_RULE,
         reply_brief=active_brief,
-        group_style_card=group_style_card if type(group_style_card) is str else "",
-        session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
     ), dialogue_focus_context, response_discipline_context)
 
@@ -1896,8 +1833,6 @@ def build_rendered_proactive_prompt(
     background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
-    group_style_card: str = "",
-    session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
     response_discipline_context: response_discipline.ResponseDiscipline | None = None,
@@ -1913,8 +1848,6 @@ def build_rendered_proactive_prompt(
         background_context=background_context,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
-        group_style_card=group_style_card,
-        session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
         dialogue_focus_context=dialogue_focus_context,
         response_discipline_context=response_discipline_context,

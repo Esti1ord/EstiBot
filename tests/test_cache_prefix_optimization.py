@@ -1,16 +1,13 @@
 """Stable request templates preserve local target validation and source roles."""
-import asyncio
 from dataclasses import replace
-import json
 
 import pytest
 
-from qq_hermes_bridge import conversation_voice as cv, persona_prompt as pp
-from qq_hermes_bridge import model_client, prompt_envelope as pe, reply_compression as rc
+from qq_hermes_bridge import persona_prompt as pp
+from qq_hermes_bridge import model_client, prompt_envelope as pe
 from qq_hermes_bridge import transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
 from test_reply_actions import finish, targets
-from test_reply_compression import config, turn
 from test_chat_event_input import event_data
 
 
@@ -39,26 +36,6 @@ def test_target_changes_do_not_rewrite_tool_schemas(required, pending):
     assert one.resolve_control({"addressee": "unknown"}) is None
     assert one.resolve_control({"mentions": ["p2"]}) is None  # self is never a target
     assert one.resolve(finish(reply_to="unknown")) is None
-
-
-@pytest.mark.parametrize("custom", [False, True])
-def test_editor_reuses_full_fixed_task_and_voice_before_variable_text(custom):
-    seen = []
-    voice = cv.VoiceContext("共同规则。", (pp.GROUP_ROLE_HEADER + "\n虚构学徒。") if custom else "本群随和。")
-    async def complete(messages, tools, **kwargs):
-        assert tools == [] and kwargs["config"].reasoning_effort == "off"
-        seen.append(messages)
-        return turn(rc.KEEP_DRAFT)
-    for question, draft in (("甲问题", "甲草稿及必要条件。"), ("乙问题", "乙草稿和完整代码。")):
-        result = asyncio.run(rc.compress(question, draft, config=config(), accept=bool,
-                                        voice=voice, delivery_context="交流对象：甲。", complete=complete))
-        assert result.text == draft
-    assert len(seen) == 2 and seen[0][0] == seen[1][0]
-    for messages in seen:
-        data = json.loads(messages[1]["content"])
-        assert list(data) == ["task", "voice", "delivery_context", "question", "draft"]
-        assert data["voice"] == voice.as_data() and data["task"] == rc.EDIT_TASK
-    assert seen[0][1]["content"].split(', "question":')[0] == seen[1][1]["content"].split(', "question":')[0]
 
 
 def test_async_summary_changes_preserve_the_entire_chronological_prefix():

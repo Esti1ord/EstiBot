@@ -175,17 +175,18 @@ def test_image_context_deduplicates_only_same_numbered_observation(monkeypatch):
     assert joined.count("- 图片2：文字：同样的文字") == 1
 
 
-def test_editor_reuses_successful_backup_without_retrying_failed_primary(monkeypatch):
-    from qq_hermes_bridge import native_chat, reply_compression
-    from test_reply_compression import bridge_for_test, turn as edit_turn
+def test_direct_reply_uses_backup_after_failed_primary(monkeypatch):
+    from qq_hermes_bridge import native_chat
+    from test_reply_actions import configure_native, GROUP
     from test_direct_reply_inflight import make_at_event
-    bridge = bridge_for_test(monkeypatch)
+    bridge = configure_native(monkeypatch)
+    monkeypatch.setattr(bridge, "DIRECT_REPLY_ACTIONS_ENABLED", False)
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **k:
         {"model": "free", "base_url": "http://127.0.0.1:18890/v1", "api_key_env": "SYNTHETIC_KEY"})
     monkeypatch.setattr(bridge, "model_fallback_available", lambda *a, **k: True)
     monkeypatch.setattr(bridge, "fallback_text_http_config", lambda:
         {"model": "deepseek-flash", "base_url": "https://api.deepseek.com/v1", "api_key_env": "BACKUP_KEY"})
-    responses = iter([native_chat.Turn(False, reason="http_status"), turn("必要的回答。"), edit_turn(reply_compression.KEEP_DRAFT)])
+    responses = iter([native_chat.Turn(False, reason="http_status"), turn("必要的回答。")])
     calls, sent = [], []
     async def complete(messages, tools, **kwargs):
         calls.append((kwargs["config"].model, kwargs["config"].usage_phase))
@@ -196,10 +197,10 @@ def test_editor_reuses_successful_backup_without_retrying_failed_primary(monkeyp
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge, "send_group_msg", send)
     event = make_at_event(message_id=7654)
-    result = asyncio.run(bridge.process_direct_reply_intent(975688631,
+    result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
         {"event": event, "user_text": "当前问题", "trigger": "at"}))
     assert result["replied"] and len(sent) == 1
-    assert calls == [("free", "primary"), ("deepseek-flash", "fallback"), ("deepseek-flash", "fallback")]
+    assert calls == [("free", "primary"), ("deepseek-flash", "fallback")]
 
 
 def test_saved_result_pagination_accounts_for_escaped_json_before_native_cap():

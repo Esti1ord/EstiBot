@@ -283,7 +283,6 @@ def test_onebot_schedules_after_archive_attempt_without_route_change(monkeypatch
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _request: None)
     monkeypatch.setattr(bridge, "is_allowed_group", lambda _event: True)
     monkeypatch.setattr(bridge, "archive_inbound_event", lambda _event: order.append("archive") or "stored")
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(
         bridge,
@@ -295,9 +294,7 @@ def test_onebot_schedules_after_archive_attempt_without_route_change(monkeypatch
         "schedule_episodic_memory_learning",
         lambda *_args: order.append("episodic") or "queued",
     )
-    monkeypatch.setattr(bridge, "schedule_feedback_for_inbound_event", lambda *_args, **_kwargs: "disabled")
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "remember_message_and_schedule_context_ocr", lambda *_args, **_kwargs: None)
     expected = {"ok": True, "ignored": "not_at_me"}
     monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *_args, **_kwargs: expected)
@@ -314,13 +311,10 @@ def test_archive_failure_prevents_derived_learning(monkeypatch) -> None:
     monkeypatch.setattr(bridge, "require_inbound_auth", lambda _request: None)
     monkeypatch.setattr(bridge, "is_allowed_group", lambda _event: True)
     monkeypatch.setattr(bridge, "archive_inbound_event", lambda _event: "error")
-    monkeypatch.setattr(bridge, "content_analysis_log", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_command_action", lambda *_args: None)
     monkeypatch.setattr(bridge, "schedule_background_fact_learning", lambda *_args: scheduled.append("background"))
     monkeypatch.setattr(bridge, "schedule_episodic_memory_learning", lambda *_args: scheduled.append("episodic"))
-    monkeypatch.setattr(bridge, "schedule_feedback_for_inbound_event", lambda *_args, **_kwargs: "disabled")
     monkeypatch.setattr(bridge, "should_trigger_direct_reply", lambda _event: False)
-    monkeypatch.setattr(bridge, "observe_session_rhythm_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "remember_message_and_schedule_context_ocr", lambda *_args, **_kwargs: None)
     expected = {"ok": True, "ignored": "not_at_me"}
     monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *_args, **_kwargs: expected)
@@ -359,11 +353,8 @@ def test_lifespan_shuts_down_episodic_reconciliation_then_projection_coordinator
         FakeCoordinator("projection"),
     )
     monkeypatch.setattr(bridge, "EPISODIC_MEMORY_SETTINGS", settings())
-    monkeypatch.setattr(bridge, "warm_style_learning_cards", noop)
     monkeypatch.setattr(bridge, "warm_local_ocr_runtime", noop)
     monkeypatch.setattr(bridge, "wait_ocr_semantic_tasks", noop)
-    monkeypatch.setattr(bridge, "wait_feedback_learning_tasks", noop)
-    monkeypatch.setattr(bridge, "wait_style_learning_tasks", noop)
     monkeypatch.setattr(bridge, "_admin_operation_tasks", set())
 
     async def scenario() -> None:
@@ -402,10 +393,7 @@ def test_lifespan_starts_projection_recovery_without_reconciliation(monkeypatch)
     monkeypatch.setattr(bridge, "_BACKGROUND_FACT_COORDINATOR", None)
     monkeypatch.setattr(bridge, "_MEMORY_ORGANIZATION_COORDINATOR", None)
     monkeypatch.setattr(bridge, "start_memory_organization", lambda: None)
-    for name in (
-        "warm_style_learning_cards", "warm_local_ocr_runtime", "wait_ocr_semantic_tasks",
-        "wait_feedback_learning_tasks", "wait_style_learning_tasks",
-    ):
+    for name in ("warm_local_ocr_runtime", "wait_ocr_semantic_tasks"):
         monkeypatch.setattr(bridge, name, noop)
     monkeypatch.setattr(bridge, "_admin_operation_tasks", set())
 

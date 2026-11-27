@@ -25,7 +25,6 @@ def scenario(monkeypatch, replies, *, transport=None, hook=None, enabled=True, s
     b = configure(monkeypatch)
     monkeypatch.setattr(b, 'TEXT_SEND_TOOL_ENABLED', enabled)
     monkeypatch.setattr(b, 'CONVERSATION_CANDIDATE_STAGE', stage)
-    monkeypatch.setattr(b, 'DIRECT_REPLY_COMPRESSION_ENABLED', False)
     monkeypatch.setattr(b, 'SUBAGENT_ENABLED', False)
     monkeypatch.setattr(b, 'DIRECT_AGENT_MAX_ROUNDS', 10)
     monkeypatch.setattr(b, 'DIRECT_AGENT_TIMEOUT_SECONDS', 30)
@@ -39,9 +38,6 @@ def scenario(monkeypatch, replies, *, transport=None, hook=None, enabled=True, s
     async def complete(messages, tools, **kwargs):
         # Real model I/O yields; allow independent receipt jobs to make progress.
         await asyncio.sleep(.01)
-        if kwargs['config'].usage_purpose.startswith('speech_consistency'):
-            checks.append(deepcopy(messages))
-            return turn(json.dumps({'consistent': True, 'issues': []}))
         seen.append((deepcopy(messages), deepcopy(tools)))
         if hook:
             hook(b, intent, len(seen))
@@ -245,13 +241,6 @@ def test_read_after_first_can_replan_and_continue(monkeypatch):
     assert result['replied'] and bodies(sent) == ['第一条。', '算得四。']
 
 
-def test_reviewed_stage_checks_each_actual_body(monkeypatch):
-    plan = submit({'turn_plan': {'point': '说明情况', 'focus_refs': ['current'], 'unresolved': [],
-                                'action': 'answer', 'addressee': {'kind': 'group', 'ref': ''}}})
-    _, result, sent, _, _, checks = scenario(monkeypatch, [plan, send(), turn('补充。')], stage='release')
-    assert result['replied'] and len(sent) == 2 and len(checks) == 2
-
-
 def test_state_timeout_during_transport_is_unknown_and_never_retries():
     async def run():
         calls = []
@@ -452,7 +441,7 @@ def test_opt_out_real_at_allows_brief_reply_then_stops(monkeypatch):
     from test_conversation_controller import plan
     committed = []
     def setup(b):
-        monkeypatch.setattr(b, 'speech_intent_active', lambda event: True)
+        monkeypatch.setattr(b, 'speech_gate_active', lambda event: True)
         class ExitState:
             def clear(self, *args, **kwargs):
                 pass

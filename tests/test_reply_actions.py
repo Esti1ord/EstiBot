@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, native_chat, reply_actions, reply_compression, speaker_identity
+from qq_hermes_bridge import answer_agent, native_chat, reply_actions, speaker_identity
 from test_answer_agent import turn
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 
@@ -222,7 +222,6 @@ def configure_native(monkeypatch):
     monkeypatch.setattr(bridge, "DIRECT_ANSWER_AGENT_ENABLED", True)
     monkeypatch.setattr(bridge, "DIRECT_REPLY_ACTIONS_ENABLED", True)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
-    monkeypatch.setattr(bridge, "DIRECT_REPLY_COMPRESSION_ENABLED", False)
     monkeypatch.setattr(bridge, "PUNCTUATION_STYLE_ENABLED", False)
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **k:
         {"model": "synthetic", "base_url": "https://invalid.test", "api_key_env": "NATIVE_TEST_KEY"})
@@ -237,7 +236,6 @@ def test_runtime_silence_does_not_send_edit_mark_replied_or_create_bot_history(m
     async def forbidden(*args, **kwargs): pytest.fail("silent turn reached send/edit/tool")
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge, "send_group_msg", forbidden)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *a: pytest.fail("silent is not replied"))
     monkeypatch.setattr(bridge, "remember_bot_pending_reply", lambda *a: pytest.fail("no pending bot speech"))
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {"event": event, "user_text": "Esti昨天答错了，你怎么看 @小明", "trigger": "name"}))
@@ -329,16 +327,7 @@ def test_selected_image_can_use_primary_when_deep_review_disabled(monkeypatch):
     assert any(m["role"] == "tool" and "虚构文字" in m["content"] for m in seen[-1])
 
 
-def test_editor_receives_fixed_addressee_without_extra_classification_call():
+def test_delivery_context_formats_fixed_addressee():
     selected = targets()
     delivery, _ = selected.resolve(finish(addressee=handle(selected, 222), reply_to="m2"))
-    calls = []
-    async def complete(messages, *args, **kwargs):
-        calls.append(messages)
-        return turn(json.dumps({"focus": "回应观点", "reply": "你这个判断有依据。"}, ensure_ascii=False))
-    from qq_hermes_bridge.model_client import OpenAICompatibleTextConfig
-    result = asyncio.run(reply_compression.compress("Esti你怎么看", "你这个判断有充分的依据。",
-        config=OpenAICompatibleTextConfig("https://api.deepseek.com/v1", "synthetic", "KEY", 2, 0, 8192, "off"),
-        accept=bool, complete=complete, delivery_context=reply_actions.editor_context(delivery, selected)))
-    assert result.text == "你这个判断有依据。" and len(calls) == 1
-    assert "同名" in json.loads(calls[0][1]["content"])["delivery_context"]
+    assert "同名" in reply_actions.editor_context(delivery, selected)

@@ -30,15 +30,11 @@ def test_complete_main_answer_is_sent_and_stored_without_editor(monkeypatch, tmp
         assert len(configs) == 1, "the accepted body must not acquire an editing request"
         return turn(body)
 
-    async def forbidden(*args, **kwargs):
-        pytest.fail("disabled editor must not be entered")
-
     async def send(group_id, message):
         sent.append(message)
         return {"status": "ok", "data": {"message_id": 61}}
 
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     monkeypatch.setattr(bridge, "send_group_msg", send)
     event = make_at_event(text="鹰嘴豆呢", message_id=51)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
@@ -78,16 +74,12 @@ def test_search_and_final_delivery_share_one_session_without_edit(monkeypatch):
         lookups.append(name)
         return evidence
 
-    async def forbidden(*args, **kwargs):
-        pytest.fail("no second model session")
-
     async def send(group_id, message):
         sent.append(message)
         return {"status": "ok", "data": {"message_id": 62}}
 
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     monkeypatch.setattr(bridge.answer_tools.PublicResearch, "execute", execute)
-    monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
     monkeypatch.setattr(bridge, "send_group_msg", send)
     event = make_at_event(text="哪里能买到", message_id=52)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
@@ -121,12 +113,9 @@ def test_http_output_bound_respects_zero_without_editor(monkeypatch, purpose, ca
         assert calls[0]["max_output_tokens"] == bridge.DIRECT_MAX_OUTPUT_TOKENS
 
 
-@pytest.mark.parametrize("editor,cap,expected", [(False, 0, False), (False, 120, True), (True, 120, False)])
-def test_admin_reports_effective_character_cap_independent_of_editor(monkeypatch, editor, cap, expected):
+@pytest.mark.parametrize("cap", [0, 120])
+def test_admin_reports_effective_character_cap(monkeypatch, cap):
     bridge = configure_native(monkeypatch)
-    monkeypatch.setattr(bridge, "DIRECT_REPLY_COMPRESSION_ENABLED", editor)
     monkeypatch.setattr(bridge, "DIRECT_MAX_OUTPUT_CHARS", cap)
     state = bridge.build_admin_state(GROUP)
-    assert state["direct_reply_compression"]["enabled"] is editor
-    assert state["direct_reply_compression"]["character_cap_active"] is expected
-    assert state["direct_answer_agent"]["max_output_chars"] == (0 if editor else cap)
+    assert state["direct_answer_agent"]["max_output_chars"] == cap

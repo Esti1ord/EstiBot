@@ -122,7 +122,6 @@ def test_runtime_name_route_respects_participation_through_send_and_history(monk
     monkeypatch.setattr(bridge, "send_group_msg", send)
     monkeypatch.setattr(bridge, "trace_reply_event", lambda event, stage, **data: traces.append((stage, data)))
     if mode != "speak":
-        monkeypatch.setattr(bridge, "compress_direct_reply", forbidden)
         monkeypatch.setattr(bridge, "mark_user_replied", lambda *args: pytest.fail("not replied"))
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP, queued[0]))
     assert len(rounds) == (2 if mode in {"missing", "delivery_only"} else 1)

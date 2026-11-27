@@ -226,19 +226,17 @@ def test_trace_ui_is_manual_and_renders_content_as_text():
     assert "innerHTML" not in html
 
 
-def test_tool_editor_and_failed_send_share_one_trace(monkeypatch, tmp_path):
+def test_tool_and_failed_send_share_one_trace(monkeypatch, tmp_path):
     bridge = configure_native(monkeypatch)
     traces = store(tmp_path)
     monkeypatch.setattr(bridge, "REPLY_TRACE_STORE", traces)
-    monkeypatch.setattr(bridge, "DIRECT_REPLY_COMPRESSION_ENABLED", True)
     config = {"model": "synthetic", "base_url": "https://api.deepseek.com/v1", "api_key_env": "NATIVE_TEST_KEY"}
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: config)
     monkeypatch.setattr(bridge, "model_fallback_available", lambda *a, **kw: False)
     from dataclasses import replace
     monkeypatch.setattr(bridge, "WEB_SEARCH_CONFIG", replace(bridge.WEB_SEARCH_CONFIG, enabled=True))
     replies = iter([turn(calls=[("web_search", {"query": "invented query"})]),
-        turn("已有证据支持的结论。"),
-        turn(json.dumps({"focus": "当前结论", "reply": "已有证据支持的结论。"}, ensure_ascii=False))])
+        turn("已有证据支持的结论。")])
     async def complete(*args, **kwargs): return next(replies)
     async def execute(*args): return "invented successful evidence"
     async def send(*args): return {"status": "failed", "retcode": 100, "wording": "invented failure"}
@@ -252,7 +250,7 @@ def test_tool_editor_and_failed_send_share_one_trace(monkeypatch, tmp_path):
     assert result["error"] == "send_failed"
     record = traces.read(GROUP, bridge.runtime_interaction_id(event))
     stages = [e["stage"] for e in record["events"]]
-    assert {"tool_start", "tool_result", "editor_model_start", "editor_model_result", "editor_outcome"} <= set(stages)
+    assert {"tool_start", "tool_result", "editor"} <= set(stages)
     assert record["events"][-1]["data"]["status"] == "failed"
     assert "invented successful evidence" in json.dumps(record)
     assert "transient reasoning" not in json.dumps(record)

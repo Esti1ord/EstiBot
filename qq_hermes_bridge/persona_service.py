@@ -1,12 +1,51 @@
 """Safe, group-scoped stable persona override management."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+from enum import Enum
 import os
 from pathlib import Path
 import re
 import stat
 
-from .style_learning.admin_contracts import PersonaSummary, persona_size_band
+
+class PersonaSizeBand(str, Enum):
+    EMPTY = "empty"
+    SHORT = "short"
+    MEDIUM = "medium"
+    LONG = "long"
+
+    def __str__(self) -> str:
+        return self.value
+
+
+def persona_size_band(char_count: object) -> PersonaSizeBand:
+    count = char_count if type(char_count) is int and char_count >= 0 else 0
+    return (
+        PersonaSizeBand.EMPTY if count == 0
+        else PersonaSizeBand.SHORT if count <= 400
+        else PersonaSizeBand.MEDIUM if count <= 1600
+        else PersonaSizeBand.LONG
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PersonaSummary:
+    configured: bool = False
+    using_default: bool = True
+    size: PersonaSizeBand = PersonaSizeBand.EMPTY
+
+    def __post_init__(self) -> None:
+        if type(self.configured) is not bool or type(self.using_default) is not bool or type(self.size) is not PersonaSizeBand:
+            raise TypeError("invalid persona summary")
+
+    def to_public(self) -> dict[str, object]:
+        return {
+            "configured": self.configured,
+            "using_default": self.using_default,
+            "size": self.size.value,
+            "content_hidden": True,
+        }
 
 
 MAX_PERSONA_BYTES = 8_000

@@ -10,7 +10,6 @@ import time
 from typing import Awaitable, Callable
 
 from . import conversation_view, conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
-from . import speech_intent as speech_intent_module
 from . import subagent_context, transcript_prompt, voice_output, draw_quota
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
@@ -213,8 +212,8 @@ async def run(messages: list[dict], *, tools: list[dict],
               reply_required: bool = False,
               participation_required: bool = False,
               understanding: turn_understanding.Understanding | None = None,
-              speech_intent: speech_intent_module.SpeechIntent | None = None,
               controller: conversation_controller.Controller | None = None,
+              opt_out_enabled: bool = False,
               commit_opt_out: Callable[[int], None] | None = None,
               opportunity: bool = False,
               name_mention_gate: Callable[[bool], bool] | None = None,
@@ -242,17 +241,11 @@ async def run(messages: list[dict], *, tools: list[dict],
                     return Answer(reason="controller_fixed_real_at")
                 return Answer(delivery=reply_actions.Delivery("silence"))
         # One controller owns this request; never run both submission protocols.
-        understanding = speech_intent = None
+        understanding = None
+        opt_out_enabled = False
     if understanding is not None and (targets is None or understanding.targets != targets):
         return Answer(reason="understanding_source_mismatch")
-    if speech_intent is not None:
-        if targets is None or speech_intent.targets != targets:
-            return Answer(reason="speech_intent_source_mismatch")
-        if understanding is None:
-            understanding = turn_understanding.Understanding(targets,
-                image_count=speech_intent.image_count, available=speech_intent.available,
-                observations=speech_intent.observations)
-    if opportunity and (targets is None or (speech_intent is None and controller is None)):
+    if opportunity and (targets is None or (understanding is None and controller is None)):
         return Answer(reason="speech_opportunity_prerequisite")
     opportunity = bool(opportunity and not (reply_required or targets and targets.reply_required))
     if name_mention_gate is not None and not opportunity:
@@ -318,29 +311,27 @@ async def run(messages: list[dict], *, tools: list[dict],
             .replace("本轮是抽中的普通消息", "本轮是名字提及候选")
             .replace("本轮是抽中的普通群消息", "本轮是名字提及候选"))
         session[0]["content"] += "\n\n" + turn_understanding.NAME_MENTION_POLICY
-    if speech_intent is not None:
-        speech_intent.visible_history = tuple(visible_history)
-        session[0]["content"] += "\n\n" + speech_intent_module.POLICY
+    if opt_out_enabled and controller is None:
         session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
-    required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
+    required_reminder = reply_actions.REQUIRED_REPLY
     if voice_enabled:
         required_reminder = "本轮用户明确发起 /speak，必须回应，不能选择沉默。" + voice_output.COMPLETION_REMINDER
-    opportunity_participation = bool(opportunity and speech_intent is not None and not reply_required)
+    opportunity_participation = bool(opportunity and controller is None and not reply_required)
     participation_required = bool(targets is not None and not reply_required
         and (opportunity_participation or (participation_required and not opportunity)))
     # Per-turn participation belongs after the stable prefix, once, beside the
     # current message. Generic platform policy remains in the system block.
     optional_reminder = turn_understanding.OPTIONAL_REPLY if understanding is not None else reply_actions.OPTIONAL_REPLY
     if opportunity_participation:
-        optional_reminder = ("要点已提交。先单独判断此刻是否适合介入，提交 choose_delivery 或 skip_reply，不输出正文。"
-            "考虑当前语境、自己的要点是否值得此刻加入，以及是否应保持沉默；有要点不自动代表应发言。"
+        optional_reminder = ("先单独判断此刻是否适合介入，提交 choose_delivery 或 skip_reply，不输出正文。"
+            "考虑当前语境以及是否应保持沉默。"
             "确定发言用 choose_delivery({})，可同时设置发送方式；决定沉默用 skip_reply({})。"
             "不要求原作者在向你说话，不改写理解中的交流对象；不混入正文或其他工具。")
     if voice_enabled:
         session[0]["content"] += "\n\n" + voice_output.POLICY
     def participation_controls(pending: bool) -> list[dict]:
         controls = targets.control_schemas(participation_pending=pending and not opportunity_participation,
-                                          opt_out_enabled=speech_intent is not None, voice_enabled=voice_enabled)
+                                          opt_out_enabled=opt_out_enabled, voice_enabled=voice_enabled)
         if pending and opportunity_participation:
             for control in controls:
                 control["function"]["description"] = (optional_reminder if control["function"]["name"] == "choose_delivery"
@@ -377,7 +368,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 "本轮为离线受控比较，宿主已固定发言决定为 speak，不重新判断是否接话或选择沉默。"
                 "这不是平台@信号；真实@状态仍以目录为准。内容条件保持不变，自主选择交流对象。"})
         elif reply_required:
-            add_participation_note({"role": "user", "content": speech_intent_module.REQUIRED_REPLY})
+            add_participation_note({"role": "user", "content": reply_actions.REQUIRED_REPLY})
         elif opportunity:
             add_participation_note({"role": "user", "content":
                 "本轮是已获准判断的可选机会；可以先读资料再决定是否值得介入。"
@@ -427,7 +418,6 @@ async def run(messages: list[dict], *, tools: list[dict],
     repair_used = False
     completion_repair_used = False
     understanding_repairs = 0
-    speech_intent_repairs = 0
     empty_repair_used = False
     pending_finish = False
     best_partial = ""
@@ -457,9 +447,6 @@ async def run(messages: list[dict], *, tools: list[dict],
         understanding_pending = understanding is not None and understanding.proposal is None
         if understanding is not None and not understanding.available():
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-        speech_intent_pending = speech_intent is not None and speech_intent.proposal is None
-        if speech_intent is not None and not speech_intent.available():
-            return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if delegation is not None and not delegation.valid():
             return Answer(reason="subagent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=budget.used)
         tokens_left = budget.remaining_tokens if budget is not None else token_budget - used
@@ -503,9 +490,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if understanding_pending:
                 request_tools = [s for s in tools if s["function"]["name"] in turn_understanding.READ_TOOLS] if allow_tools else []
             request_tools = [*request_tools, turn_understanding.schema()]
-        if speech_intent is not None and not understanding_pending:
-            request_tools = [speech_intent_module.schema()] if speech_intent_pending else [*request_tools, speech_intent_module.schema()]
-        if opportunity_participation and not participation_decided and not understanding_pending and not speech_intent_pending:
+        if opportunity_participation and not participation_decided and not understanding_pending:
             request_tools = participation_controls(True)
         if reply_required:
             request_tools = [s for s in request_tools if s["function"]["name"] != "skip_reply"]
@@ -513,10 +498,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             finish_position = len(session) - 1 if pending_finish and session and session[-1].get("role") == "user" else len(session)
             session.insert(finish_position, {"role": "user", "content":
                 ("本轮资料读取已经结束。先单独提交 submit_turn_understanding，保留未知，不输出正文。" if understanding_pending else
-                "本轮资料读取已经结束。先单独提交 submit_speech_intent，不输出正文或发送决定。" if speech_intent_pending else
                 optional_reminder if opportunity_participation and not participation_decided else
-                ("本轮资料读取已经结束，按已提交要点直接输出正文；" if speech_intent is not None else
-                 "本轮资料读取已经结束，不再调用资料工具。现在回应最初的当前消息，直接输出正文；")
+                "本轮资料读取已经结束，不再调用资料工具。现在回应最初的当前消息，直接输出正文；"
                 + "已取得的资料仍然有效，按当前问题使用有依据的内容，不猜结论。"
                 "不用因资料不完整而报系统错误，也不要继续尝试被关闭的查询。已有发送方式保持不变。"
                 + ("\n" + optional_reminder if not participation_decided else "")
@@ -528,11 +511,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             request_tools = participation_controls(False) if force_plain_finish and targets else []
             if understanding is not None and not understanding_pending and not participation_decided:
                 request_tools = participation_controls(True)
-        if step == round_limit and speech_intent is not None:
-            if understanding_pending:
+            elif understanding_pending:
                 request_tools = [turn_understanding.schema()]
-            elif speech_intent_pending:
-                request_tools = [speech_intent_module.schema()]
         if controller is not None:
             addressed_required = not reply_required and (not opportunity or name_mention_gate is not None)
             request_tools = [*(tools if allow_tools else []), *controller.schemas(
@@ -625,9 +605,6 @@ async def run(messages: list[dict], *, tools: list[dict],
         if understanding is not None and not understanding.available():
             used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-        if speech_intent is not None and not speech_intent.available():
-            used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
-            return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if controller is not None and not controller.available():
             used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
@@ -645,7 +622,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"} and not empty_repair_used and step < round_limit:
                 empty_repair_used = True
                 pending_finish = True
-                force_plain_finish = (not understanding_pending and not speech_intent_pending
+                force_plain_finish = (not understanding_pending
                     and (not opportunity_participation or participation_decided)
                     and (targets is None or reply_required or delivery is not None))
                 # Reuse the single existing wrap-up slot; never extend the
@@ -659,8 +636,6 @@ async def run(messages: list[dict], *, tools: list[dict],
                                if targets is not None else "上次没有返回正文。请依据当前问题及已经取得的资料写出可用回答，不输出空白。")
                 if understanding_pending:
                     instruction = "上次返回无效。先单独提交 submit_turn_understanding，按已有原话和资料理解，无法确定则保留未知，不输出正文。"
-                elif speech_intent_pending:
-                    instruction = "上次返回无效。先单独提交 submit_speech_intent，不混入正文、发送决定或其他工具。"
                 elif opportunity_participation and not participation_decided:
                     instruction = optional_reminder
                 session.append({"role": "user", "content": instruction})
@@ -962,11 +937,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                 best_partial = ""  # A revision must not fall back to an older interpretation's draft.
                 if opportunity_participation:
                     participation_decided = False
-                if speech_intent is not None:
-                    speech_intent.proposal = None
-                    force_plain_finish = False
                     finish_instruction_added = False
                 note = understanding.result(content_driven=opportunity)
+                if opportunity_participation:
+                    note += "\n" + optional_reminder
                 result_message = {"role": "tool", "tool_call_id": submissions[0]["id"],
                                   "content": prompt_service.neutralize_untrusted_prompt_text(note)}
                 if sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_message]) > context_budget:
@@ -995,56 +969,6 @@ async def run(messages: list[dict], *, tools: list[dict],
             # A submission is a semantic/data boundary: participation and the
             # body always belong to a subsequent native model request.
             continue
-        intent_submissions = [c for c in tool_calls if c["function"]["name"] == speech_intent_module.NAME] if speech_intent is not None else []
-        if speech_intent is not None and not understanding_pending and (intent_submissions or speech_intent_pending):
-            # A new proposal attempt invalidates old drafts even when rejected.
-            best_partial = ""
-            speech_intent.proposal = None
-            force_plain_finish = False
-            if opportunity_participation:
-                participation_decided = False
-            valid = False
-            note = "先单独调用 submit_speech_intent，不能混入正文、发送决定或其他工具。"
-            if len(intent_submissions) == len(tool_calls) == 1 and not message.get("content", "").strip() and not turn.truncated:
-                try:
-                    valid = speech_intent.submit(json.loads(intent_submissions[0]["function"]["arguments"]))
-                    if not valid:
-                        note += speech_intent.error
-                except (ValueError, TypeError):
-                    note += "工具参数必须是有效JSON。"
-            required_without_point = valid and reply_required and not speech_intent.has_point()
-            if valid and not required_without_point:
-                emit("speech_intent", round=step + 1, has_point=speech_intent.has_point(), stance=speech_intent.stance)
-                if not speech_intent.has_point():
-                    emit("speech_intent_silence", round=step + 1)
-                    return Answer(reason="silence_no_point", rounds=rounds, tool_calls=calls,
-                                  output_tokens=used, delivery=reply_actions.Delivery("silence"))
-                note = speech_intent.result() + "\n本轮要点：" + speech_intent.point + "（据此组织正文，不必复述要点本身）"
-                if opportunity_participation:
-                    note += "\n" + optional_reminder
-                result_message = {"role": "tool", "tool_call_id": intent_submissions[0]["id"],
-                                  "content": prompt_service.neutralize_untrusted_prompt_text(note)}
-                if sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_message]) > context_budget:
-                    reason = "speech_intent_context_budget"
-                    break
-                finish_instruction_added = False
-                if step == round_limit - 1:
-                    delivery_wrapup = True
-            else:
-                speech_intent.proposal = None
-                code = "speech_intent_required" if required_without_point else "speech_intent_invalid"
-                emit(code, round=step + 1)
-                if speech_intent_repairs >= 2:
-                    reason = code
-                    break
-                speech_intent_repairs += 1
-                if required_without_point:
-                    note = speech_intent_module.REQUIRED_REPLY + "在现有预算内重新选择一个要点，单独提交 submit_speech_intent。"
-            for call in tool_calls:
-                session.append({"role": "tool", "tool_call_id": call["id"], "content": prompt_service.neutralize_untrusted_prompt_text(note)})
-            if not tool_calls:
-                session.append({"role": "user", "content": note})
-            continue
         if opportunity_participation and not participation_decided:
             standalone = (len(tool_calls) == 1 and tool_calls[0]["function"]["name"] in {"choose_delivery", "skip_reply"}
                 and not message.get("content", "").strip() and not turn.truncated)
@@ -1067,7 +991,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             opt_out_minutes = None
             try:
                 args = json.loads(controls[0]["function"]["arguments"])
-                if speech_intent is not None:
+                if opt_out_enabled:
                     args, opt_out_minutes = reply_actions.split_opt_out(args)
                     if opt_out_minutes is not None and turn.truncated:
                         raise ValueError("speech_opt_out:truncated")
@@ -1106,7 +1030,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     pending_finish = True
                 if not participation_decided:
                     note += "\n" + optional_reminder
-                if speech_intent is not None:
+                if opt_out_enabled:
                     note = note.replace("且参数为空对象", "，除可选整数 opt_out_minutes（1..60）外不带参数")
                 if understanding_mismatch:
                     note = ("addressed_to_me=true与已提交的原话交流对象不一致，正文和发送决定未接受。"
@@ -1269,28 +1193,19 @@ async def run(messages: list[dict], *, tools: list[dict],
                     observation = "工具返回格式无效。"
                 if understanding is not None and not understanding.available():
                     return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-                if speech_intent is not None and not speech_intent.available():
-                    return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
                 if controller is not None and not controller.available():
                     return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-                if speech_intent is not None and retrieved and name not in SEND_TOOLS:
-                    speech_intent.observations.add(f"o{calls}")
-                    speech_intent.proposal = None
-                    understanding.proposal = None
-                    understanding_pending = speech_intent_pending = True
-                    best_partial = ""
-                    force_plain_finish = False
-                    if opportunity_participation:
-                        participation_decided = False
-                    finish_instruction_added = False
-                    observation += ("\n新增资料后先重新提交理解和要点，再单独决定是否介入；已确定发送方式保持不变。"
-                        if opportunity_participation else "\n新增资料后先重新提交理解和要点，再继续正文；已确定发送方式保持不变。")
                 if understanding is not None and retrieved and name not in SEND_TOOLS:
-                    if not participation_decided and understanding.proposal is not None:
+                    if understanding.proposal is not None and (not participation_decided or opportunity_participation):
                         # New evidence before participation requires a fresh
                         # interpretation, not a decision from the stale one.
                         understanding.proposal = None
+                        understanding_pending = True
                         best_partial = ""
+                        force_plain_finish = False
+                        if opportunity_participation:
+                            participation_decided = False
+                        finish_instruction_added = False
                         observation += "\n新增资料已使先前理解待更新；先单独重新提交submit_turn_understanding，下一轮再决定参与和正文。"
                     observation_id = f"o{calls}"
                     understanding.observations.add(observation_id)
@@ -1310,7 +1225,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                              else clean[:max(0, limit - len(note))] + note)
                     if remaining_context < 14000:
                         pending_finish = True
-                        force_plain_finish = not understanding_pending and not speech_intent_pending and (targets is None or reply_required or delivery is not None)
+                        force_plain_finish = not understanding_pending and (targets is None or reply_required or delivery is not None)
                 if controller is not None:
                     # Account for JSON escaping and the wrapper itself, not just
                     # raw characters. Never evict earlier successful evidence.
@@ -1352,7 +1267,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if not allow_tools:
                 # An obsolete retrieval call must not spin until round_budget.
                 # Preserve optional silence unless speech is already required.
-                force_plain_finish = not understanding_pending and not speech_intent_pending and (targets is None or reply_required or delivery is not None)
+                force_plain_finish = not understanding_pending and (targets is None or reply_required or delivery is not None)
                 if step == round_limit - 1:
                     delivery_wrapup = True
             continue
@@ -1390,13 +1305,11 @@ async def run(messages: list[dict], *, tools: list[dict],
             reason = "controller_source_changed"
         return Answer(reason=reason, rounds=rounds, tool_calls=calls, output_tokens=used)
     # Never throw away a safe real answer solely because its tail was truncated.
-    if best_partial and (speech_intent is None or speech_intent.has_point()) and (not opportunity_participation or participation_decided):
+    if best_partial and (not opportunity_participation or participation_decided):
         return Answer(best_partial + "\n（本次回答达到输出上限，末尾内容未完整生成）", reason,
                       rounds, calls, used, True, delivery=delivery)
     if understanding is not None and understanding.proposal is None and reason == "round_budget":
         reason = "understanding_missing"
-    elif speech_intent is not None and speech_intent.proposal is None and reason == "round_budget":
-        reason = "speech_intent_missing"
     elif not participation_decided and reason in {"round_budget", "completion_format", "completion_target_changed"}:
         reason = "participation_decision_missing"
     return Answer(reason=reason, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=delivery)

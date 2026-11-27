@@ -32,8 +32,6 @@ os.environ["DIRECT_REPLY_ACTIONS_ENABLED"] = "false"
 os.environ["TEXT_SEND_TOOL_ENABLED"] = "false"
 os.environ["TEXT_SEND_TOOL_GROUP_IDS"] = ""
 os.environ["DIRECT_TURN_UNDERSTANDING_ENABLED"] = "false"
-os.environ["SPEECH_INTENT_ENABLED"] = "false"
-os.environ["CONSISTENCY_GUARD_ENABLED"] = "false"
 os.environ["CONVERSATION_VIEW_ENABLED"] = "false"
 os.environ["CONVERSATION_CONTROLLER_ENABLED"] = "false"
 os.environ["CONVERSATION_VIEW_TEST_GROUP_ID"] = ""
@@ -41,8 +39,6 @@ os.environ["SPEECH_GATE_ENABLED"] = "false"
 os.environ["ATMOSPHERE_OBSERVER_ENABLED"] = "false"
 os.environ["ATMOSPHERE_SEND_ENABLED"] = "false"
 os.environ["SPEECH_EXPERIMENT_GROUP_IDS"] = ""
-os.environ["REACTION_EVENT_PROBE_ENABLED"] = "false"
-os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
 os.environ["REPLY_TRACE_ENABLED"] = "false"
 os.environ["MODEL_USAGE_ENABLED"] = "false"
 for _second_route_key in ("SECOND_FALLBACK_MODEL", "SECOND_FALLBACK_MODEL_PROVIDER", "SECOND_FALLBACK_MODEL_URL",
@@ -65,14 +61,6 @@ os.environ["OCR_MODEL_REVIEW_ENABLED"] = "false"
 os.environ["IMAGE_MEMORY_ENABLED"] = "false"
 
 
-# Collection imports bridge.py in many test modules.  Use the real public kill
-# switch before those imports so synthetic tests never touch private group-style
-# repositories.  Phase-4 tests explicitly replace the service with tmp_path
-# repositories when they exercise observe/inject behavior.
-os.environ["STYLE_LEARNING_MODE"] = "disabled"
-os.environ["USER_STYLE_MODE"] = "disabled"
-os.environ["FEEDBACK_LEARNING_MODE"] = "disabled"
-os.environ["SESSION_RHYTHM_ENABLED"] = "false"
 # Shared synthetic tests pin the production prompt renderer.
 os.environ["PROMPT_RENDERER"] = "social_v2"
 # Identity grounding is opt-in; focused tests explicitly exercise the candidate.

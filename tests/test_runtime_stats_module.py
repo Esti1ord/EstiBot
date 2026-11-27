@@ -357,36 +357,6 @@ def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
     assert "0.99" not in rendered
 
 
-def test_feedback_learning_stat_has_exact_allowlist_and_fixed_enums():
-    stat = runtime_stats.sanitize_stat_fields(
-        "feedback_learning",
-        {
-            "status": "applied",
-            "mode": "apply",
-            "signal": "preference_rejection",
-            "preference_value": "PRIVATE VALUE",
-            "card": "PRIVATE CARD",
-            "database_path": "/private/path",
-            "timestamp": 123456.0,
-            "user_key": "a" * 32,
-        },
-    )
-    assert stat == {
-        "type": "runtime_stat",
-        "stat": "feedback_learning",
-        "status": "applied",
-        "mode": "apply",
-        "signal": "preference_rejection",
-    }
-    hostile = runtime_stats.sanitize_stat_fields(
-        "feedback_learning",
-        {"status": "PRIVATE", "mode": "PRIVATE", "signal": "PRIVATE"},
-    )
-    assert hostile["status"] == "unknown"
-    assert hostile["mode"] == "unknown"
-    assert hostile["signal"] == "unknown"
-
-
 def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_booleans():
     stat = runtime_stats.sanitize_stat_fields(
         "web_search_reply_quality",

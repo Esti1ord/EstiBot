@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, conversation_voice, reply_compression, reply_actions, prompt_service, transcript_prompt
+from qq_hermes_bridge import answer_agent, conversation_voice, reply_actions, prompt_service, transcript_prompt
 from qq_hermes_bridge.reply_output import plain_text_reply
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native
@@ -48,8 +48,7 @@ def test_literal_data_is_preserved(literal):
     assert plain_text_reply(literal) == literal
 
 
-@pytest.mark.parametrize("editor_mode", ["disabled", "unchanged", "failed"])
-def test_final_conversion_once_before_native_send_and_history(monkeypatch, editor_mode):
+def test_final_conversion_once_before_native_send_and_history(monkeypatch):
     bridge = configure_native(monkeypatch)
     raw = "## 说明\n**结论**\n```markdown\n## 用户要的源码\n**保持不变**\n```"
     expected = "说明\n结论\n## 用户要的源码\n**保持不变**"
@@ -58,18 +57,10 @@ def test_final_conversion_once_before_native_send_and_history(monkeypatch, edito
     async def generate(*args, **kwargs):
         calls.append("generate")
         return {"ok": True, "generation_failed": False, "reply": raw, "delivery": delivery}, {}
-    async def edit(draft, *args, **kwargs):
-        calls.append("editor")
-        assert draft == raw
-        if editor_mode == "failed":
-            raise TimeoutError
-        return draft  # KEEP_DRAFT / unchanged still requires display cleanup.
     async def send(group, message):
         sent.append(message)
         return {"status": "ok", "data": {"message_id": 61}}
-    monkeypatch.setattr(bridge, "DIRECT_REPLY_COMPRESSION_ENABLED", editor_mode != "disabled")
     monkeypatch.setattr(bridge, "generate_direct_agent_reply", generate)
-    monkeypatch.setattr(bridge, "compress_direct_reply", edit)
     monkeypatch.setattr(bridge, "send_group_msg", send)
     monkeypatch.setattr(bridge.native_chat, "complete", lambda *a, **k: pytest.fail("no extra model request"))
     event = make_at_event(message_id=51, text="给出 Markdown 源码")
@@ -77,15 +68,15 @@ def test_final_conversion_once_before_native_send_and_history(monkeypatch, edito
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {"event": event,
         "user_text": "给出 Markdown 源码", "trigger": "at",
         "_reply_action_targets": bridge.reply_action_targets_for_event(event, "给出 Markdown 源码")}))
-    assert result["replied"] and calls == (["generate"] if editor_mode == "disabled" else ["generate", "editor"])
+    assert result["replied"] and calls == ["generate"]
     assert len(sent) == 1 and [s["type"] for s in sent[0]] == ["reply", "at", "text"]
     assert sent[0][-1]["data"]["text"].lstrip() == expected
     assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == expected
 
 
-def test_format_policy_reaches_generation_editor_and_legacy_compilers():
+def test_format_policy_reaches_generation_and_legacy_compilers():
     rule = conversation_voice.PLAIN_TEXT_RULE
-    assert rule in transcript_prompt.SYSTEM and rule in answer_agent.POLICY and rule in reply_compression.POLICY
+    assert rule in transcript_prompt.SYSTEM and rule in answer_agent.POLICY
     direct = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
     proactive = prompt_service.build_proactive_prompt_request(**PROACTIVE_PROMPT_KWARGS)
     for request in (direct, proactive):

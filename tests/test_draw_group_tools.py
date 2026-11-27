@@ -132,7 +132,7 @@ def test_draw_is_opt_in_and_never_a_subagent_read_tool():
 @pytest.mark.parametrize('required,early', [(False, False), (False, True), (True, True)])
 def test_controller_drawing_respects_participation_and_preserves_plan(required, early):
     from qq_hermes_bridge import conversation_controller
-    from test_speech_intent import targets
+    from test_reply_actions import targets
     from test_conversation_controller import submit, SKIP
     state = conversation_controller.Controller(targets())
     drawing = turn(calls=[('draw', {'description': '蓝色小猫'})])

@@ -236,7 +236,7 @@ function showApiRefreshFailure() {
 }
 const availabilityNames = {online:'在线',offline:'掉线',unknown:'未监测 / 待确认'};
 const availabilityReasons = {connected:'QQ 在线，消息连接正常',ws_disconnected:'消息连接断开',qq_offline:'QQ 心跳报告未登录',heartbeat_timeout:'QQ 心跳超时',awaiting_status:'连接已建立，等待 QQ 状态确认',monitoring_gap:'进程中断或休眠，状态未监测',bridge_stopped:'后台已停止',transport_disabled:'未启用消息连接监测'};
-const purposeNames = {direct_reply_agent:'回答与工具查询',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',direct_reply_compression:'回复整理',background_fact_extraction:'后台记忆提取',context_summary:'上下文摘要',episodic_projection:'历史记忆整理',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',memory_planning:'历史查询规划',vision_planning:'识图规划',proactive_reply:'主动回复',test_endpoint:'接口测试',other:'其他'};
+const purposeNames = {direct_reply_agent:'回答与工具查询',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',background_fact_extraction:'后台记忆提取',context_summary:'上下文摘要',episodic_projection:'历史记忆整理',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',memory_planning:'历史查询规划',vision_planning:'识图规划',proactive_reply:'主动回复',test_endpoint:'接口测试',other:'其他'};
 purposeNames.memory_organization = '每日事实与推论';
 function el(tag,text,cls) { const n=document.createElement(tag); if(text!==undefined) n.textContent=String(text); if(cls) n.className=cls; return n; }
 function clear(n) { n.replaceChildren(); }
@@ -284,7 +284,7 @@ function renderState(s) {
   clear($('tools-status'));
   [['联网搜索',s.web_search?.enabled],['图片识别',s.ocr?.enabled],['历史查询',s.memory?.model_recall_enabled]].forEach(([name,on])=>$('tools-status').appendChild(el('span',`${name} ${on?'已开启':'未开启'}`,`tag ${on?'ok':''}`)));
   clear($('system-facts')); fact($('system-facts'),'当前群模型',model.model||'未配置'); fact($('system-facts'),'备用模型',routes.fallback?.enabled?routes.fallback.model||'未配置':'未开启');
-  fact($('system-facts'),'回复定稿',s.direct_reply_compression?.active?'二次编辑':s.direct_reply_compression?.enabled?'主模型（编辑不可用）':'主模型直接定稿');
+  fact($('system-facts'),'回复定稿','主模型直接定稿');
   fact($('system-facts'),'回复记录',s.reply_trace?.enabled?'已开启':'未开启'); fact($('system-facts'),'已记录群聊',`${groups.length} 个`);
   if(r.proactive_enabled) fact($('system-facts'),'主动发言','已开启');
   clear($('group-rows'));
