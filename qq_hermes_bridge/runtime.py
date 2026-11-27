@@ -10243,7 +10243,7 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
                 and not chat_archive.outbound_message_id(data)):
             data = {"error": "draw_receipt_missing"}
-        if forwarded and data.get("retcode") in (1200, "1200") and "发送转发消息（res_id：" in str(data.get("message")):
+        if forwarded and data.get("status") == "failed" and "发送转发消息（res_id：" in str(data.get("message") or data.get("wording")):
             # NapCat uploaded the resource but could not confirm its group message.
             data = {**data, "error": "forward_receipt_missing"}
         if requested_forward and send_group_msg_succeeded(data) and not chat_archive.outbound_message_id(data):
@@ -12137,6 +12137,13 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             )
             record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
             return result
+        if data.get("error") == "forward_receipt_missing" and is_at_me(event):
+            notice, skipped = await send_group_msg_rate_limited(
+                group_id, "刚才那张聊天记录没收到 QQ 的送达确认。", once=True,
+                scope=str(message_id_from_event(event)), before_send=speech_send_check)
+            trace_reply_event(event, "forward_delivery_notice", suppressed=skipped,
+                              confirmed=bool(not skipped and send_group_msg_succeeded(notice)
+                                             and chat_archive.outbound_message_id(notice)))
         if text_turn is not None and not outbound.definitely_rejected(data) and (
                 not send_group_msg_succeeded(data) or not chat_archive.outbound_message_id(data)):
             return {"ok": False, "replied": False, "_delivery_unknown": True}

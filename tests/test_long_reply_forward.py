@@ -117,7 +117,8 @@ def test_escaped_newlines_are_normalized_before_send_and_history(monkeypatch, vi
     assert remembered[-1]['text'] == expected
 
 
-def test_missing_forward_confirmation_temporarily_uses_text_in_same_group(monkeypatch):
+@pytest.mark.parametrize('retcode', [1200, 200])
+def test_missing_forward_confirmation_temporarily_uses_text_in_same_group(monkeypatch, retcode):
     b = configure(monkeypatch)
     now = [100.0]
     monkeypatch.setattr(b.time, 'monotonic', lambda: now[0])
@@ -126,7 +127,7 @@ def test_missing_forward_confirmation_temporarily_uses_text_in_same_group(monkey
         async def call(self, action, params):
             calls.append((action, params))
             if len(calls) == 1:
-                return {'status': 'failed', 'retcode': 1200, 'data': None,
+                return {'status': 'failed', 'retcode': retcode, 'data': None,
                         'message': '发送转发消息（res_id：invented 失败'}
             return {'status': 'ok', 'data': {'message_id': len(calls)}}
     monkeypatch.setattr(b, 'ONEBOT_REVERSE_WS_ENABLED', True)
@@ -147,3 +148,14 @@ def test_missing_forward_confirmation_temporarily_uses_text_in_same_group(monkey
         assert [action for action, _ in calls] == [
             'send_group_forward_msg', 'send_group_msg', 'send_group_forward_msg', 'send_group_forward_msg']
     asyncio.run(run())
+
+
+def test_unconfirmed_card_notifies_direct_request_without_replaying_body(monkeypatch):
+    _, result, sent, _, traces, _ = scenario(monkeypatch,
+        [submit(), send(BODY, end_turn=True)],
+        transport=lambda n: {'error': 'forward_receipt_missing'} if n == 1 else
+                            {'status': 'ok', 'data': {'message_id': 602}})
+    assert len(sent) == 2 and outbound.is_forward_reply(sent[0])
+    assert sent[1] == '刚才那张聊天记录没收到 QQ 的送达确认。'
+    assert not result.get('replied') and result.get('delivery_unknown')
+    assert ('forward_delivery_notice', {'suppressed': False, 'confirmed': True}) in traces
