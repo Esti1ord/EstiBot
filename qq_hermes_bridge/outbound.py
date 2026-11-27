@@ -51,7 +51,9 @@ def is_forward_reply(message: str | list[dict]) -> bool:
 
 def group_send_request(group_id: int, message: str | list[dict]) -> tuple[str, dict]:
     if is_forward_reply(message):
-        return "send_group_forward_msg", {"group_id": group_id, "messages": message}
+        # NapCat otherwise copies the complete node text into the outer QQ card.
+        return "send_group_forward_msg", {"group_id": group_id, "messages": message,
+                                          "news": [{"text": "查看完整回复"}]}
     return "send_group_msg", {"group_id": group_id, "message": message}
 
 

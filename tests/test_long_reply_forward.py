@@ -49,7 +49,7 @@ def test_http_forward_uses_napcat_action_and_preserves_receipt():
         access_token='test-token', transport=httpx.MockTransport(handler)))
     assert result['data']['message_id'] == 81 and len(calls) == 1
     assert calls[0].url.path == '/send_group_forward_msg'
-    assert json.loads(calls[0].content) == {'group_id': 101, 'messages': message}
+    assert json.loads(calls[0].content) == {'group_id': 101, 'messages': message, 'news': [{'text': '查看完整回复'}]}
     assert calls[0].headers['authorization'] == 'Bearer test-token'
 
 
@@ -70,7 +70,7 @@ def test_ws_routes_and_archives_original_only_after_receipt(monkeypatch, receipt
     monkeypatch.setattr(b, 'archive_outbound_message', lambda *args: stored.append(args))
     message = outbound.forward_long_reply(BODY, text=BODY, self_id='999')
     result = asyncio.run(b.send_group_msg(101, message))
-    assert calls == [('send_group_forward_msg', {'group_id': 101, 'messages': message})]
+    assert calls == [('send_group_forward_msg', {'group_id': 101, 'messages': message, 'news': [{'text': '查看完整回复'}]})]
     assert bool(stored) is archived
     if archived:
         assert stored == [(101, BODY, receipt)]

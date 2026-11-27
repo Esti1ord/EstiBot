@@ -49,7 +49,9 @@ transport formatting, not a generation-length limit or extra model/tool call.
 
 `forward_long_reply(message, *, text, self_id, nickname="Esti")` preserves the
 original message/segments inside the node. `group_send_request(group_id, message)`
-selects `send_group_forward_msg` with `{group_id, messages}` for that single node;
+selects `send_group_forward_msg` with `{group_id, messages, news}` for that single node.
+Pass a short explicit `news` preview so NapCat does not duplicate the entire
+node text into the outer ARK card. The node keeps the full body;
 ordinary messages retain `send_group_msg` with `{group_id, message}`. HTTP and
 reverse WebSocket use the same action/payload contract. Confirmed cards require
 a message ID, which remains the reply/recall anchor.
