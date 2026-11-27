@@ -60,6 +60,10 @@ of treating all nodes as empty. Archive the original inner message using the
 card's receipt; recent context and tool receipts keep the complete accepted body.
 An explicit quote rejection may retry without quote/@, still as a forward card.
 Uncertain delivery or missing receipt must not trigger a blind resend.
+NapCat 1200 with the uploaded-resource error `发送转发消息（res_id：… 失败`
+is a missing card receipt. On a missing card receipt the sender delivers subsequent
+long replies in that group as ordinary messages for five minutes, then tries
+cards again. Both presentations require a message ID before archiving.
 
 Cases/tests: exactly 200 characters stays ordinary; 201 becomes one card with
 unchanged text and envelope; audio/images stay ordinary; different long answers

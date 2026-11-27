@@ -115,3 +115,35 @@ def test_escaped_newlines_are_normalized_before_send_and_history(monkeypatch, vi
     assert bodies([message]) == [expected]
     remembered = [m for m in b.recent_messages_for_group(GROUP) if str(m.get('message_id')) == '601']
     assert remembered[-1]['text'] == expected
+
+
+def test_missing_forward_confirmation_temporarily_uses_text_in_same_group(monkeypatch):
+    b = configure(monkeypatch)
+    now = [100.0]
+    monkeypatch.setattr(b.time, 'monotonic', lambda: now[0])
+    calls, stored = [], []
+    class WS:
+        async def call(self, action, params):
+            calls.append((action, params))
+            if len(calls) == 1:
+                return {'status': 'failed', 'retcode': 1200, 'data': None,
+                        'message': '发送转发消息（res_id：invented 失败'}
+            return {'status': 'ok', 'data': {'message_id': len(calls)}}
+    monkeypatch.setattr(b, 'ONEBOT_REVERSE_WS_ENABLED', True)
+    monkeypatch.setattr(b, 'ONEBOT_REVERSE_WS', WS())
+    monkeypatch.setattr(b, 'archive_outbound_message', lambda *args: stored.append(args))
+    card = outbound.forward_long_reply(BODY, text=BODY, self_id='999')
+    async def run():
+        unknown = await b.send_group_msg(101, card)
+        assert not b.send_group_msg_succeeded(unknown)
+        assert not outbound.definitely_rejected(unknown)
+        assert not stored
+        await b.send_group_msg(101, card)
+        assert calls[-1] == ('send_group_msg', {'group_id': 101, 'message': BODY})
+        assert stored[-1] == (101, BODY, {'status': 'ok', 'data': {'message_id': 2}})
+        await b.send_group_msg(102, card)
+        now[0] += 301
+        await b.send_group_msg(101, card)
+        assert [action for action, _ in calls] == [
+            'send_group_forward_msg', 'send_group_msg', 'send_group_forward_msg', 'send_group_forward_msg']
+    asyncio.run(run())

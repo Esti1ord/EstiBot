@@ -10208,8 +10208,19 @@ def direct_failure_notice_for_event(event: dict[str, Any], reason: str = "") -> 
     return "".join(parts).strip()
 
 
+_forward_retry_after: dict[int, float] = {}
+
+
 async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, Any]:
     start = time.monotonic()
+    requested_forward = outbound.is_forward_reply(message)
+    forwarded = requested_forward
+    if requested_forward:
+        if start < _forward_retry_after.get(group_id, 0):
+            message = message[0]["data"]["content"]
+            forwarded = False
+        else:
+            _forward_retry_after.pop(group_id, None)
     data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
     try:
         if ONEBOT_REVERSE_WS_ENABLED:
@@ -10232,9 +10243,13 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
                 and not chat_archive.outbound_message_id(data)):
             data = {"error": "draw_receipt_missing"}
-        forwarded = outbound.is_forward_reply(message)
-        if forwarded and send_group_msg_succeeded(data) and not chat_archive.outbound_message_id(data):
+        if forwarded and data.get("retcode") in (1200, "1200") and "发送转发消息（res_id：" in str(data.get("message")):
+            # NapCat uploaded the resource but could not confirm its group message.
+            data = {**data, "error": "forward_receipt_missing"}
+        if requested_forward and send_group_msg_succeeded(data) and not chat_archive.outbound_message_id(data):
             data = {"error": "forward_receipt_missing"}
+        if forwarded and data.get("error") == "forward_receipt_missing":
+            _forward_retry_after[group_id] = time.monotonic() + 300
         archive_available = text_sending.ARCHIVE_AVAILABLE.get()
         if send_group_msg_succeeded(data) and (archive_available is None or archive_available()):
             archive_outbound_message(group_id, message[0]["data"]["content"] if forwarded else message, data)
