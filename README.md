@@ -126,7 +126,7 @@ qq-hermes/
 │   ├── context_store.py              # 群上下文和摘要
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   └── admin_view.py                 # 内容安全的本地管理页
-├── groups/                            # 私有群配置与 persona/people/knowledge
+├── groups/                            # 私有群配置与 persona/knowledge/learned memory
 ├── scripts/                           # 运维辅助脚本
 ├── docs/codegraph.md                  # canonical architecture/code graph
 ├── tests/                             # pytest 测试
@@ -162,22 +162,42 @@ curl http://127.0.0.1:18765/health
 
 ### user systemd 部署
 
-当前生产进程由 user systemd unit `qq-hermes-bridge.service` 管理，unit 调用
+当前生产进程由 user systemd unit `qq-bot.service` 管理，unit 调用
 仓库的 `start-bridge.sh`；脚本从部署环境加载私有配置后，以 `bridge:app`
-启动 Uvicorn。仓库不跟踪 unit 内容和私有环境。
+启动 Uvicorn。可复用的 unit 模板位于
+`deploy/systemd/user/qq-bot.service`；私有环境不进入模板。
+
+安装模板并启用自启动：
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp deploy/systemd/user/qq-bot.service ~/.config/systemd/user/qq-bot.service
+systemctl --user daemon-reload
+systemctl --user enable --now qq-bot.service
+loginctl enable-linger "$USER"
+```
+
+bridge 启动不等待 NTP 同步、Docker 就绪或 QQ 登录；反向 WebSocket 在
+NapCat 就绪后连接。Docker 服务应启用开机启动，NapCat 沿用 compose 的
+`unless-stopped` 重启策略。当前部署已按用户授权启用 NapCat 原生登录恢复：
+在持久化的 WebUI 配置中，将 `autoLoginAccount` 设为当前机器人账号，重启时
+由 NapCat 使用已保存的登录态恢复账号，不增加登录脚本或密码配置。
+进程自启动不代表 QQ 已登录；若登录态失效，需要扫码时打开 NapCat WebUI，或运行
+`./check-status.sh` 获取本次二维码。状态脚本同时支持反向 WebSocket 和
+旧 HTTP 模式。
 
 常用只读检查：
 
 ```bash
-systemctl --user is-active qq-hermes-bridge.service
-systemctl --user status qq-hermes-bridge.service --no-pager
+systemctl --user is-active qq-bot.service
+systemctl --user status qq-bot.service --no-pager
 curl --fail --silent http://127.0.0.1:18765/health
 ```
 
 修改私有运行配置后，由操作员显式执行一次：
 
 ```bash
-systemctl --user restart qq-hermes-bridge.service
+systemctl --user restart qq-bot.service
 ```
 
 重启前应先运行对应的离线 preflight/canary；重启后只检查 health、队列和
@@ -587,16 +607,18 @@ GROUP_CONFIG_DIR=/path/to/qq-hermes/groups
 GROUP_LIST_FILE=/path/to/qq-hermes/groups/groups.txt
 ```
 
+手填群友画像及腾讯文档同步已退役；旧 `people.md` 文件不会再读取、改写或自动导入 AI 记忆。
+人物信息由群内原话及可纠正、可删除的自动记忆提供，账号身份由平台消息确定。
+
 每个群可以维护：
 
 ```text
 groups/<group_id>/persona.md
-groups/<group_id>/people.md
 groups/<group_id>/knowledge.md
 groups/<group_id>/self_learning.json
 ```
 
-上下文、direct 队列、proactive 队列、发送锁、OCR task 和主动发言状态按群隔离。无效或未 allowlist 的 `group_id` 会在副作用前拒绝。
+上下文、direct 队列、proactive 队列、发送锁、OCR task 和主动发言状态按群隔离。无效的 `group_id` 会在副作用前拒绝；所有接入群共享全局功能权限，群列表仅用于记录已发现的群。
 
 主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
 
@@ -610,7 +632,7 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
 
 ### 可选本地群聊归档
 
-本地归档默认关闭，只记录 allowlist 群中去重后的入站消息，以及 OneBot 确认发送成功的机器人消息；重复、未允许群、自身回声、失败发送和被抑制发送都不会进入归档。归档内容不进入 prompt、上下文、搜索、OCR、管理页、指标或风格学习；运行时只保留固定的成功/失败运维计数，失败时另有一个固定无内容错误事件。
+本地归档默认关闭，记录所有接入群中去重后的入站消息，以及 OneBot 确认发送成功的机器人消息；重复、无效群、自身回声、失败发送和被抑制发送都不会进入归档。归档内容不进入 prompt、上下文、搜索、OCR、管理页、指标或风格学习；运行时只保留固定的成功/失败运维计数，失败时另有一个固定无内容错误事件。
 
 ```dotenv
 CHAT_ARCHIVE_ENABLED=false
@@ -874,7 +896,7 @@ GET /metrics
 
 loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。`/admin` 是面向日常运行观察的简洁仪表板，只突出服务状态、回复成功/失败、模型路由、队列/inflight、搜索/OCR、上下文和各群主动发言状态。完整的安全诊断字段仍保留在兼容的 `/admin/state`，页面不展示 prompt 组成、原始 JSON、聊天内容、模型输出、URL、凭据或私有路径。
 
-页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`people.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中 allowlist，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
+页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中的已发现群列表，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
 
 现有经过认证的管理 API 还提供群风格/用户偏好模式切换、pin/weaken/disable、
 精确 reset、非内容配置 export/restore、persona replace/reset，以及无副作用的
@@ -918,6 +940,8 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 次数本地计算的成本代理，不是供应商账单或账户用量。
 
 ## NapCat / OneBot
+
+NapCat 使用原生手动扫码登录；启动脚本不传入自动登录账号。需要重新登录时，打开本机 `http://127.0.0.1:6099/webui/qq_login`，使用 NapCat 启动日志中的 WebUI 密钥进入登录页面。
 
 关键配置：
 
@@ -1286,6 +1310,29 @@ persona、people、knowledge、style 或 archive 数据。运行时统计和 `/m
 本地或带 Bearer token 的管理接口提供 `/admin/background-facts` 查询，以及 enable/disable、
 删除事实、删除主体、重建索引、私有导出、备份和 reset。导出与 list 是显式管理操作，可能
 返回私有事实正文；不要把结果复制到日志或提交到 Git。
+
+### Topic-aware episodic memory Stage C
+
+Stage C adds an independent, write-only structural learner beside background
+facts. Accepted non-command group turns are queued only after event deduplication,
+message precheck, self-echo filtering, secret rejection, and the raw archive
+attempt. The worker records opaque turn/speaker keys, episode membership,
+temporal links, and source-linked lexical sketches in each group's private
+`episodic_memory.sqlite3`; it does not copy raw turn text into the turn table.
+
+`EPISODIC_MEMORY_LEARNING_ENABLED` and `EPISODIC_MEMORY_ALLOWED_GROUP_IDS` are
+both required. The configured allowlist is intersected with the active group
+registry. Queue pressure, malformed candidates, storage failures, and shutdown
+cancellation affect only derived learning and cannot delay or change routing,
+model calls, prompt construction, generation, validation, or sending.
+
+Projection, retrieval Shadow, and prompt consumption remain separate default-off
+switches. Stage D adds the separately default-off
+`EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED` selector. When both it and
+`EPISODIC_MEMORY_PROJECTION_ENABLED` are true, projection uses the deterministic
+source-extractive D11 projector and makes no model or network call; when false,
+the prior semantic projector remains the control. Neither arm enters prompts or
+sending. Retention is long-term; deletion remains explicit and tombstone-aware.
 
 ## 安全清单
 

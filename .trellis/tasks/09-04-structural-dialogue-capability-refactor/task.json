@@ -22,7 +22,8 @@
     "09-04-dialogue-turn-attribution-replay",
     "09-04-minimum-typed-dialogue-seam",
     "09-04-dialogue-reference-planner-shadow",
-    "09-05-group-background-information-architecture"
+    "09-05-group-background-information-architecture",
+    "09-05-topic-aware-episodic-dialogue-memory"
   ],
   "parent": null,
   "relatedFiles": [],

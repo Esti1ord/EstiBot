@@ -1,0 +1,15 @@
+[Unit]
+Description=Esti QQ bridge
+# Network, Docker and QQ login can recover independently after boot.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=%h/qq-hermes
+ExecStart=%h/qq-hermes/start-bridge.sh
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target

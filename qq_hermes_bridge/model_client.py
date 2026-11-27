@@ -38,7 +38,7 @@ def safe_prompt_text(text: str | None) -> str:
 
 
 def apply_text_thinking_override(body: dict[str, Any], *, base_url: str = "") -> None:
-    """Allow compatible relays to disable thinking within small answer budgets."""
+    """Disable thinking using the configured endpoint's supported wire format."""
     glm_effort = os.getenv('GLM_REASONING_EFFORT', '').strip().lower()
     if str(body.get('model', '')).upper().startswith('GLM-') and glm_effort in {'none', 'low', 'medium', 'high'}:
         # An explicit model setting overrides the legacy global disable switch.
@@ -46,8 +46,14 @@ def apply_text_thinking_override(body: dict[str, Any], *, base_url: str = "") ->
         body['reasoning_effort'] = glm_effort
         return
     if os.getenv("TEXT_MODEL_THINKING_DISABLED", "false").strip().lower() in {"1", "true", "yes"}:
-        body["thinking"] = {"type": "disabled"}
-        body.pop("reasoning_effort", None)
+        strata_url = os.getenv("STRATA_BASE_URL", "").strip()
+        if (strata_url and openai_compat.normalize_chat_completions_url(base_url)
+                == openai_compat.normalize_chat_completions_url(strata_url)):
+            body.pop("thinking", None)
+            body["reasoning_effort"] = "none"
+        else:
+            body["thinking"] = {"type": "disabled"}
+            body.pop("reasoning_effort", None)
         if body.get("model") == "GLM-5.3-Flash":
             # This relay accepts `thinking` but still spends the output budget
             # on reasoning. Its supported OpenAI control is reasoning_effort.
@@ -165,7 +171,7 @@ class OpenAICompatibleTextClient:
             body["thinking"] = {"type": "enabled" if enabled else "disabled"}
             if enabled:
                 body["reasoning_effort"] = "low"
-        apply_text_thinking_override(body)
+        apply_text_thinking_override(body, base_url=config.base_url)
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
             total_timeout = float(config.timeout)

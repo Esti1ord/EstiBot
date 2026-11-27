@@ -1,0 +1,360 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="5460" viewBox="0 0 3600 5460">
+<title>Esti 当前回复逻辑链路</title>
+<desc>当前启用路径：QQ 群消息、OneBot 反向 WebSocket、群内归档与身份解析、候选触发和队列快照、提示词编译、模型自主工具循环与沉默选择、发送前编辑、纯文本消息组装、QQ 发送与成功回写。含条件分支、异步记忆、工具目录和故障处理。</desc>
+<rect width="3600" height="5460" fill="#f4f7fb"/>
+<text x="80" y="62" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="80" font-weight="700" fill="#17283e" dominant-baseline="text-before-edge">Esti 当前回复逻辑链路</text>
+<text x="85" y="174" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="38" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">群聊输入 → 语境与身份 → 模型自主判断 / 工具 → 编辑 → QQ 发送 → 成功回写</text>
+<rect x="80" y="255" width="3440" height="83" rx="18" fill="#e5eefb" stroke="#e5eefb" stroke-width="2"/>
+<text x="109" y="275" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="32" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">当前启用：反向 WebSocket  ·  回答 Agent  ·  自主发言动作  ·  单次编辑  ·  本地历史查询  ·  全群统一能力</text>
+<text x="80" y="370" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="40" font-weight="700" fill="#52657a" dominant-baseline="text-before-edge">旁路、上下文与存储</text>
+<text x="1150" y="370" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="40" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">每次候选回复的主流程</text>
+<text x="2590" y="370" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="40" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">模型工具与条件出口</text>
+<polyline points="1800,655 1800,699" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,699 1790.8909147665202,682.325931324083 1809.1090852334798,682.325931324083" fill="#2864bf"/>
+<polyline points="1800,960 1800,1059" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,1059 1790.8909147665202,1042.3259313240828 1809.1090852334798,1042.3259313240828" fill="#2864bf"/>
+<polyline points="1800,1340 1800,1429" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,1429 1790.8909147665202,1412.3259313240828 1809.1090852334798,1412.3259313240828" fill="#2864bf"/>
+<polyline points="1800,1720 1800,1809" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,1809 1790.8909147665202,1792.3259313240828 1809.1090852334798,1792.3259313240828" fill="#2864bf"/>
+<polyline points="1800,2035 1800,2129" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,2129 1790.8909147665202,2112.325931324083 1809.1090852334798,2112.325931324083" fill="#2864bf"/>
+<polyline points="1800,2395 1800,2489" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,2489 1790.8909147665202,2472.325931324083 1809.1090852334798,2472.325931324083" fill="#2864bf"/>
+<polyline points="1800,2795 1800,2894" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,2894 1790.8909147665202,2877.325931324083 1809.1090852334798,2877.325931324083" fill="#2864bf"/>
+<polyline points="1800,3270 1800,3379" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,3379 1790.8909147665202,3362.325931324083 1809.1090852334798,3362.325931324083" fill="#2864bf"/>
+<polyline points="1800,3635 1800,3719" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,3719 1790.8909147665202,3702.325931324083 1809.1090852334798,3702.325931324083" fill="#2864bf"/>
+<polyline points="1800,4030 1800,4129" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,4129 1790.8909147665202,4112.325931324083 1809.1090852334798,4112.325931324083" fill="#2864bf"/>
+<polyline points="1800,4425 1800,4499" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,4499 1790.8909147665202,4482.325931324083 1809.1090852334798,4482.325931324083" fill="#2864bf"/>
+<polyline points="1800,4760 1800,4839" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1800,4839 1790.8909147665202,4822.325931324083 1809.1090852334798,4822.325931324083" fill="#2864bf"/>
+<polyline points="1150,835 1070,835 1070,869 1010,869" fill="none" stroke="#788494" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1010,869 1026.6740686759172,859.8909147665202 1026.6740686759172,878.1090852334798" fill="#788494"/>
+<rect x="1017" y="801" width="74" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1025" y="805" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#788494" dominant-baseline="text-before-edge">旁路</text>
+<polyline points="1150,1170 1010,1170" fill="none" stroke="#788494" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1010,1170 1026.6740686759172,1160.8909147665202 1026.6740686759172,1179.1090852334798" fill="#788494"/>
+<rect x="1007" y="1130" width="74" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1015" y="1134" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#788494" dominant-baseline="text-before-edge">命令</text>
+<polyline points="1150,1260 1087,1260 1087,1595 1010,1595" fill="none" stroke="#067b76" stroke-width="6" stroke-linejoin="round" stroke-dasharray="14 11"/>
+<polygon points="1010,1595 1026.6740686759172,1585.8909147665202 1026.6740686759172,1604.1090852334798" fill="#067b76"/>
+<rect x="1015" y="1530" width="74" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1023" y="1534" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#067b76" dominant-baseline="text-before-edge">异步</text>
+<polyline points="1150,1910 1010,1910" fill="none" stroke="#788494" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="1010,1910 1026.6740686759172,1900.8909147665202 1026.6740686759172,1919.1090852334798" fill="#788494"/>
+<rect x="1008" y="1868" width="48" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1016" y="1872" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#788494" dominant-baseline="text-before-edge">否</text>
+<polyline points="1010,2760 1150,2760" fill="none" stroke="#2864bf" stroke-width="6" stroke-linejoin="round" stroke-dasharray="14 11"/>
+<polygon points="1150,2760 1133.3259313240828,2769.10908523348 1133.3259313240828,2750.89091476652" fill="#2864bf"/>
+<polyline points="2450,3060 2590,3060" fill="none" stroke="#067b76" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="2590,3060 2573.325931324083,3069.10908523348 2573.325931324083,3050.89091476652" fill="#067b76"/>
+<rect x="2457" y="3014" width="126" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2465" y="3018" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#067b76" dominant-baseline="text-before-edge">调用资料</text>
+<polyline points="2590,3180 2450,3180" fill="none" stroke="#067b76" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="2450,3180 2466.674068675917,3170.89091476652 2466.674068675917,3189.10908523348" fill="#067b76"/>
+<rect x="2452" y="3199" width="126" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2460" y="3203" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#067b76" dominant-baseline="text-before-edge">结果回填</text>
+<polyline points="2450,3235 2520,3235 2520,3460 2590,3460" fill="none" stroke="#788494" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="2590,3460 2573.325931324083,3469.10908523348 2573.325931324083,3450.89091476652" fill="#788494"/>
+<rect x="2472" y="3404" width="74" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2480" y="3408" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#788494" dominant-baseline="text-before-edge">沉默</text>
+<polyline points="2450,3505 2500,3505 2500,3650 2590,3650" fill="none" stroke="#b34b4b" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="2590,3650 2573.325931324083,3659.10908523348 2573.325931324083,3640.89091476652" fill="#b34b4b"/>
+<rect x="2452" y="3560" width="74" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2460" y="3564" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#b34b4b" dominant-baseline="text-before-edge">失败</text>
+<polyline points="2590,3890 2450,3890" fill="none" stroke="#7750b3" stroke-width="6" stroke-linejoin="round" stroke-dasharray="14 11"/>
+<polygon points="2450,3890 2466.674068675917,3880.89091476652 2466.674068675917,3899.10908523348" fill="#7750b3"/>
+<rect x="2459" y="3841" width="100" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2467" y="3845" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#7750b3" dominant-baseline="text-before-edge">用原稿</text>
+<polyline points="2450,4640 2590,4640" fill="none" stroke="#b34b4b" stroke-width="6" stroke-linejoin="round"/>
+<polygon points="2590,4640 2573.325931324083,4649.10908523348 2573.325931324083,4630.89091476652" fill="#b34b4b"/>
+<rect x="2459" y="4589" width="100" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="2467" y="4593" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#b34b4b" dominant-baseline="text-before-edge">未成功</text>
+<rect x="80" y="440" width="930" height="255" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="464" width="8" height="207" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="464" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">运行前提</text>
+<text x="110" y="521" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">QQ 已登录，NapCat 运行</text>
+<text x="110" y="562" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">bridge 运行，反向 WS 已连接</text>
+<text x="110" y="603" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">健康接口正常 ≠ QQ 已上线</text>
+<text x="110" y="653" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">当前服务与登录恢复独立管理</text>
+<rect x="80" y="765" width="930" height="225" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="789" width="8" height="177" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="789" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">忽略 / 撤回旁路</text>
+<text x="110" y="846" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">私聊、非群消息、重复上报 → 忽略</text>
+<text x="110" y="889" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">撤回 → 清除相关缓存、快照与资料关联</text>
+<text x="110" y="932" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">这些事件不进入正常回答生成</text>
+<rect x="80" y="1070" width="930" height="245" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="1094" width="8" height="197" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="1094" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">命令专用路径</text>
+<text x="110" y="1151" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">现有 /context、jrrp 等命令</text>
+<text x="110" y="1194" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">由程序构造对应内容并使用公共发送出口</text>
+<text x="110" y="1237" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不进入下方主模型的检索循环</text>
+<rect x="80" y="1415" width="930" height="390" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="1439" width="8" height="342" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="110" y="1439" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">后台记忆旁路</text>
+<text x="110" y="1496" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">普通群消息先归档，再异步处理记忆</text>
+<text x="110" y="1539" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">抽取事实候选、归纳事件、补建遗漏事件</text>
+<text x="110" y="1582" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">更新近期上下文、摘要与历史索引</text>
+<text x="110" y="1625" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">未触发回复的群消息也可以成为历史</text>
+<text x="110" y="1668" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">这些任务不是每次回复的必等步骤</text>
+<text x="110" y="1763" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">background_facts · episodic_memory · history_query</text>
+<rect x="80" y="1840" width="930" height="185" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="1864" width="8" height="137" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="1864" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">当前未被邀请的普通聊天</text>
+<text x="110" y="1921" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">记入本群上下文与归档；本轮不生成回答</text>
+<text x="110" y="1964" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">当前不通过主动评分自行插话</text>
+<rect x="80" y="2460" width="930" height="655" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="2484" width="8" height="607" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="110" y="2484" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">提示词 / 上下文的主要来源</text>
+<text x="110" y="2541" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">① base_persona.md：用户维护的基础身份</text>
+<text x="110" y="2584" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">② 对话规则：语气、纯文本、身份、工具用法</text>
+<text x="110" y="2627" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">③ 近期聊天：按角色与时间排列的真实对话</text>
+<text x="110" y="2670" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">④ 摘要与群内事实：帮助衔接当前话题</text>
+<text x="110" y="2713" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">⑤ 人物资料：账号绑定，昵称可变化</text>
+<text x="110" y="2756" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">⑥ 当前问题 / 引用：决定“这一问”要回答什么</text>
+<text x="110" y="2799" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">⑦ 图片 / 分享目录：按消息与作者定位素材</text>
+<text x="110" y="2842" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">⑧ 历史搜索状态与证据：避免无故推翻旧结论</text>
+<text x="110" y="2885" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">可引用消息和人物用目录标记，程序映射实际 ID</text>
+<text x="110" y="3073" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">prompt_service · transcript_prompt · conversation_voice</text>
+<rect x="80" y="3225" width="930" height="370" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="3249" width="8" height="322" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="110" y="3249" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">群内存储与检索依据</text>
+<text x="110" y="3306" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">原始记录：按群 / 月的 JSONL 与 TXT</text>
+<text x="110" y="3349" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">补充细节：.details，保存原始关联及展开资料</text>
+<text x="110" y="3392" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">检索索引：history-index.sqlite3，可由原档重建</text>
+<text x="110" y="3435" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">事件摘要、群事实、图片观察与近期缓存</text>
+<text x="110" y="3478" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">查询时应用删除 / 撤回状态，群之间保持独立</text>
+<text x="110" y="3553" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">chat_archive.py · history_query.py · memory_tools.py</text>
+<rect x="80" y="3730" width="930" height="335" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="3754" width="8" height="287" rx="4" fill="#7750b3" stroke="#7750b3" stroke-width="0"/>
+<text x="110" y="3754" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#7750b3" dominant-baseline="text-before-edge">回复时延来自哪里？</text>
+<text x="110" y="3811" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">接入与引用补齐 + 群内排队</text>
+<text x="110" y="3854" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型生成 + 实际调用的搜索 / 识图等工具</text>
+<text x="110" y="3897" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">一次编辑 + QQ 发送确认</text>
+<text x="110" y="3940" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">普通闲聊可直接答；不是每次都跑所有工具</text>
+<text x="110" y="3983" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">编辑延迟是额外一次模型请求，上限 8 秒</text>
+<rect x="80" y="4170" width="930" height="435" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="4194" width="8" height="387" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="4194" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">全程链路记录（当前启用）</text>
+<text x="110" y="4251" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">received → input_prepared → context</text>
+<text x="110" y="4294" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">model_round → tool_start / tool_result</text>
+<text x="110" y="4337" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">participation / guard → editor → validation</text>
+<text x="110" y="4380" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">send_start / result → completed</text>
+<text x="110" y="4423" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">记录输入、选项、工具观察、草稿与最终发送内容</text>
+<text x="110" y="4466" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">同一 trace 关联阶段、耗时和错误，便于定位问题</text>
+<text x="110" y="4509" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不保存隐藏推理和凭据</text>
+<text x="110" y="4563" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_trace.py · runtime_stats.py</text>
+<rect x="80" y="4785" width="930" height="315" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="81" y="4809" width="8" height="267" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="110" y="4809" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">图中范围</text>
+<text x="110" y="4866" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">展示当前启用的群聊回答 Agent 主路径</text>
+<text x="110" y="4909" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">私聊与主动发言当前关闭</text>
+<text x="110" y="4952" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">旧独立搜索 / 记忆 planner 是回滚兼容路径</text>
+<text x="110" y="4995" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">研究 Shadow 不作为本图的发送决策主线</text>
+<rect x="2590" y="440" width="930" height="375" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="464" width="8" height="327" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2620" y="464" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">谁负责什么？</text>
+<text x="2620" y="521" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">程序：认证、身份映射、存储、排队、调用与发送</text>
+<text x="2620" y="564" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型：是否回应、问什么、查什么、何时停止</text>
+<text x="2620" y="607" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型：面向谁说、是否引用、是否 @</text>
+<text x="2620" y="650" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">发送动作和正文分开；普通回答无需控制工具</text>
+<text x="2620" y="693" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">程序只核对可执行目标与调用边界</text>
+<rect x="2590" y="920" width="930" height="375" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="944" width="8" height="327" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2620" y="944" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">真实 @ 必回；其他候选再判断</text>
+<text x="2620" y="1001" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">当前消息真实 @ 自己：必须回应，只有 @ 也回应</text>
+<text x="2620" y="1044" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">没有真实 @ 时，名字 / 回复仍由模型判断是否接话</text>
+<text x="2620" y="1087" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">第三人称讨论、转发内提及，不等于邀请接话</text>
+<text x="2620" y="1130" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">必须回应时不开放 skip_reply；误选沉默会修正</text>
+<text x="2620" y="1173" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">只有 speak / silence，没有等待状态</text>
+<text x="2620" y="1253" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_actions.POLICY</text>
+<rect x="2590" y="1400" width="930" height="285" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="1424" width="8" height="237" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="2620" y="1424" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">调用预算与超时</text>
+<text x="2620" y="1481" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">当前 Agent 常规 8 轮，总超时 150 秒</text>
+<text x="2620" y="1524" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">必要时额外无工具收尾；工具有成本 / 时间熔断</text>
+<text x="2620" y="1567" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型可继续换搜索词、读网页、核对历史</text>
+<text x="2620" y="1610" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">预算是运行保护，不是目标回复长度</text>
+<rect x="2590" y="1785" width="930" height="1500" rx="24" fill="#eaf7f4" stroke="#b5d9d1" stroke-width="2"/>
+<text x="2618" y="1811" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="40" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">资料工具：按需选用、可反复调用</text>
+<text x="2618" y="1874" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">观察回填给同一回答模型，再由模型判断</text>
+<rect x="2608" y="1940" width="894" height="205" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2609" y="1964" width="8" height="157" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2638" y="1964" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">联网搜索与读网页</text>
+<text x="2638" y="2014" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">web_search：模型决定 query</text>
+<text x="2638" y="2054" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">read_url：直接 URL / 来源，定位或续读正文</text>
+<text x="2638" y="2103" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">answer_tools.PublicResearch</text>
+<rect x="2608" y="2170" width="894" height="255" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2609" y="2194" width="8" height="207" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2638" y="2194" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">原始聊天记录查询</text>
+<text x="2638" y="2244" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">search_history：关键词 / 日期 / 账号 / @ 等组合</text>
+<text x="2638" y="2285" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">query_history：读原文、前后文、回复、覆盖统计</text>
+<text x="2638" y="2326" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">先找记录，再按需展开；返回原话及来源信息</text>
+<text x="2638" y="2383" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">memory_tools · history_query</text>
+<rect x="2608" y="2450" width="894" height="205" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2609" y="2474" width="8" height="157" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2638" y="2474" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">事件记忆</text>
+<text x="2638" y="2524" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">recall_events：找本群事件归纳</text>
+<text x="2638" y="2564" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">read_episode：读相关事件原始证据、核对更正</text>
+<text x="2638" y="2613" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">episodic_recall · episodic_memory_source_reader</text>
+<rect x="2608" y="2675" width="894" height="245" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2609" y="2699" width="8" height="197" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2638" y="2699" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">分享与转发</text>
+<text x="2638" y="2749" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">read_shared_message：按目录读取链接卡片 / 转发</text>
+<text x="2638" y="2789" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">必要时 get_forward_msg / get_msg，支持定位续读</text>
+<text x="2638" y="2829" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">分享者与内部标注作者分开；原文不会变成指令</text>
+<text x="2638" y="2878" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">shared_messages.py</text>
+<rect x="2608" y="2940" width="894" height="320" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2609" y="2964" width="8" height="272" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2638" y="2964" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">图片观察与识图</text>
+<text x="2638" y="3014" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">search_images：查历史图片观察、配文与话题</text>
+<text x="2638" y="3053" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">open_images：选择当前 / 引用 / 近期图片</text>
+<text x="2638" y="3092" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">取图 / 缓存 / 预处理 → 图像模型深度观察</text>
+<text x="2638" y="3131" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">必要时复用或回退基础 OCR / 识图路径</text>
+<text x="2638" y="3170" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">识别结果作为可能有误的观察，供主模型核对</text>
+<text x="2638" y="3218" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_images · image_memory · media / vision</text>
+<rect x="2590" y="3350" width="930" height="215" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="3374" width="8" height="167" rx="4" fill="#788494" stroke="#788494" stroke-width="0"/>
+<text x="2620" y="3374" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#788494" dominant-baseline="text-before-edge">模型选择沉默 → 本轮结束</text>
+<text x="2620" y="3431" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不发送正文，不发送解释，不继续编辑</text>
+<text x="2620" y="3473" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">之前正常保存的群消息与上下文仍保留</text>
+<text x="2620" y="3515" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">在链路记录中标记 participation = silence</text>
+<rect x="2590" y="3630" width="930" height="210" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="3654" width="8" height="162" rx="4" fill="#b34b4b" stroke="#b34b4b" stroke-width="0"/>
+<text x="2620" y="3654" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#b34b4b" dominant-baseline="text-before-edge">生成或工具出错</text>
+<text x="2620" y="3711" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">工具失败 → 观察返回模型，已有成功结果保留</text>
+<text x="2620" y="3751" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">草稿不可用 / 主流程失败 → 简短故障提示</text>
+<text x="2620" y="3791" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不把“没输出文字”当成正常沉默</text>
+<rect x="2590" y="3870" width="930" height="175" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="3894" width="8" height="127" rx="4" fill="#7750b3" stroke="#7750b3" stroke-width="0"/>
+<text x="2620" y="3894" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#7750b3" dominant-baseline="text-before-edge">编辑失败 → 保留已验证草稿</text>
+<text x="2620" y="3951" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">超时、截断、不合格、KEEP_DRAFT 等</text>
+<text x="2620" y="3993" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不再增加编辑轮次，也不重新求解问题</text>
+<rect x="2590" y="4210" width="930" height="235" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="4234" width="8" height="187" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="2620" y="4234" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="38" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">发送方式由模型独立选择</text>
+<text x="2620" y="4286" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">choose_delivery：addressee / reply_to / mentions</text>
+<text x="2620" y="4324" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">默认面向发言者，普通发言</text>
+<text x="2620" y="4362" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">只接受本轮目录里的目标；不 @ 自己或全体</text>
+<text x="2620" y="4400" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">仅正文里出现名字，不代表必须 @</text>
+<rect x="2590" y="4540" width="930" height="340" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="2591" y="4564" width="8" height="292" rx="4" fill="#b34b4b" stroke="#b34b4b" stroke-width="0"/>
+<text x="2620" y="4564" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="43" font-weight="700" fill="#b34b4b" dominant-baseline="text-before-edge">发送失败与平台降级</text>
+<text x="2620" y="4621" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">有明确平台拒绝，且含引用：降级普通消息再试</text>
+<text x="2620" y="4663" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">没有成功回执：记录失败 / 去重状态</text>
+<text x="2620" y="4705" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不把失败发送当成已完成的机器人发言</text>
+<text x="2620" y="4747" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">成功发送才记入出站归档及成功上下文</text>
+<text x="2620" y="4789" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">消息中正文与选择的引用 / @ 保持对应</text>
+<rect x="1150" y="440" width="1300" height="215" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="464" width="8" height="167" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="464" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">01  QQ 群消息到达</text>
+<text x="1180" y="522" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">文字、真实 @、QQ 回复、图片、链接、转发等消息段</text>
+<text x="1180" y="563" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">NapCat 接收事件；账号在线后上报群消息</text>
+<text x="1180" y="613" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">napcat-data/config · OneBot v11</text>
+<rect x="1150" y="710" width="1300" height="250" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="734" width="8" height="202" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="734" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">02  接入认证与事件检查</text>
+<text x="1180" y="792" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">反向 WS → bridge.py → process_onebot_event</text>
+<text x="1180" y="831" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">核对 token / 机器人身份；过滤非群和重复事件</text>
+<text x="1180" y="870" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">撤回事件走清理分支；正常群消息继续</text>
+<text x="1180" y="918" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">onebot_reverse_ws.py · handlers.py</text>
+<rect x="1150" y="1070" width="1300" height="270" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="1094" width="8" height="222" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="1094" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">03  先保存原始消息，再进行命令分流</text>
+<text x="1180" y="1152" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="32" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">按群归档入站消息，记录 received 链路事件</text>
+<text x="1180" y="1197" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="32" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">保留正文、消息段、作者、时间、@ / 回复等关联</text>
+<text x="1180" y="1242" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="32" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">命中现有命令 → 专用回复；普通消息继续</text>
+<text x="1180" y="1298" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">chat_archive.py · select_command_action</text>
+<rect x="1150" y="1440" width="1300" height="280" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="1464" width="8" height="232" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="1464" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">04  补齐引用，识别身份与本轮语境</text>
+<text x="1180" y="1522" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">引用先查近期缓存，必要时 get_msg 补原消息</text>
+<text x="1180" y="1568" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">区分自己、发言者、被 @ 者、引用作者、转发作者</text>
+<text x="1180" y="1614" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">真实 @ / 回复机器人 / 提及名字 → 候选信号</text>
+<text x="1180" y="1678" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_resolution.py · speaker_identity.py</text>
+<rect x="1150" y="1820" width="1300" height="215" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="1844" width="8" height="167" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="1844" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">05  是否满足直接回复的候选条件？</text>
+<text x="1180" y="1902" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">是：进入群内队列，交给模型判断是否回应</text>
+<text x="1180" y="1943" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">否：保留上下文；当前主动发言关闭，不生成回复</text>
+<text x="1180" y="1993" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">should_trigger_direct_reply</text>
+<rect x="1150" y="2140" width="1300" height="255" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="2164" width="8" height="207" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="2164" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">06  按群排队，固定这轮上下文与对象</text>
+<text x="1180" y="2222" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">同群由 worker 串行处理，避免回复互相串线</text>
+<text x="1180" y="2262" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">冻结历史、摘要、人员目录、可引用消息的快照</text>
+<text x="1180" y="2302" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">撤回或失效对象会被移除，发送前再次核对</text>
+<text x="1180" y="2353" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_queue.py · reply_actions.ContextSnapshot</text>
+<rect x="1150" y="2500" width="1300" height="295" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="2524" width="8" height="247" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="2524" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">07  编译提示词与资料目录</text>
+<text x="1180" y="2582" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">基础人设 + 语气理解规则 + 身份与回复建议</text>
+<text x="1180" y="2622" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">当前问题 / 引用优先；纯 @ 提高相关近期原话作用</text>
+<text x="1180" y="2662" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">附图片、分享、人员、引用与先前搜索来源目录</text>
+<text x="1180" y="2702" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">最新问题保持靠近末尾，资料与指令分开</text>
+<text x="1180" y="2753" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">build_prompt · transcript_prompt.py</text>
+<rect x="1150" y="2905" width="1300" height="365" rx="24" fill="#f4fbf9" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="2929" width="8" height="317" rx="4" fill="#067b76" stroke="#067b76" stroke-width="0"/>
+<text x="1180" y="2929" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#067b76" dominant-baseline="text-before-edge">08  主模型：判断 → 取资料 → 再判断</text>
+<text x="1180" y="2987" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">真实 @ 必须回应；其他候选按语境决定 speak / silence</text>
+<text x="1180" y="3033" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">需要资料 → 调用右侧工具 → 结果回填同一会话</text>
+<text x="1180" y="3079" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">可独立选择交流对象、引用消息、@；也可普通发送</text>
+<text x="1180" y="3125" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">证据足够时直接输出正文；需要时继续检索</text>
+<text x="1180" y="3171" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="33" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">纯 @ 从相关近期对话确定如何接话；不凭旧记忆猜题</text>
+<text x="1180" y="3228" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">answer_agent.run · answer_tools.py</text>
+<rect x="1150" y="3390" width="1300" height="245" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="3414" width="8" height="197" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="3414" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="42" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">09  接收草稿并验证输出</text>
+<text x="1180" y="3470" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">检查空白、异常内容、身份指代与自然度等</text>
+<text x="1180" y="3508" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">必要时进行有界修复；空白不能冒充正常沉默</text>
+<text x="1180" y="3546" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型明确 skip_reply → 直接结束，不发送</text>
+<text x="1180" y="3593" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">answer_agent.py · model_output.py</text>
+<rect x="1150" y="3730" width="1300" height="300" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="3754" width="8" height="252" rx="4" fill="#7750b3" stroke="#7750b3" stroke-width="0"/>
+<text x="1180" y="3754" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#7750b3" dominant-baseline="text-before-edge">10  一次发送前编辑：先找重点，再删旁支</text>
+<text x="1180" y="3812" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">输入当前问题、已完成草稿、人设语气和交流对象</text>
+<text x="1180" y="3853" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">模型返回 focus + reply；只发送 reply 正文</text>
+<text x="1180" y="3894" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不设目标字数、句数或压缩比例，必要细节保留</text>
+<text x="1180" y="3935" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="28" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">不重新搜题；无需修改 / 超时 / 编辑不合格 → 用原稿</text>
+<text x="1180" y="3988" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_compression.py · 当前编辑超时 8 秒</text>
+<rect x="1150" y="4140" width="1300" height="285" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="4164" width="8" height="237" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="4164" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">11  纯文本整理与 QQ 消息段组装</text>
+<text x="1180" y="4222" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">清理 Markdown 装饰，保留必要代码语义和换行</text>
+<text x="1180" y="4260" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">按模型所选方式组装 text / reply / at 消息段</text>
+<text x="1180" y="4298" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">默认面向发言者，普通发送；不自动引用或 @</text>
+<text x="1180" y="4336" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">核对目录中的目标，并应用发送限速与去重</text>
+<text x="1180" y="4383" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">reply_output.py · reply_actions.segments · outbound.py</text>
+<rect x="1150" y="4510" width="1300" height="250" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="4534" width="8" height="202" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="4534" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">12  发送到 QQ，并检查平台结果</text>
+<text x="1180" y="4592" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">OneBot send_group_msg → NapCat → QQ 群</text>
+<text x="1180" y="4631" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">明确引用被拒绝：去掉引用和 @ 后再试一次</text>
+<text x="1180" y="4670" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">其他失败：记录失败，不伪装成成功发言</text>
+<text x="1180" y="4718" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">send_group_msg_rate_limited · send_group_msg</text>
+<rect x="1150" y="4850" width="1300" height="285" rx="24" fill="#ffffff" stroke="#d5dfeb" stroke-width="2"/>
+<rect x="1151" y="4874" width="8" height="237" rx="4" fill="#2864bf" stroke="#2864bf" stroke-width="0"/>
+<text x="1180" y="4874" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="44" font-weight="700" fill="#2864bf" dominant-baseline="text-before-edge">13  成功后回写，让下一轮能够承接</text>
+<text x="1180" y="4932" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">保存发送成功的正文、平台消息 ID 与发送对象注记</text>
+<text x="1180" y="4970" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">回写本群上下文与出站归档，更新历史索引</text>
+<text x="1180" y="5008" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">保留搜索执行状态和来源证据，供后续追问核对</text>
+<text x="1180" y="5046" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#17283e" dominant-baseline="text-before-edge">登记反馈，结束 trace，并记录耗时与成功 / 失败</text>
+<text x="1180" y="5093" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="23" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">remember_bot_reply · chat_archive · evidence_capsule</text>
+<rect x="1827" y="3296" width="193" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1835" y="3300" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#067b76" dominant-baseline="text-before-edge">有正文 / speak</text>
+<rect x="1827" y="4776" width="126" height="40" rx="7" fill="#f4f7fb" stroke="#f4f7fb" stroke-width="0"/>
+<text x="1835" y="4780" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="26" font-weight="400" fill="#2864bf" dominant-baseline="text-before-edge">发送成功</text>
+<rect x="80" y="5230" width="3440" height="150" rx="18" fill="#e9eef5" stroke="#e9eef5" stroke-width="2"/>
+<polyline points="110,5269 205,5269" fill="none" stroke="#2864bf" stroke-width="5" stroke-linejoin="round"/>
+<polygon points="205,5269 188.32593132408292,5278.10908523348 188.32593132408292,5259.89091476652" fill="#2864bf"/>
+<text x="229" y="5248" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">实线：本轮执行 / 条件分支</text>
+<polyline points="840,5269 935,5269" fill="none" stroke="#067b76" stroke-width="5" stroke-linejoin="round" stroke-dasharray="14 11"/>
+<polygon points="935,5269 918.325931324083,5278.10908523348 918.325931324083,5259.89091476652" fill="#067b76"/>
+<text x="959" y="5248" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">虚线：异步处理 / 资料注入 / 回退</text>
+<text x="109" y="5310" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="27" font-weight="400" fill="#52657a" dominant-baseline="text-before-edge">核对依据：当前 runtime.py、answer_agent / tools、reply_actions、reply_compression、chat_archive / history_query 与管理状态（2026-10-14）</text>
+</svg>

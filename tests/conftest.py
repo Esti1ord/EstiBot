@@ -3,6 +3,8 @@
 import os
 import tempfile
 
+os.environ["SCHEDULED_SPEECH_ENABLED"] = "false"
+
 # Admission is always open. Keep automatic discovery entirely in synthetic storage.
 _test_group_storage = tempfile.TemporaryDirectory(prefix="esti-pytest-groups-")
 os.environ["GROUP_CONFIG_DIR"] = _test_group_storage.name
@@ -56,6 +58,7 @@ for _auxiliary_key in ("AUXILIARY_MODEL", "AUXILIARY_MODEL_PROVIDER", "AUXILIARY
                        "AUXILIARY_MODEL_BASE_URL", "AUXILIARY_MODEL_API_KEY_ENV"):
     os.environ[_auxiliary_key] = ""
 os.environ["AVAILABILITY_ENABLED"] = "false"
+os.environ["EVENT_LOOP_WATCHDOG_SECONDS"] = "0"
 os.environ["GROUP_ALLOW_ALL"] = "false"
 os.environ["WEB_SEARCH_MODEL_PLANNER_ENABLED"] = "false"
 os.environ["OCR_MODEL_REVIEW_ENABLED"] = "false"

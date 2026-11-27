@@ -1,0 +1,35 @@
+{
+  "network": {
+    "httpServers": [],
+    "httpSseServers": [],
+    "httpClients": [],
+    "websocketServers": [],
+    "websocketClients": [
+      {
+        "enable": true,
+        "name": "qqbot",
+        "url": "ws://host.docker.internal:18765/onebot/v11/ws",
+        "reportSelfMessage": false,
+        "messagePostFormat": "array",
+        "token": "REPLACE_WITH_EXISTING_ONEBOT_ACCESS_TOKEN",
+        "debug": false,
+        "heartInterval": 30000,
+        "reconnectInterval": 5000
+      },
+      {
+        "enable": true,
+        "name": "QQAGENT",
+        "url": "ws://host.docker.internal:6199/ws",
+        "reportSelfMessage": false,
+        "messagePostFormat": "array",
+        "token": "",
+        "debug": false,
+        "heartInterval": 1000,
+        "reconnectInterval": 1000
+      }
+    ]
+  },
+  "musicSignUrl": "",
+  "enableLocalFile2Url": false,
+  "parseMultMsg": true
+}

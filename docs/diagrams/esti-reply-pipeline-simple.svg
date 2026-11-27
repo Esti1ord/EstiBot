@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="2540" viewBox="0 0 2000 2540">
+<title>Esti 怎样回复一条群消息</title>
+<desc>简明流程：接收群消息，判断是否接话，结合人设和上下文理解问题，按需查资料并生成回答，发送前编辑，发回群聊并保存成功回复。模型可以保持沉默，资料按需调用。</desc>
+<rect width="2000" height="2540" fill="#fffaf2"/>
+<text x="120" y="76" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="76" font-weight="700" fill="#25344b" dominant-baseline="text-before-edge">Esti 怎样回复一条群消息？</text>
+<text x="123" y="182" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="37" font-weight="400" fill="#67748a" dominant-baseline="text-before-edge">从“有人说话了”到“把话接上”，主要经过这 6 步</text>
+<circle cx="1770" cy="150" r="112" fill="#e8f4ef" stroke="none" stroke-width="5"/>
+<polyline points="1770,92 1770,64" fill="none" stroke="#318577" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1770" cy="60" r="10" fill="#f5b65e" stroke="none" stroke-width="5"/>
+<rect x="1701" y="98" width="138" height="110" rx="30" fill="#ffffff" stroke="#318577" stroke-width="6"/>
+<rect x="1686" y="130" width="15" height="42" rx="7" fill="#318577" stroke="none" stroke-width="3"/>
+<rect x="1839" y="130" width="15" height="42" rx="7" fill="#318577" stroke="none" stroke-width="3"/>
+<circle cx="1741" cy="139" r="9" fill="#318577" stroke="none" stroke-width="5"/>
+<circle cx="1799" cy="139" r="9" fill="#318577" stroke="none" stroke-width="5"/>
+<polyline points="1749,174 1761,181 1779,181 1791,174" fill="none" stroke="#318577" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1727" cy="165" r="8" fill="#ffd5c2" stroke="none" stroke-width="5"/>
+<circle cx="1813" cy="165" r="8" fill="#ffd5c2" stroke="none" stroke-width="5"/>
+<rect x="120" y="279" width="1260" height="74" rx="22" fill="#eef3fa" stroke="none" stroke-width="3"/>
+<text x="150" y="292" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#526a86" dominant-baseline="text-before-edge">主线：真实 @ 必回；结合语境，需要查就查，说完留下记录</text>
+<polyline points="750,631 750,685" fill="none" stroke="#b3c4cd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="750,685 739.4526381507076,665.6931836384118 760.5473618492924,665.6931836384118" fill="#b3c4cd"/>
+<rect x="120" y="409" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="400" width="1260" height="224" rx="32" fill="#eef6ff" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="512" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<rect x="181" y="475" width="94" height="68" rx="17" fill="#ffffff" stroke="#397fc7" stroke-width="6"/>
+<polyline points="203,543 200,564 224,543" fill="none" stroke="#397fc7" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="204" cy="510" r="5" fill="#397fc7" stroke="none" stroke-width="5"/>
+<circle cx="228" cy="510" r="5" fill="#397fc7" stroke="none" stroke-width="5"/>
+<circle cx="252" cy="510" r="5" fill="#397fc7" stroke="none" stroke-width="5"/>
+<text x="337" y="429" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#397fc7" dominant-baseline="text-before-edge">01</text>
+<text x="420" y="421" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#397fc7" dominant-baseline="text-before-edge">收到群消息</text>
+<text x="339" y="501" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">文字、@、图片、链接或转发，都先接收并保存。</text>
+<polyline points="750,933 750,987" fill="none" stroke="#b3c4cd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="750,987 739.4526381507076,967.6931836384118 760.5473618492924,967.6931836384118" fill="#b3c4cd"/>
+<rect x="120" y="711" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="702" width="1260" height="224" rx="32" fill="#fff4e7" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="814" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<circle cx="228" cy="782" r="10" fill="#ffffff" stroke="#de9250" stroke-width="6"/>
+<polyline points="228,792 228,814 191,814 191,842" fill="none" stroke="#de9250" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="191,842 180.45263815070754,822.6931836384118 201.54736184929246,822.6931836384118" fill="#de9250"/>
+<polyline points="228,814 265,814 265,842" fill="none" stroke="#de9250" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="265,842 254.45263815070754,822.6931836384118 275.5473618492925,822.6931836384118" fill="#de9250"/>
+<text x="337" y="731" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#de9250" dominant-baseline="text-before-edge">02</text>
+<text x="420" y="723" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#de9250" dominant-baseline="text-before-edge">判断：这句话怎么接？</text>
+<text x="339" y="803" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">真实 @ 我 → 必须回应，只有 @ 也回应。</text>
+<text x="339" y="855" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">只提名字或引用 → 结合语境决定是否接话。</text>
+<polyline points="750,1235 750,1289" fill="none" stroke="#b3c4cd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="750,1289 739.4526381507076,1269.6931836384117 760.5473618492924,1269.6931836384117" fill="#b3c4cd"/>
+<rect x="120" y="1013" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="1004" width="1260" height="224" rx="32" fill="#eff8ef" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="1116" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<rect x="186" y="1076" width="84" height="90" rx="12" fill="#ffffff" stroke="#548a78" stroke-width="6"/>
+<polyline points="202,1096 248,1096" fill="none" stroke="#548a78" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="202,1116 257,1116" fill="none" stroke="#548a78" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="202,1136 235,1136" fill="none" stroke="#548a78" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="337" y="1033" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#548a78" dominant-baseline="text-before-edge">03</text>
+<text x="420" y="1025" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#548a78" dominant-baseline="text-before-edge">听懂“谁在问、问什么”</text>
+<text x="339" y="1105" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">当前内容与引用优先；只有 @ 时，再看相关前文。</text>
+<text x="339" y="1157" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">结合身份与近期话题，找准这次怎么接话。</text>
+<polyline points="750,1537 750,1591" fill="none" stroke="#b3c4cd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="750,1591 739.4526381507076,1571.6931836384117 760.5473618492924,1571.6931836384117" fill="#b3c4cd"/>
+<rect x="120" y="1315" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="1306" width="1260" height="224" rx="32" fill="#eaf8f7" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="1418" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<circle cx="216" cy="1408" r="32" fill="#ffffff" stroke="#369b9b" stroke-width="7"/>
+<polyline points="240,1432 275,1467" fill="none" stroke="#369b9b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="200,1408 232,1408" fill="none" stroke="#369b9b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="337" y="1335" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#369b9b" dominant-baseline="text-before-edge">04</text>
+<text x="420" y="1327" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#369b9b" dominant-baseline="text-before-edge">需要时查资料，再写答案</text>
+<text x="339" y="1407" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">模型按需查历史、搜网页、看图片或读转发。</text>
+<text x="339" y="1459" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">资料不够就继续查，够了就组织回答。</text>
+<polyline points="750,1839 750,1893" fill="none" stroke="#b3c4cd" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="750,1893 739.4526381507076,1873.6931836384117 760.5473618492924,1873.6931836384117" fill="#b3c4cd"/>
+<rect x="120" y="1617" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="1608" width="1260" height="224" rx="32" fill="#f5effc" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="1720" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<rect x="184" y="1683" width="77" height="85" rx="12" fill="#ffffff" stroke="#9670b6" stroke-width="6"/>
+<polyline points="208,1740 266,1682" fill="none" stroke="#9670b6" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="203,1745 213,1730 219,1737 203,1745" fill="none" stroke="#9670b6" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="337" y="1637" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#9670b6" dominant-baseline="text-before-edge">05</text>
+<text x="420" y="1629" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#9670b6" dominant-baseline="text-before-edge">发送前，再整理一次</text>
+<text x="339" y="1709" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">抓住重点，删去重复和无关旁支，保留必要细节。</text>
+<text x="339" y="1761" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">整理成自然、适合 QQ 阅读的纯文本。</text>
+<rect x="120" y="1919" width="1260" height="224" rx="32" fill="#e8e7e2" stroke="none" stroke-width="3"/>
+<rect x="120" y="1910" width="1260" height="224" rx="32" fill="#fff0eb" stroke="none" stroke-width="3"/>
+<circle cx="228" cy="2022" r="68" fill="#ffffff" stroke="none" stroke-width="5"/>
+<polyline points="178,1998 278,1976 240,2067 224,2023 178,1998" fill="none" stroke="#dd7c6a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="224,2023 278,1976" fill="none" stroke="#dd7c6a" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="337" y="1939" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="35" font-weight="700" fill="#dd7c6a" dominant-baseline="text-before-edge">06</text>
+<text x="420" y="1931" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="49" font-weight="700" fill="#dd7c6a" dominant-baseline="text-before-edge">发回群聊，让对话接得上</text>
+<text x="339" y="2011" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">模型选择普通发言、引用回复，或 @ 对方。</text>
+<text x="339" y="2063" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="400" fill="#25344b" dominant-baseline="text-before-edge">发送成功后保存回复，供后续对话承接。</text>
+<polyline points="1380,811 1460,811" fill="none" stroke="#b7a58a" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1460,811 1440.6931836384117,821.5473618492924 1440.6931836384117,800.4526381507076" fill="#b7a58a"/>
+<rect x="1470" y="719" width="410" height="225" rx="26" fill="#f3eee5" stroke="none" stroke-width="3"/>
+<text x="1500" y="745" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="36" font-weight="700" fill="#877861" dominant-baseline="text-before-edge">未真实 @ 时</text>
+<text x="1500" y="806" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#877861" dominant-baseline="text-before-edge">模型可以不接话</text>
+<text x="1500" y="855" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#877861" dominant-baseline="text-before-edge">本轮不发送回复</text>
+<rect x="1470" y="1286" width="410" height="343" rx="28" fill="#e5f3f0" stroke="none" stroke-width="3"/>
+<text x="1500" y="1312" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="700" fill="#338b81" dominant-baseline="text-before-edge">随用随查的资料箱</text>
+<circle cx="1511" cy="1399" r="6" fill="#338b81" stroke="none" stroke-width="5"/>
+<text x="1530" y="1377" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#38736f" dominant-baseline="text-before-edge">聊天记录与事件记忆</text>
+<circle cx="1511" cy="1466" r="6" fill="#338b81" stroke="none" stroke-width="5"/>
+<text x="1530" y="1444" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#38736f" dominant-baseline="text-before-edge">联网搜索与网页</text>
+<circle cx="1511" cy="1533" r="6" fill="#338b81" stroke="none" stroke-width="5"/>
+<text x="1530" y="1511" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#38736f" dominant-baseline="text-before-edge">图片、链接与转发</text>
+<polyline points="1380,1384 1460,1384" fill="none" stroke="#369b9b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1460,1384 1440.6931836384117,1394.5473618492924 1440.6931836384117,1373.4526381507076" fill="#369b9b"/>
+<polyline points="1470,1502 1410,1502 1410,1478 1380,1478" fill="none" stroke="#369b9b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="1380,1478 1399.3068163615883,1467.4526381507076 1399.3068163615883,1488.5473618492924" fill="#369b9b"/>
+<rect x="1470" y="1644" width="410" height="190" rx="26" fill="#f2edf8" stroke="none" stroke-width="3"/>
+<text x="1500" y="1670" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="34" font-weight="700" fill="#8560a2" dominant-baseline="text-before-edge">简洁 ≠ 固定字数</text>
+<text x="1500" y="1731" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="29" font-weight="400" fill="#8560a2" dominant-baseline="text-before-edge">该详细时，仍然详细</text>
+<polyline points="1380,1717 1460,1717" fill="none" stroke="#ae95c4" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="12 12"/>
+<rect x="120" y="2243" width="1760" height="143" rx="28" fill="#edf3ed" stroke="none" stroke-width="3"/>
+<rect x="166" y="2272" width="84" height="90" rx="12" fill="#ffffff" stroke="#5d8b70" stroke-width="6"/>
+<polyline points="182,2292 228,2292" fill="none" stroke="#5d8b70" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="182,2312 237,2312" fill="none" stroke="#5d8b70" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="182,2332 215,2332" fill="none" stroke="#5d8b70" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="286" y="2267" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="42" font-weight="700" fill="#456d56" dominant-baseline="text-before-edge">这一轮的聊天 + 成功发出的回复 → 下一轮的上下文</text>
+<text x="289" y="2332" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="30" font-weight="400" fill="#63816b" dominant-baseline="text-before-edge">记忆与历史在后台持续积累；并不是每次回复都要把所有工具跑一遍。</text>
+<text x="126" y="2441" font-family="Noto Sans CJK SC, Noto Sans SC, sans-serif" font-size="25" font-weight="400" fill="#67748a" dominant-baseline="text-before-edge">按当前启用链路绘制 · 主要流程简图 · 2026-10-14</text>
+</svg>

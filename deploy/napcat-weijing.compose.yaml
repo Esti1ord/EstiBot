@@ -1,0 +1,25 @@
+# Migration target; do not start alongside the existing napcat container.
+# Back up session/config and retain the stopped old container before applying.
+services:
+  napcat:
+    image: mlikiowa/napcat-docker:v4.18.13
+    container_name: napcat
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    environment:
+      TZ: Asia/Shanghai
+      NAPCAT_UID: ${NAPCAT_UID:-1000}
+      NAPCAT_GID: ${NAPCAT_GID:-1000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ../napcat-data/config:/app/napcat/config
+      - ../napcat-data/QQ:/app/.config/QQ
+      - ../napcat-data/plugins:/app/napcat/plugins
+    ports:
+      - "127.0.0.1:6099:6099"
+    mem_limit: 2g

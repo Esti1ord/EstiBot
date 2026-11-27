@@ -21,6 +21,7 @@ qq_hermes_bridge/runtime.py
         +-- background memory --------> background_facts_*.py
         +-- requested past events ----> episodic_recall.py -> existing episodic repository
         +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
+        +-- local reply diagnostics --> reply_trace.py (opt-in, per-group rolling JSONL)
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_local_empty_shadow.py / ocr_scheduler.py
@@ -35,12 +36,24 @@ qq_hermes_bridge/runtime.py
         +-- outbound -----------------> outbound.py / onebot.py
         +-- learning -----------------> style_learning/ / session_rhythm.py
         +-- administration -----------> admin_view.py / persona_service.py
-        +-- observability ------------> metrics.py / runtime_stats.py
+        +-- observability ------------> metrics.py / runtime_stats.py / model_usage.py
 ```
 
 `runtime.py` wires these owners together. It must not become a second owner for
 search ranking, prompt assignment, style storage, release thresholds, or model
 transport rules.
+
+API availability follows the same actual-request boundary as usage accounting:
+`openai_compat.py` (or the injected synchronous client in `model_client.py`)
+records elapsed time, HTTP outcome and answer-presence state in `model_usage.py`.
+Plain/image calls require readable text. Native calls supply the canonical turn
+parser's presence classification, so invalid tool-call shapes cannot turn the
+monitor green; classification errors remain unverified and cannot interrupt calls.
+That owner reads recent route observations from its existing ledger.
+`runtime.admin_api_routes` resolves current route identities, `admin_view.py`
+combines safe source labels with observed status, and `/admin/api-status` exposes
+the read-only report to `admin_dashboard.html`. Dashboard reads make no provider
+requests and do not change model routing or answering decisions.
 
 ## 2. Direct reply flow
 
@@ -68,6 +81,24 @@ owner. `conversation_social_study.py` fixes participation and content in both
 arms and reuses `answer_agent.run`; the invented-only evaluation script has no
 read tools or QQ send path. Runtime does not instantiate either C controller or
 the host fixed-decision study seam. No auxiliary model or style rewrite is added.
+
+With native answering and `DIRECT_REPLY_ACTIONS_ENABLED`, the @/name/quote route
+admits a candidate rather than obligating speech. `reply_actions.py` captures
+selectable group-local people/messages and a deep conversation snapshot at enqueue;
+coalescing carries both forward with the new trigger. Prompt, dialogue frame and
+shared-message reads use the same snapshot.
+
+The answering session directly emits a plain body, or explicitly chooses silence
+through `skip_reply`. Optional `choose_delivery` selects addressee, quote and
+mentions independently. Answering does not force a JSON envelope or require a
+classifier request. Plain body JSON remains user data. Silence stops before
+send/editor/history; image work remains model-selected. Body repair and the editor
+retain selected recipients. Native OneBot segments separate text from controls;
+only an explicit refusal of a quoted send allows one plain retry. Deduplication
+uses the trigger interaction, not body equality across distinct asks. Actual send
+form and recipient are retained in the following chronological context. Local
+reply traces expose every control, generation, editing and send/fallback stage.
+The flag-off flow below remains the rollback baseline.
 
 ```text
 group event
@@ -598,7 +629,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 
 | Concern | Canonical owner | Persistence |
 |---|---|---|
-| Stable identity | `base_persona.md`, `persona_service.py` | tracked/admin-managed text |
+| Base rules/default identity and group character | `base_persona.md`, group `persona.md`, `group_files.py` -> `persona_prompt.py` -> prompt compilers | tracked/admin-managed text; complete generation/editor snapshot |
 | Self-alias/statement ownership grounding | `speaker_identity.py` -> `prompt_service.py`; aliases from `proactive.normalize_name_triggers` | none; explicit group opt-in; paused zero-percent Stage 0 control supported |
 | Current-turn focus projection | `dialogue_frame.py` -> `dialogue_focus.py` -> `prompt_service.py` | existing snapshot only; opt-in identity scope; no persistent thread inference |
 | Fixed evidence and realization discipline | `response_discipline.py` -> `prompt_service.py` | independent exact flags only; no runtime text, truth classifier or extra provider calls |

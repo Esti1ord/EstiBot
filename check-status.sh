@@ -10,6 +10,7 @@ BASE_DIR="${QQ_HERMES_BASE_DIR:-$BASE_DIR}"
 TOKEN="${ONEBOT_ACCESS_TOKEN:-}"
 API_URL="${ONEBOT_HTTP_URL:-http://127.0.0.1:3000}"
 BRIDGE_URL="${BRIDGE_URL:-http://127.0.0.1:18765/health}"
+REVERSE_WS="${ONEBOT_REVERSE_WS_ENABLED:-false}"
 CONTAINER="${NAPCAT_CONTAINER:-${NAPCAT_CONTAINER_NAME:-napcat}}"
 QR_PATH="$BASE_DIR/napcat-login/qrcode.png"
 
@@ -37,10 +38,10 @@ print("true" if cur is True else "false" if cur is False else cur)' "$1" 2>/dev/
 
 section "Bridge"
 if command -v systemctl >/dev/null 2>&1; then
-  if systemctl --user is-active --quiet qq-hermes-bridge.service; then
-    pass "qq-hermes-bridge.service active"
+  if systemctl --user is-active --quiet qq-bot.service; then
+    pass "qq-bot.service active"
   else
-    fail "qq-hermes-bridge.service not active；可执行：systemctl --user restart qq-hermes-bridge.service"
+    fail "qq-bot.service not active；可执行：systemctl --user restart qq-bot.service"
   fi
 else
   notice "systemctl 不可用，跳过 bridge service 检查"
@@ -57,7 +58,7 @@ section "NapCat container"
 if ! command -v docker >/dev/null 2>&1; then
   fail "docker 命令不存在"
 else
-  ps_line="$($DOCKER ps -a --filter name="$CONTAINER" --format 'name={{.Names}} status={{.Status}} ports={{.Ports}}' 2>/dev/null || true)"
+  ps_line="$($DOCKER ps -a --filter name="^/${CONTAINER}$" --format 'name={{.Names}} status={{.Status}} ports={{.Ports}}' 2>/dev/null || true)"
   if [ -z "$ps_line" ]; then
     notice "当前用户暂时不能读取 Docker 容器列表，跳过容器名检查；如果 OneBot API reachable，NapCat 实际已经在运行。"
   else
@@ -70,14 +71,34 @@ else
   fi
 fi
 
-section "OneBot HTTP API"
-if [ -n "$TOKEN" ]; then
-  status_resp="$(curl -sS --noproxy '*' -m 8 -H "Authorization: Bearer ${TOKEN}" "$API_URL/get_status" 2>/dev/null || true)"
+if [ "$REVERSE_WS" = "true" ]; then
+  section "OneBot reverse WebSocket"
+  STATUS_URL="${BRIDGE_URL%/health}/onebot/v11/status"
 else
-  status_resp="$(curl -sS --noproxy '*' -m 8 "$API_URL/get_status" 2>/dev/null || true)"
+  section "OneBot HTTP API"
+  STATUS_URL="$API_URL/get_status"
 fi
+if [ -n "$TOKEN" ]; then
+  status_resp="$(curl -sS --noproxy '*' -m 8 -H "Authorization: Bearer ${TOKEN}" "$STATUS_URL" 2>/dev/null || true)"
+else
+  status_resp="$(curl -sS --noproxy '*' -m 8 "$STATUS_URL" 2>/dev/null || true)"
+fi
+online=false
 if [ -z "$status_resp" ]; then
-  fail "OneBot API 无响应：$API_URL/get_status"
+  fail "OneBot 状态接口无响应：$STATUS_URL"
+elif [ "$REVERSE_WS" = "true" ]; then
+  enabled="$(printf '%s' "$status_resp" | json_get_bool enabled || true)"
+  connected="$(printf '%s' "$status_resp" | json_get_bool connected || true)"
+  online="$(printf '%s' "$status_resp" | json_get_bool online || true)"
+  if [ "$enabled" != "true" ]; then
+    fail "反向 WebSocket 状态不可用；请检查 bridge 配置和 OneBot token"
+  elif [ "$connected" = "true" ] && [ "$online" = "true" ]; then
+    pass "反向 WebSocket 已连接，QQ 账号在线"
+  elif [ "$connected" = "true" ]; then
+    fail "反向 WebSocket 已连接，但 QQ 离线；请在 NapCat WebUI 检查登录状态"
+  else
+    fail "反向 WebSocket 未连接；请检查 NapCat 登录状态及连接配置"
+  fi
 elif printf '%s' "$status_resp" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"'; then
   pass "OneBot API reachable"
   online="$(printf '%s' "$status_resp" | json_get_bool data.online || true)"
@@ -88,17 +109,17 @@ elif printf '%s' "$status_resp" | grep -q '"status"[[:space:]]*:[[:space:]]*"ok"
   elif [ "$good" = "true" ] && [ "$online" = "false" ]; then
     fail "NapCat 服务正常，但 QQ 账号离线：需要扫码/手机确认登录"
   else
-    notice "OneBot 返回异常状态：$status_resp"
+    fail "OneBot 返回异常状态；请检查 NapCat"
   fi
 else
-  fail "OneBot API 返回异常：$status_resp"
+  fail "OneBot API 返回异常；请检查 NapCat 配置"
   if printf '%s' "$status_resp" | grep -qi 'token verify failed'; then
-    notice "token 不匹配。当前脚本使用 TOKEN=$TOKEN；如你改过 OneBot token，请用 ONEBOT_ACCESS_TOKEN=新token $0"
+    notice "token 不匹配；请检查 ONEBOT_ACCESS_TOKEN 与 NapCat 配置是否一致"
   fi
 fi
 
 section "Login hints"
-if command -v docker >/dev/null 2>&1 && $DOCKER ps --filter name="$CONTAINER" --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER"; then
+if [ "$online" != "true" ] && command -v docker >/dev/null 2>&1 && $DOCKER ps --filter name="^/${CONTAINER}$" --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER"; then
   latest_qr="$($DOCKER logs "$CONTAINER" 2>&1 | grep '二维码解码URL' | tail -1 || true)"
   latest_kick="$($DOCKER logs --since 2h "$CONTAINER" 2>&1 | grep -E 'KickedOffLine|登录态已失效|账号状态变更为离线|请重新登录' | tail -5 || true)"
   if [ -n "$latest_kick" ]; then
@@ -110,6 +131,7 @@ if command -v docker >/dev/null 2>&1 && $DOCKER ps --filter name="$CONTAINER" --
   fi
   mkdir -p "$BASE_DIR/napcat-login"
   if $DOCKER cp "$CONTAINER:/app/napcat/cache/qrcode.png" "$QR_PATH" >/dev/null 2>&1; then
+    chmod 600 "$QR_PATH"
     say "二维码图片已复制到：$QR_PATH"
   else
     notice "未能复制二维码图片；如果当前已在线，这通常不影响使用"
@@ -119,7 +141,7 @@ fi
 section "Summary"
 say "OK=$ok WARN=$warn FAIL=$bad"
 if [ "$bad" -eq 0 ]; then
-  say "结论：服务链路正常。若 WebUI 提示重复登录，以 get_status 的 online=true 为准。"
+  say "结论：服务链路正常。以当前 OneBot 状态接口的 online=true 为准。"
   exit 0
 fi
 say "结论：存在需要处理的问题；优先看上面的 [FAIL]。"

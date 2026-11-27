@@ -1,7 +1,25 @@
 # Documentation index
 
+## Maintenance
+
+- [admin-dashboard.md](admin-dashboard.md) — operational dashboard sections,
+  refresh behavior, reply diagnostics and counter periods.
+- [token-usage.md](token-usage.md) — cache coverage, persistent token accounting,
+  reported costs, configured estimates and the admin usage panel.
+- [official-deepseek-routing.md](official-deepseek-routing.md) — current official
+  model routing, OpenCode retirement, verification and rollback.
+- [opencode-proxy.md](opencode-proxy.md) — retired gateway deployment reference;
+  historical instructions, not the current production route.
+- [input-optimization-plan.md](input-optimization-plan.md) — verified WeiJing
+  reference mechanisms and the staged input/cache optimization plan.
+
+- [project-cleanup-2026-10-14.md](project-cleanup-2026-10-14.md) — project-wide
+  audit, verified obsolete-file removals, retained assets and recovery steps.
+
 ## Architecture
 
+- [structured-memory.md](structured-memory.md) — independent raw archives,
+  temporal assertions, daily organization, inference and rollback.
 - [codegraph.md](codegraph.md) — canonical module ownership, data flow, trust,
   persistence, external-call and rollback graph.
 - [../README.md](../README.md) — project overview, deployment, configuration and
@@ -9,6 +27,12 @@
 
 ## Prompt, style and rollout
 
+- [group-role-prompts.md](group-role-prompts.md) — base rules, complete per-group
+  character configuration, cognition and shared generation/editing snapshots.
+- [group-role-template.md](group-role-template.md) — administrator-fillable
+  character structure; no concrete character is predefined.
+- [esti-reply-rules.md](esti-reply-rules.md) — actual self mentions require a
+  response; context priority and account-aware history retention.
 - [group-chat-prompt-evolution-plan.md](group-chat-prompt-evolution-plan.md) —
   Phase 0–10 implementation manual and dependency order.
 - [group-chat-prompt-evolution-implementation-audit.md](group-chat-prompt-evolution-implementation-audit.md)

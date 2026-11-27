@@ -45,6 +45,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from qq_hermes_bridge import scheduled_speech
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import glm_group_reply
@@ -60,6 +61,7 @@ from qq_hermes_bridge import group_moderation
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota
 from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers, group_wordcloud
 from qq_hermes_bridge import text_sending, action_tools
+from qq_hermes_bridge import loop_watchdog
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -13112,12 +13114,68 @@ async def wait_ocr_semantic_tasks(group_id: int | None = None) -> None:
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
+# Scheduled speech is explicit operator configuration, separate from ambient admission.
+SCHEDULED_SPEECH_ENABLED = config_utils.parse_bool(os.getenv("SCHEDULED_SPEECH_ENABLED", "false"))
+SCHEDULED_SPEECH_FILE = Path(os.getenv("SCHEDULED_SPEECH_FILE", str(GROUP_CONFIG_DIR / "scheduled_speech.json")))
+SCHEDULED_SPEECH_STATE = Path(os.getenv("SCHEDULED_SPEECH_STATE", str(BASE_DIR / "data/scheduled_speech.sqlite3")))
+_scheduled_speech: scheduled_speech.Scheduler | None = None
+
+
+async def dispatch_scheduled_speech(job, slot, valid) -> str:
+    group_id = job.group_id
+    epoch = _reply_trace_epochs.get(group_id, 0)
+
+    def available():
+        return (SCHEDULED_SPEECH_ENABLED and valid() and group_access_enabled(group_id)
+                and _reply_trace_epochs.get(group_id, 0) == epoch)
+
+    if not available():
+        return "skipped"
+    prompt = scheduled_speech.prompt(job, slot, persona_bundle_for_prompt(group_id))
+    result = await asyncio.to_thread(generate_direct_text_result, prompt, group_id,
+                                     use_context=False, purpose="scheduled_reminder")
+    if not result.get("ok") or not result.get("text"):
+        return "failed"
+    clean = review_generated_reply(str(result["text"]))
+    if not clean.strip():
+        return "failed"
+    text = plain_text_reply(finalize_direct_reply(clean))
+    if not text:
+        return "failed"
+    if not available():
+        return "skipped"
+    message = outbound.forward_long_reply(outbound.text_segments(text), text=text, self_id=BOT_QQ)
+    token = text_sending.ARCHIVE_AVAILABLE.set(available)
+    try:
+        data, suppressed = await send_group_msg_rate_limited(group_id, message,
+            before_send=lambda: "scheduled_speech_unavailable" if not available() else "")
+    finally:
+        text_sending.ARCHIVE_AVAILABLE.reset(token)
+    if suppressed:
+        return "skipped"
+    message_id = chat_archive.outbound_message_id(data)
+    if not send_group_msg_succeeded(data) or not message_id:
+        return "failed"
+    if available():
+        remember_bot_reply(group_id, text, BOT_QQ)
+        item = recent_messages_for_group(group_id)[-1]
+        item["message_id"] = message_id
+        item["annotation"] = "操作员配置的定时提醒"
+        if CONTEXT_PERSIST_ENABLED:
+            save_context_cache()
+    return "sent"
+
+
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
+    global _scheduled_speech
     availability_task = None
     availability_recorder = None
     projection_recovery_task = None
     context_recovery = context_watchdog.ContextWatchdog(_prompt_build_work)
+    watchdog = loop_watchdog.LoopWatchdog(loop_watchdog.timeout_from_value(
+        os.getenv("EVENT_LOOP_WATCHDOG_SECONDS", "120"),
+    ))
     if AVAILABILITY_STORE.path is not None:
         availability_recorder = availability.AvailabilityRecorder(AVAILABILITY_STORE)
 
@@ -13147,10 +13205,19 @@ async def app_lifespan(app: FastAPI):
                 )
             )
         start_memory_organization()
+        watchdog.start()
         context_recovery.start()
+        if SCHEDULED_SPEECH_ENABLED:
+            _scheduled_speech = scheduled_speech.Scheduler(SCHEDULED_SPEECH_FILE, SCHEDULED_SPEECH_STATE,
+                dispatch=dispatch_scheduled_speech, record=log)
+            _scheduled_speech.start()
         yield
     finally:
+        if _scheduled_speech is not None:
+            await _scheduled_speech.close()
+            _scheduled_speech = None
         context_recovery.stop()
+        watchdog.stop()
         if _atmosphere_observer is not None:
             await _atmosphere_observer.close()
         await SPEAK_QUEUE.close()
@@ -14106,12 +14173,14 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,
             "prometheus_enabled": PROMETHEUS_ENABLED,
             "proactive_enabled": PROACTIVE_ENABLED,
+            "scheduled_speech_enabled": SCHEDULED_SPEECH_ENABLED,
             "ocr_enabled": OCR_ENABLED,
             "pending": {
                 "queue_total": queue_total,
                 "active_worker_count": active_worker_count,
                 "direct_inflight_count": len(_direct_reply_inflight_groups),
                 "proactive_inflight_count": len(_proactive_inflight_groups),
+                "scheduled_inflight_count": _scheduled_speech.inflight if _scheduled_speech else 0,
             },
             "counters": runtime_counters,
         },

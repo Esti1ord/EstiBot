@@ -128,7 +128,7 @@ async def complete(messages: list[dict], tools: list[dict], *,
         body["thinking"] = {"type": "enabled" if enabled else "disabled"}
         if enabled:
             body["reasoning_effort"] = "low"
-    model_client.apply_text_thinking_override(body)
+    model_client.apply_text_thinking_override(body, base_url=config.base_url)
     try:
         response = await openai_compat.post_json_with_total_deadline(
             url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},

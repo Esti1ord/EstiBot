@@ -7,13 +7,12 @@ if [ -f "./scripts/load_env.sh" ]; then
   source "./scripts/load_env.sh" "./.env"
 fi
 
-NAPCAT_ACCOUNT="${NAPCAT_ACCOUNT:-3975680980}"
 NAPCAT_WEBUI_TOKEN="${NAPCAT_WEBUI_TOKEN:-}"
 NAPCAT_WEBUI_PREFIX="${NAPCAT_WEBUI_PREFIX:-/webui}"
 NAPCAT_CONTAINER_NAME="${NAPCAT_CONTAINER_NAME:-napcat}"
 NAPCAT_HOSTNAME="${NAPCAT_HOSTNAME:-desktop-48c50d740a70}"
 NAPCAT_MAC_ADDRESS="${NAPCAT_MAC_ADDRESS:-02:c2:0e:1c:42:03}"
-NAPCAT_IMAGE="${NAPCAT_IMAGE:-mlikiowa/napcat-docker:v4.10.47}"
+NAPCAT_IMAGE="${NAPCAT_IMAGE:-mlikiowa/napcat-docker:v4.18.13}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker 未安装。请先安装 Docker。" >&2
@@ -23,6 +22,10 @@ fi
 DOCKER="docker"
 if ! docker ps >/dev/null 2>&1; then
   DOCKER="sudo docker"
+fi
+
+if [ "${ONEBOT_REVERSE_WS_ENABLED:-false}" = "true" ]; then
+  exec $DOCKER compose --env-file .env -f deploy/napcat-weijing.compose.yaml up -d
 fi
 
 mkdir -p ./napcat-data/QQ ./napcat-data/config ./napcat-data/plugins
@@ -44,7 +47,6 @@ if ! $DOCKER ps -a --format '{{.Names}}' | grep -qx "$NAPCAT_CONTAINER_NAME"; th
   $DOCKER run -d \
     -e NAPCAT_UID="$(id -u)" \
     -e NAPCAT_GID="$(id -g)" \
-    -e ACCOUNT="$NAPCAT_ACCOUNT" \
     -e WEBUI_TOKEN="$NAPCAT_WEBUI_TOKEN" \
     -e WEBUI_PREFIX="$NAPCAT_WEBUI_PREFIX" \
     --hostname "$NAPCAT_HOSTNAME" \

@@ -35,6 +35,19 @@ official DeepSeek API for memory answers. This does not authorize cross-group
 history transfer or restoring proactive speech. Stop at meaningful checkpoints
 for review before adding the next variable.
 
+## User-Authorized Web Search Inputs (2026-10-11)
+
+The user explicitly permits Esti to derive search terms from each group's full
+conversation context, send the selected terms (including selected group information)
+to the existing external search services, and read model-selected public URLs.
+Do not ask again for this class of data-flow permission in this project. This
+supersedes earlier public-only query-projection/privacy restrictions for web tool
+inputs. Let the answering model choose query, URL, continuation and completion;
+do not add topic keyword vetoes, sufficiency scores or a mandatory query rewriter.
+Keep credentials protected, public-URL/SSRF validation, group separation, deletion,
+existing cost/time fuses and private/proactive switches. This permission does not
+merge groups, enable private/proactive speech or authorize unrelated external actions.
+
 ## Current Small-Group Design Preferences (2026-09-21)
 
 The user explicitly stopped using Trellis skills and requested highly autonomous,

@@ -108,7 +108,7 @@ receive. Stage 0 preflight requires `validate`, `shadow-readiness`, and
 
 ## systemd deployment and inspection
 
-The live bridge is managed by the user unit `qq-hermes-bridge.service`, which
+The live bridge is managed by the user unit `qq-bot.service`, which
 starts the repository through `start-bridge.sh`. Deployment remains manual:
 
 1. Validate the private environment offline.
@@ -137,7 +137,7 @@ that restores the current configured path.
 ### Emergency rollback
 
 1. Set `PROMPT_ROLLOUT_ENABLED=false` in the private deployment environment.
-2. Restart `qq-hermes-bridge.service` once.
+2. Restart `qq-bot.service` once.
 3. Confirm health and that admin reports rollout disabled/current behavior.
 
 Do not print or copy the private deployment environment into an incident report.
