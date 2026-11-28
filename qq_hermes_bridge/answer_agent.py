@@ -82,7 +82,7 @@ TOOLS.append(schema("query_history", "按 search_history 返回的 message 编�
     "order": {"type": "string", "enum": ["recent", "oldest"]},
     "limit": {"type": "integer", "minimum": 1, "maximum": 50},
     "cursor": {"type": "string", "maxLength": 80}}))
-TOOLS.append(schema("save_memory_note", "当群友明确要求记住某条本群长期备忘、约定或偏好时调用，写入本群持久笔记（不存密码/密钥/网址/长串数字ID）。普通聊天无需调用。", {
+TOOLS.append(schema("save_memory_note", "当群友明确要求记住本群长期备忘/约定，或在对话中明确解释、纠正了本群特有的固定缩写、绰号、黑话或人物关系（如某代称指代某人或身份）时调用，写入本群持久笔记（自动去重，上限50条；不存密码/密钥/网址/长串数字ID，也不存临时日常状态）。", {
     "note": {"type": "string", "maxLength": 600, "description": "要持久记住的简短备忘内容。"}}, ("note",)))
 TOOLS.append(schema("delete_memory_note", "当群友明确要求忘掉或删除某条本群持久笔记时调用，按笔记编号删除。", {
     "note_id": {"type": "string", "maxLength": 96, "description": "本群持久笔记编号（如 manual:...）。"}}, ("note_id",)))
@@ -90,11 +90,26 @@ TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引�
     "images": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "maxItems": 12},
     "question": {"type": "string", "maxLength": 2000}}, ("images", "question")))
 
+TOOLS.extend([
+    schema("read_group_file", "按需读取本轮群文件目录中的文本、代码、配置、表格或 PDF 文件（上限 2MB，仅限本群已发文件）。支持 offset 续读与 find 定位。", {
+        "file": {"type": "integer", "minimum": 1, "description": "本轮群文件目录的 file 编号"},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 200000},
+        "find": {"type": "string", "maxLength": 200}}, ("file",)),
+    schema("set_reminder", "当群友明确要求设置本群定时提醒或闹钟时调用。一次性提醒填 run_at（北京时间 ISO 如 2026-11-29T09:30:00+08:00，至少提前15秒），每日固定提醒填 daily_time（HH:MM），二选一；到点自动在本群@创建人。每群最多10条活动提醒。", {
+        "message": {"type": "string", "maxLength": 240, "description": "到点要提醒的事项内容。"},
+        "run_at": {"type": "string", "maxLength": 40, "description": "一次性提醒时间（北京时间 ISO 格式，与 daily_time 二选一）。"},
+        "daily_time": {"type": "string", "maxLength": 5, "description": "每日固定提醒时间 HH:MM（北京时间，与 run_at 二选一）。"}}, ("message",)),
+    schema("list_reminders", "查看本群当前生效的定时提醒列表与编号。", {}),
+    schema("cancel_reminder", "当群友要求取消本群某条定时提醒时调用，按提醒编号取消（仅创建人或管理员可取消）。", {
+        "reminder_id": {"type": "string", "maxLength": 32, "description": "提醒编号（如 rem-...）。"}}, ("reminder_id",)),
+])
+
 # Added only by the enrolled controller runtime, not by ordinary tool discovery.
-CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / **（整数次幂）和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
+CALCULATE_TOOL = schema("calculate", "本地核算算式，支持 + - * / **（整数次幂）、括号、常数 pi/e，以及 sqrt, ln, log, log2, log10, exp, sin, cos, tan, abs, round, factorial, comb, perm, min, max, sum, mean。先统一单位与前提；百分数写成除以100；rounded 表示有舍入。", {
     "expression": {"type": "string", "maxLength": 512}}, ("expression",))
 
-DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具；文字承诺或 choose_delivery 计划不会提交绘图。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，仍需检查额度。每个账号跨群每天最多成功生成{draw_quota.LIMIT}张，北京时间08:00刷新；机器人管理员免除每日次数限制；额度不足由系统提示。同群忙碌时不排队，每条消息只提交一次。识图和修改已有图片不适用。", {
+DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具；文字承诺或 choose_delivery 计划不会提交绘图。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，仍需检查额度。每个账号跨群每天最多成功生成{draw_quota.LIMIT}张，北京时间08:00刷新；机器人管理员免除每日次数限制；额度不足由系统提示。同群忙碌时最多排队2张（返回 queued），每条消息只提交一次。纯看图问答用 open_images；基于已有图片改图可填 reference_images。", {
+    "reference_images": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "maxItems": 2, "description": "基于本轮图片目录中的已有图片改图、二创或局部修改时，传入对应的 1-based 图片编号；纯文生图省略。"},
     "description": {"type": "string", "maxLength": 12000,
                     "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
 
@@ -124,6 +139,7 @@ DRAW_EXECUTION_POLICY = """【绘图执行】
 绘图通过 draw 执行，按当前作者、请求和引用确定内容；以本轮工具回执确认接单及发送状态，历史承诺和发言计划不是执行记录。"""
 
 DRAW_SUBMISSION_HINTS = {
+    "queued": "本轮 draw 已进入本群排队；后台完成后会自动发图，不要重复提交。",
     "not_called": "本轮尚未调用 draw，没有本轮接单记录。",
     "accepted": "本轮 draw 已接单；后台结果尚未由此回执确认，不要重复提交。",
     "busy": "本轮 draw 返回忙碌，本次未接单、未排队，不会自动补画；需要稍后重新请求。",
@@ -142,7 +158,7 @@ def draw_submission_status(observation: object) -> str:
         return "unconfirmed"
     status = value.get("status") if type(value) is dict else None
     return status if type(status) is str and status in {
-        "accepted", "busy", "duplicate", "unavailable", "invalid_arguments"
+        "accepted", "queued", "busy", "duplicate", "unavailable", "invalid_arguments"
     } else "unconfirmed"
 
 

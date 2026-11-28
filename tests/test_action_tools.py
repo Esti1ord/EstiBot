@@ -194,7 +194,7 @@ def test_old_commands_have_no_immediate_ingress_path(monkeypatch, text):
     monkeypatch.setattr(b.handlers, 'direct_action_for_event', queue)
     monkeypatch.setattr(b, 'should_trigger_direct_reply', lambda event: True)
     result = asyncio.run(b.process_onebot_event(event))
-    assert result['queued'] and captured == [b.onebot.message_to_text(event['message'], bot_qq=b.BOT_QQ, include_rich=False)]
+    assert result['queued'] and captured == [text]
 
 
 def test_bare_old_command_does_not_restore_uninvited_execution(monkeypatch):

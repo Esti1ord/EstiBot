@@ -72,6 +72,7 @@ def test_draw_commentary_does_not_block_or_duplicate_execution():
 
 
 @pytest.mark.parametrize('receipt,status', [
+    ('{"status":"queued"}', 'queued'),
     ('{"status":"busy"}', 'busy'), ('{"status":"duplicate"}', 'duplicate'),
     ('{"status":"unavailable"}', 'unavailable'),
     ('{"status":"invalid_arguments"}', 'invalid_arguments'),

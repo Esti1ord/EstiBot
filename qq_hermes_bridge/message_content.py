@@ -5,6 +5,7 @@ import html
 import json
 import re
 from datetime import datetime
+from itertools import chain
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
 
@@ -17,7 +18,10 @@ MAX_RENDER_NODES = 2000
 MAX_FORWARD_DEPTH = 8
 _CQ = re.compile(r"\[CQ:([^,\]]+)((?:,[^\]]*)?)\]")
 _TEXT_KEYS = frozenset({"title", "desc", "description", "summary", "prompt", "brief", "tag", "name"})
-_URL_KEYS = frozenset({"url", "qqdocurl", "jumpurl", "jump_url", "target", "link", "docurl", "newsurl"})
+_RENDER_URL_KEYS = frozenset({"url", "qqdocurl", "jumpurl", "jump_url", "target", "link", "docurl", "newsurl"})
+_URL_KEYS = _RENDER_URL_KEYS | {"content_url", "sourceurl", "source_url", "webviewurl", "oriurl"}
+_RAW_URL = re.compile(r'''https?://[^\s<>"'\]）】]+''', re.I)
+_MARKDOWN_URL = re.compile(r'''\]\(<?(https?://[^\s<>"')\]]+)>?|(''' + _RAW_URL.pattern + ')', re.I)
 FACE_NAMES = {
     "0": "惊讶", "1": "撇嘴", "4": "得意", "5": "流泪", "6": "害羞", "9": "大哭",
     "10": "尴尬", "11": "发怒", "12": "调皮", "13": "呲牙", "14": "微笑", "15": "难过",
@@ -89,6 +93,61 @@ def segments(message: object) -> list[dict]:
 
 def has_rich_content(message: object) -> bool:
     return any(s.get("type") in RICH_TYPES for s in segments(message))
+
+
+def extract_public_urls(message: object, *, limit: int = 12) -> tuple[str, ...]:
+    urls = {}
+    visited = 0
+
+    def full():
+        return visited >= MAX_RENDER_NODES or len(urls) >= limit
+
+    def walk(value, key="", depth=0):
+        nonlocal visited
+        if full() or depth > 12:
+            return
+        visited += 1
+        if isinstance(value, str):
+            if str(key).lower() in _URL_KEYS and (url := _public_link(value)):
+                urls[url] = None
+            return
+        if isinstance(value, ElementTree.Element):
+            children = chain(value.attrib.items(), [(value.tag, value.text)], (("", child) for child in value))
+        elif isinstance(value, dict):
+            children = value.items()
+        elif isinstance(value, list):
+            children = enumerate(value)
+        else:
+            return
+        for child_key, child in children:
+            if full() or depth == 12:
+                break
+            walk(child, child_key, depth + 1)
+
+    for segment in segments(message):
+        if full():
+            break
+        visited += 1
+        typ, data = segment.get("type"), _data(segment)
+        if typ in ("text", "markdown"):
+            body = data.get("text") if typ == "text" else data.get("content") or data.get("data")
+            if isinstance(body, dict):
+                body = body.get("content")
+            if isinstance(body, str):
+                pattern = _MARKDOWN_URL if typ == 'markdown' else _RAW_URL
+                for match in pattern.finditer(body[:MAX_PAYLOAD]):
+                    url = match[match.lastindex or 0]
+                    urls[url.rstrip("。，、；：！？.,;:!?)）]】}")] = None
+                    if len(urls) >= limit:
+                        break
+        elif typ in ("share", "miniapp", "json", "xml"):
+            for key, child in data.items():
+                if full():
+                    break
+                if key == 'data' and isinstance(child, str):
+                    child = xml_data(segment) if typ == 'xml' else card_data(segment)
+                walk(child, key)
+    return tuple(urls)
 
 
 def _data(segment: dict) -> dict:
@@ -259,7 +318,7 @@ def rich_segment_text(segment: dict) -> str:
         key = str(key).lower()
         if key in _TEXT_KEYS and value.strip() not in texts:
             texts.append(value.strip())
-        elif key in _URL_KEYS and (url := _public_link(value)) and url not in urls:
+        elif key in _RENDER_URL_KEYS and (url := _public_link(value)) and url not in urls:
             urls.append(url)
     if typ == "share":
         for key, value in data.items():

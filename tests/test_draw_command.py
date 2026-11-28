@@ -155,6 +155,52 @@ def configure(monkeypatch, *, mock_send=True):
     return bridge, event
 
 
+def test_multipart_edit(monkeypatch):
+    monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
+    raw = png()
+    async def handler(request):
+        assert request.url.path == '/v1/images/edits'
+        assert request.headers['authorization'] == 'Bearer invented'
+        assert request.headers['content-type'].startswith('multipart/form-data; boundary=')
+        body = await request.aread()
+        for field in (b'name="image"; filename="ref_1.png"', b'image/png', raw, b'1024x1024', b'repaint'):
+            assert field in body
+        assert b'name="quality"' not in body
+        return httpx.Response(200, json={'data': [{'b64_json': base64.b64encode(raw).decode()}]})
+    route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'image')
+    client = image_generation.Client(route, route, transport=httpx.MockTransport(handler))
+    assert asyncio.run(client.generate('repaint', images=[raw])) == raw
+
+
+def test_reference_submission_through_generation(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    seen = []
+    ref = object()
+    async def fetch(selected, **kwargs):
+        assert selected is ref
+        return bridge.media_fetch.MediaFetchResult(ref, 'ok', png())
+    async def refine(content, **kwargs):
+        assert kwargs['edit'] is True
+        return content
+    async def generate(prompt, *, images):
+        seen.append((prompt, images))
+        return images[0]
+    async def send(*args, **kwargs):
+        return {'status': 'ok', 'data': {'message_id': 12}}
+    monkeypatch.setattr(bridge.image_recovery, 'fetch_image_with_recovery', fetch)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    async def run():
+        args = {'description': '换颜色', 'reference_images': [1, 1]}
+        assert json.loads(bridge.submit_draw_tool(event, args, epoch=0))['status'] == 'invalid_arguments'
+        assert json.loads(bridge.submit_draw_tool(event, args, epoch=0, image_refs=(ref,)))['status'] == 'accepted'
+        await bridge.DRAW_FLIGHT.for_group(GROUP).task
+        assert seen == [('换颜色', [png()])]
+        await bridge.DRAW_FLIGHT.close()
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize('mode', ['ok', 'recall', 'disabled', 'rejected', 'uncertain', 'no_receipt',
                                   'send_recall', 'send_disabled'])
 def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
@@ -223,12 +269,12 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
     asyncio.run(run())
 
 
-def test_same_group_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
+def test_same_group_fifo_waiting_cap_and_chat_is_independent(monkeypatch):
     bridge, event = configure(monkeypatch)
     release, started = asyncio.Event(), asyncio.Event()
     calls, notices = [], []
     async def process(job):
-        calls.append(job.group_id)
+        calls.append(job.event['message_id'])
         started.set()
         await release.wait()
     async def notice(event, text, *, epoch):
@@ -239,14 +285,16 @@ def test_same_group_busy_notice_no_second_model_call_and_chat_is_independent(mon
     async def run():
         await bridge.submit_draw_command(event)
         await started.wait()
-        await bridge.submit_draw_command({**event, 'message_id': 702})
-        assert notices == ['上一张还在画，等画完再叫我吧。']
+        for mid in (702, 703):
+            assert (await bridge.submit_draw_command({**event, 'message_id': mid}))['status'] == 'queued'
+        await bridge.submit_draw_command({**event, 'message_id': 704})
+        assert notices == ['上一张还在画，已帮你排上队啦，画完就发。'] * 2 + ['上一张还在画，等画完再叫我吧。']
         chat_event = {**event, 'message': [{'type': 'text', 'data': {'text': '普通聊天'}}]}
         assert bridge.select_command_action(chat_event, '普通聊天', GROUP) is None
         task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         release.set()
         await task
-        assert calls == [GROUP]
+        assert calls == [event['message_id'], 702, 703]
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -451,7 +499,7 @@ def test_empty_draw_is_acknowledged_then_model_invents_prompt(monkeypatch, mode)
     asyncio.run(run())
 
 
-def test_empty_draw_is_busy_dropped_and_duplicate_not_acknowledged(monkeypatch):
+def test_empty_draw_queues_and_duplicate_not_acknowledged(monkeypatch):
     bridge, event = configure(monkeypatch)
     event['message'] = [{'type': 'text', 'data': {'text': '/draw'}}]
     entered, release = asyncio.Event(), asyncio.Event()
@@ -473,7 +521,7 @@ def test_empty_draw_is_busy_dropped_and_duplicate_not_acknowledged(monkeypatch):
         await entered.wait()
         assert (await bridge.submit_draw_command(event))['status'] == 'duplicate'
         await bridge.submit_draw_command({**event, 'message_id': 702})
-        assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，等画完再叫我吧。']
+        assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，已帮你排上队啦，画完就发。']
         assert len(rewrites) == 1
         task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         release.set()

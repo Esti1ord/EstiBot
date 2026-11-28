@@ -1,12 +1,14 @@
 """Safe, bounded page fetching for already-ranked public search results."""
 from __future__ import annotations
 
+import base64
 import ipaddress
+import json
 import math
 import re
 import socket
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
@@ -367,6 +369,41 @@ class _BorrowedTransport(httpx.BaseTransport):
         return None
 
 
+def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept):
+    normalized = _normalized_public_url(url)
+    if not normalized:
+        raise ValueError("invalid_url")
+    safe_url, host, port = normalized
+    addresses, error = _addresses_are_public(host, port, resolver)
+    if not addresses:
+        raise ValueError(error)
+    remaining = deadline - time.monotonic()
+    if not math.isfinite(remaining) or remaining <= 0:
+        raise TimeoutError
+    pinned = {host: addresses}
+    transport = _BorrowedTransport(transport) if transport is not None else _PinnedHTTPTransport(pinned)
+    headers = {"Accept": accept, "Accept-Encoding": "identity", "User-Agent": "qq-hermes-search-fetch/1"}
+    with httpx.Client(transport=transport, follow_redirects=False, trust_env=False, headers=headers) as client:
+        with client.stream("GET", safe_url, timeout=remaining) as response:
+            if response.status_code != 200 or response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
+                raise ValueError("invalid_response")
+            if int(response.headers.get("content-length", 0)) > max_bytes:
+                raise ValueError("too_large")
+            body = bytearray()
+            for chunk in ((response.content,) if response.is_stream_consumed else response.iter_raw()):
+                if time.monotonic() >= deadline:
+                    raise TimeoutError
+                if len(body) + len(chunk) > max_bytes:
+                    raise ValueError("too_large")
+                body.extend(chunk)
+            return bytes(body)
+
+
+_VIDEO = re.compile(r"^https?://(?:www\.|m\.)?bilibili\.com/video/(?:(BV[0-9A-Za-z]{10})|av(\d+))(?:[/?#]|$)")
+_GITHUB = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:/(issues|pull|blob)/([^/?#]+)(?:/([^\s?#]+))?)?/?(?:[?#].*)?$")
+_NON_OWNERS = frozenset("settings orgs topics trending search login pricing features marketplace explore notifications sponsors".split())
+
+
 class SafePageFetcher:
     """Fetch public HTML without redirects, proxies, or unbounded bodies."""
 
@@ -380,6 +417,79 @@ class SafePageFetcher:
         self.config = normalized_page_fetch_config(config)
         self._transport = transport
         self._resolver = resolver
+
+    def _get(self, url, deadline, *, plain=False):
+        raw = _bounded_public_get(url, transport=self._transport, resolver=self._resolver, deadline=deadline,
+                                  max_bytes=min(self.config.max_bytes, 131072 if plain else 262144),
+                                  accept="text/plain" if plain else "application/json")
+        if plain and b"\0" in raw:
+            raise ValueError("binary")
+        return raw.decode("utf-8") if plain else json.loads(raw)
+
+    def _structured(self, url, deadline):
+        if video := _VIDEO.match(url):
+            key = "bvid=" + video[1] if video[1] else "aid=" + video[2]
+            payload = self._get("https://api.bilibili.com/x/web-interface/view?" + key, deadline)
+            if payload.get("code") != 0 or not isinstance(payload.get("data"), dict):
+                return None
+            data = payload["data"]
+            stamp = data.get("pubdate")
+            published = datetime.fromtimestamp(stamp, timezone(timedelta(hours=8))).date().isoformat() if type(stamp) is int else ""
+            stats = data.get("stat") or {}
+            counts = " / ".join(f"{label} {stats[key]}" for key, label in zip(
+                ("view", "danmaku", "like", "coin", "favorite", "reply"), ("播放", "弹幕", "点赞", "投币", "收藏", "评论")) if key in stats)
+            fields = [("标题", data.get("title")), ("UP主", (data.get("owner") or {}).get("name")),
+                      ("视频号", data.get("bvid")), ("发布日期", published), ("时长", f"{data['duration']} 秒" if 'duration' in data else ''),
+                      ("数据", counts), ("简介", data.get("desc"))]
+            pages = data.get("pages") or []
+            if len(pages) > 1:
+                fields.append(("分P标题列表", "\n".join(page['part'] for page in pages[:10] if page.get('part'))))
+        else:
+            match = _GITHUB.fullmatch(url)
+            if not match or match[1].lower() in _NON_OWNERS:
+                return None
+            owner, repo, kind, ref, path = match.groups()
+            api = f"https://api.github.com/repos/{owner}/{repo}"
+            if kind == "blob" and path:
+                return f"文件：{owner}/{repo}/{ref}/{path}\n" + self._get(f"https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}", deadline, plain=True), ""
+            if not kind:
+                data = self._get(api, deadline)
+                if not data.get('full_name'):
+                    return None
+                published = (data.get('pushed_at') or '')[:10]
+                fields = [("仓库", data['full_name']), ("简介", data.get('description')), ("语言", data.get('language')),
+                          ("Stars", data.get('stargazers_count')), ("Forks", data.get('forks_count')), ("Open issues", data.get('open_issues_count')),
+                          ("License", (data.get('license') or {}).get('name') or (data.get('license') or {}).get('spdx_id')),
+                          ("最后推送", published), ("Topics", ', '.join(data.get('topics') or []))]
+                try:
+                    readme = self._get(api + '/readme', deadline)
+                    content = ''.join(readme['content'].split())
+                    fields.append(('README', base64.b64decode(content, validate=True).decode('utf-8')[:12000]))
+                except Exception:
+                    pass
+            elif kind in ('issues', 'pull') and ref.isascii() and ref.isdigit() and not path:
+                data = self._get(f"{api}/{'issues' if kind == 'issues' else 'pulls'}/{ref}", deadline)
+                published = (data.get('created_at') or '')[:10]
+                fields = [('标题', data['title']), ('状态', data.get('state')), ('作者', (data.get('user') or {}).get('login')),
+                          ('创建日期', published), ('标签', ', '.join(label['name'] for label in data.get('labels') or [])), ('正文', data.get('body'))]
+            else:
+                return None
+        return '\n'.join(f'{label}：{value}' for label, value in fields if value not in (None, '')), published
+
+    def _page(self, text, offset, find, *, published='', html='', truncated=False, links=()):
+        match_found = None
+        if find:
+            at = text.find(find, offset)
+            match_found = at >= 0
+            if match_found:
+                offset = max(offset, at - 240)
+        excerpt = text[offset:offset + self.config.max_excerpt_chars]
+        if not excerpt:
+            return PageFetchResult(ok=False, error_type="empty_content")
+        end = offset + len(excerpt)
+        return PageFetchResult(ok=True, excerpt=excerpt, offset=offset, match_found=match_found,
+                               next_offset=end if end < len(text) else None, total_chars=len(text), links=links,
+                               truncated=truncated, published_at=published or (extract_published_date(html, excerpt) if html else ''))
 
     def fetch(self, url: object, query: object, *, deadline: float, allow_truncated: bool = False, readable: bool = False, offset: int = 0, find: str = "") -> PageFetchResult:
         if not self.config.enabled:
@@ -413,9 +523,15 @@ class SafePageFetcher:
                     if not addresses:
                         return PageFetchResult(ok=False, error_type=error_type)
                     pinned[host] = addresses
+                    try:
+                        structured = self._structured(safe_url, deadline)
+                    except Exception:
+                        structured = None
                     remaining = deadline - time.monotonic()
                     if not math.isfinite(remaining) or remaining <= 0:
                         return PageFetchResult(ok=False, error_type="timeout")
+                    if structured:
+                        return self._page(structured[0], offset, find, published=structured[1])
                     try:
                         with client.stream("GET", safe_url, timeout=max(0.001, remaining)) as response:
                             if response.status_code in {301, 302, 303, 307, 308}:
@@ -461,36 +577,22 @@ class SafePageFetcher:
                                 html = bytes(body).decode(encoding, errors="replace")
                             except LookupError:
                                 return PageFetchResult(ok=False, error_type="invalid_encoding")
-                            total_chars = 0
-                            next_offset = None
-                            links = ()
-                            match_found = None
                             if readable:
                                 body_text, parser_truncated, raw_links = _extract_readable_page(html)
                                 links = tuple(dict.fromkeys(normalized[0] for link in raw_links
                                     if (normalized := _normalized_public_url(urljoin(safe_url, link)))))[:16]
-                                if find:
-                                    at = body_text.find(find, offset)
-                                    match_found = at >= 0
-                                    if match_found:
-                                        offset = max(offset, at - 240)
-                                total_chars = len(body_text)
-                                truncated = truncated or parser_truncated
-                                excerpt = body_text[offset:offset + self.config.max_excerpt_chars]
-                                end = offset + len(excerpt)
-                                next_offset = end if end < total_chars else None
-                            else:
-                                excerpt = extract_relevant_text(html, query, max_chars=self.config.max_excerpt_chars)
+                                return self._page(body_text, offset, find, html=html, links=links, truncated=truncated or parser_truncated)
+                            excerpt = extract_relevant_text(html, query, max_chars=self.config.max_excerpt_chars)
                             if not excerpt:
                                 return PageFetchResult(ok=False, error_type="empty_content")
-                            if truncated and not readable:
+                            if truncated:
                                 note = "（网页过长，仅截取已读取部分，后续正文未读取）"
                                 excerpt = note + excerpt[:max(0, self.config.max_excerpt_chars - len(note))]
                             return PageFetchResult(
                                 ok=True,
                                 excerpt=excerpt,
                                 published_at=extract_published_date(html, excerpt),
-                                next_offset=next_offset, total_chars=total_chars, truncated=truncated, links=links, offset=offset, match_found=match_found,
+                                truncated=truncated, offset=offset,
                             )
                     except httpx.TimeoutException:
                         return PageFetchResult(ok=False, error_type="timeout")

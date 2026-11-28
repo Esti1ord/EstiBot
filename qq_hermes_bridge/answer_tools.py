@@ -4,13 +4,14 @@ from __future__ import annotations
 import json
 import re
 import time
+from collections.abc import Sequence
 
 from . import answer_agent, page_fetch, text_utils
 from .search import contracts, policy, evidence_capsule
 
 
 def turn_context(*, current_time: str, images: list, observations: tuple[str, ...],
-                 links: list, shared: list) -> str:
+                 links: list, shared: list, files: Sequence = ()) -> str:
     """Only present supporting data; the current message follows this block."""
     blocks = []
     if images:
@@ -26,6 +27,8 @@ def turn_context(*, current_time: str, images: list, observations: tuple[str, ..
                       + json.dumps(shared, ensure_ascii=False, separators=(",", ":")))
     # The clock changes every answer; keep source-bound directories and saved
     # observations ahead of it without changing any tool-facing image indices.
+    if files:
+        blocks.append("本轮可读群文件目录（编号供 read_group_file）：\n" + json.dumps(files, ensure_ascii=False, separators=(",", ":")))
     blocks.append("当前时间：" + current_time)
     return "\n\n".join(blocks)
 
@@ -33,7 +36,7 @@ def turn_context(*, current_time: str, images: list, observations: tuple[str, ..
 class PublicResearch:
     """The native answer session owns topic, query, URL and completion decisions."""
     def __init__(self, question: str, turn: contracts.SearchTurn, *, search_runtime,
-                 group_id: int | None = None, previous_records: tuple = ()) -> None:
+                 group_id: int | None = None, previous_records: tuple = (), extra_urls: Sequence[str] = ()) -> None:
         safe = policy.sanitize_search_query(text_utils.clip_context_text(question, 12000), max_chars=12000)
         self.question = "" if text_utils.contains_authentication_secret(question) else safe
         self.turn = contracts.SearchTurn(self.question, "direct", turn.current_time, turn.timezone_name)
@@ -53,6 +56,12 @@ class PublicResearch:
             url = page_fetch.public_url(link.rstrip("。，）)"))
             if url and not any(s.url == url for s in self.sources):
                 self.sources.append(contracts.Evidence("当前问题提供的公开链接（尚未读取）", url, ""))
+        for link in extra_urls:
+            if text_utils.contains_authentication_secret(link):
+                continue
+            url = page_fetch.public_url(link)
+            if url and not any(source.url == url for source in self.sources):
+                self.sources.append(contracts.Evidence("当前卡片或引用中的公开链接（尚未读取）", url, ""))
 
     def available_links(self) -> str:
         return json.dumps([{"source": i, "url": s.url, "title": s.title} for i, s in enumerate(self.sources, 1)], ensure_ascii=False)
@@ -207,8 +216,13 @@ class PublicResearch:
 
 def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False,
                   image_memory: bool = False, saved_evidence: bool = False, draw: bool = False,
-                  speak: bool = False, speak_chinese_only: bool = False, notes: bool = False) -> list[dict]:
+                  speak: bool = False, speak_chinese_only: bool = False, notes: bool = False,
+                  files: bool = False, reminders: bool = False) -> list[dict]:
     names = set()
+    if files:
+        names.add("read_group_file")
+    if reminders:
+        names.update(("set_reminder", "list_reminders", "cancel_reminder"))
     if shared:
         names.add("read_shared_message")
     if web:

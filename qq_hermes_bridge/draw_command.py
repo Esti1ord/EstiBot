@@ -1,7 +1,8 @@
-"""Image requests: independent group owners, one running job and no waiting."""
+"""Image requests: independent group owners with bounded FIFO waiting."""
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from contextvars import ContextVar
 from dataclasses import dataclass
 import re
@@ -49,6 +50,7 @@ class Request:
     quota: draw_quota.Reservation | None = None
     quota_used: int = 0
     quota_day: str = ""
+    reference_refs: tuple = ()
 
 
 # Task-local metadata for the confirmed outbound image, never sent as QQ text.
@@ -56,7 +58,9 @@ ARCHIVE_REQUEST: ContextVar[Request | None] = ContextVar("draw_archive_request",
 
 
 class SingleFlight:
-    def __init__(self, *, timeout: float | None = None, retention_seconds: float = 600):
+    def __init__(self, *, timeout: float | None = None, retention_seconds: float = 600, max_waiting: int = 0):
+        self.max_waiting = max_waiting
+        self.waiting = deque()
         self.timeout = timeout
         self.retention_seconds = retention_seconds
         self.active = None
@@ -67,7 +71,7 @@ class SingleFlight:
         self.seen = {}
         self.context_work = blocking_work.BoundedWork(capacity=1)
 
-    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False, reference_refs: tuple = ()) -> str:
         if self.closed:
             return "unavailable"
         now = time.monotonic()
@@ -82,15 +86,31 @@ class SingleFlight:
             if len(self.seen) >= 1024:
                 self.seen.pop(next(iter(self.seen)))
             self.seen[key] = now
+        job = Request(dict(event), event["group_id"], epoch, description=description, resend=resend, reference_refs=tuple(reference_refs))
         if self.active is not None:
+            if not resend and len(self.waiting) < self.max_waiting:
+                self.waiting.append((job, run, failed))
+                return "queued"
             return "busy"
         # Reserve synchronously, before even the first task starts running.
-        job = Request(dict(event), event["group_id"], epoch, description=description, resend=resend)
         self.active = job
         self.task = asyncio.create_task(self._work(job, run, failed))
         return "accepted"
 
     async def _work(self, job, run, failed):
+        try:
+            while not self.closed:
+                if not job.cancelled:
+                    self.active = job
+                    await self._run_one(job, run, failed)
+                if not self.waiting:
+                    break
+                job, run, failed = self.waiting.popleft()
+        finally:
+            self.active = None
+            self.task = None
+
+    async def _run_one(self, job, run, failed):
         try:
             if not job.cancelled:
                 # Preparation/send have their own bounds; generation may take
@@ -104,9 +124,6 @@ class SingleFlight:
                     await asyncio.wait_for(failed(job, "timeout" if isinstance(error, TimeoutError) else "failed"), 10)
                 except Exception:
                     pass
-        finally:
-            self.active = None
-            self.task = None
 
     def retain(self, job: Request, png: bytes) -> None:
         self.clear_retained()
@@ -131,6 +148,10 @@ class SingleFlight:
         return None
 
     def invalidate(self, group_id: int) -> None:
+        for entry in list(self.waiting):
+            if entry[0].group_id == group_id:
+                entry[0].cancelled = True
+                self.waiting.remove(entry)
         if self.active and self.active.group_id == group_id:
             self.active.cancelled = True
         if self.retained and self.retained[0].group_id == group_id:
@@ -138,6 +159,9 @@ class SingleFlight:
 
     async def close(self) -> None:
         self.closed = True
+        for job, _, _ in self.waiting:
+            job.cancelled = True
+        self.waiting.clear()
         self.clear_retained()
         if self.active:
             self.active.cancelled = True
@@ -152,27 +176,28 @@ class SingleFlight:
 class GroupFlights:
     """Keep pixels, dedup and bounded preparation work within their group."""
 
-    def __init__(self):
+    def __init__(self, *, max_waiting: int = 2):
+        self.max_waiting = max_waiting
         self.groups: dict[int, SingleFlight] = {}
         self.closed = False
 
     def for_group(self, group_id: int) -> SingleFlight:
         now = time.monotonic()
         for gid, owner in list(self.groups.items()):
-            if (gid != group_id and owner.active is None and owner.retained is None
+            if (gid != group_id and owner.active is None and not owner.waiting and owner.retained is None
                     and owner.context_work.oldest_active_age() == 0
                     and all(now - ts >= 600 for ts in owner.seen.values())):
                 del self.groups[gid]
         if group_id not in self.groups:
-            owner = SingleFlight()
+            owner = SingleFlight(max_waiting=self.max_waiting)
             owner.closed = self.closed
             self.groups[group_id] = owner
         return self.groups[group_id]
 
-    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False, reference_refs: tuple = ()) -> str:
         if self.closed:
             return "unavailable"
-        return self.for_group(event["group_id"]).submit(event, epoch, run, failed, description=description, resend=resend)
+        return self.for_group(event["group_id"]).submit(event, epoch, run, failed, description=description, resend=resend, reference_refs=reference_refs)
 
     def invalidate(self, group_id: int) -> None:
         if group_id in self.groups:
@@ -180,14 +205,14 @@ class GroupFlights:
 
     def in_progress(self, group_id: int, user_id, epoch: int) -> bool:
         owner = self.groups.get(group_id)
-        job = owner.active if owner else None
-        return bool(job and not job.cancelled and job.epoch == epoch
-                    and str(job.event.get("user_id")) == str(user_id))
+        return bool(owner and any(job and not job.cancelled and job.epoch == epoch
+                    and str(job.event.get("user_id")) == str(user_id)
+                    for job in (owner.active, *(entry[0] for entry in owner.waiting))))
 
     def status(self) -> dict:
         active = sum(owner.active is not None for owner in self.groups.values())
         retained = sum(owner.retained is not None for owner in self.groups.values())
-        return {"busy": bool(active), "waiting": 0, "retained_result": bool(retained),
+        return {"busy": bool(active), "waiting": sum(len(owner.waiting) for owner in self.groups.values()), "retained_result": bool(retained),
                 "active_groups": active, "retained_groups": retained}
 
     async def close(self) -> None:

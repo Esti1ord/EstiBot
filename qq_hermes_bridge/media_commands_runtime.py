@@ -1,6 +1,8 @@
 """Fun commands, drawing, speech synthesis queues, and group action tool execution."""
 from __future__ import annotations
 from typing import Any
+from io import BytesIO
+from PIL import Image, ImageOps
 from . import action_tools, draw_command, fun_commands, speak_command
 
 def fun_status(rt: Any) -> dict:
@@ -58,17 +60,18 @@ def prepare_wordcloud(rt: Any, job, cutoff, blocked):
             "cutoff": rt.datetime.fromtimestamp(until, rt.group_wordcloud.ZONE).strftime("%Y-%m-%d %H:%M")}
 
 def generate_daily_report(rt: Any, job, snapshot):
+    persona = rt.persona_bundle_for_prompt(job.group_id)
     config = rt.auxiliary_text_http_config_for_group(job.group_id)
     if not rt.FUN_DAILY_MODEL_ENABLED:
-        report = rt.daily_report.normalize("", snapshot)
+        report = rt.daily_report.normalize("", snapshot, persona=persona)
         report["comment"] = "当前启用本地统计版，趣事与金句整理尚未开启。"
         return report
     if not config or not rt.fun_request_available(job):
-        return rt.daily_report.normalize("", snapshot)
-    result = rt.run_text_http_result(rt.daily_report.prompt(snapshot), config=config, group_id=job.group_id,
+        return rt.daily_report.normalize("", snapshot, persona=persona)
+    result = rt.run_text_http_result(rt.daily_report.prompt(snapshot, persona=persona), config=config, group_id=job.group_id,
         purpose="group_daily_report", timeout_s=65, max_reply_chars=6000,
         max_output_tokens=2400, json_output=True)
-    return rt.daily_report.normalize(result.get("text", "") if result.get("ok") else "", snapshot)
+    return rt.daily_report.normalize(result.get("text", "") if result.get("ok") else "", snapshot, persona=persona)
 
 async def process_fun_request(rt: Any, job):
     if not rt.fun_request_available(job):
@@ -111,7 +114,8 @@ async def process_fun_request(rt: Any, job):
             if not rt.fun_request_available(job):
                 return
             report = await rt.FUN_JOBS.work.run(key, lambda: rt.generate_daily_report(job, snapshot), timeout=72)
-            image = await rt.FUN_JOBS.work.run(key, lambda: rt.daily_report.render(snapshot, report), timeout=10)
+            persona = rt.persona_bundle_for_prompt(job.group_id)
+            image = await rt.FUN_JOBS.work.run(key, lambda: rt.daily_report.render(snapshot, report, persona=persona), timeout=10)
             label = snapshot["day"] + " 群聊小报"
             if report["fallback"]:
                 label += "（趣事整理暂不可用，附聊天统计）" if rt.FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
@@ -198,7 +202,34 @@ async def draw_request_failed(rt: Any, job: draw_command.Request, reason: str, *
     rt.emit_perf_stat("draw_command", group_id=job.group_id, reason=reason, error_stage=stage, ok=False)
     if rt.draw_request_available(job):
         await rt.draw_notice(job.event, {"content_blocked": "生图服务拒绝了这次请求，本次不计入绘图次数。",
+            "reference_unavailable": "没能读取到要修改的参考图片，请重新发图后再试。本次不计入绘图次数。",
             "prompt_unavailable": "这次没能准备好绘图提示词，请稍后再试。本次不计入绘图次数。"}.get(reason, "这张没画成，请稍后再试。"), epoch=job.epoch)
+
+async def prepare_draw_reference_pngs(rt: Any, job: draw_command.Request) -> list[bytes]:
+    def decode(content):
+        with Image.open(BytesIO(content)) as source:
+            if source.width * source.height > rt.image_generation.MAX_PIXELS:
+                raise ValueError("oversized")
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            image.thumbnail((1536, 1536))
+            buffer = BytesIO()
+            image.save(buffer, format="PNG")
+            if buffer.tell() > 8 * 1024 * 1024:
+                raise ValueError("oversized")
+            return buffer.getvalue()
+
+    images = []
+    for ref in job.reference_refs:
+        result = await rt.image_recovery.fetch_image_with_recovery(ref, resolve=rt.resolve_onebot_image,
+            onebot_http_url=rt.ONEBOT_HTTP_URL, access_token=rt.ONEBOT_ACCESS_TOKEN, timeout=rt.OCR_DOWNLOAD_TIMEOUT,
+            max_bytes=rt.OCR_MAX_BYTES_PER_IMAGE, allowed_content_types=rt.OCR_ALLOWED_CONTENT_TYPES)
+        if result.status != "ok" or not result.content:
+            raise rt.image_generation.GenerationError("reference_unavailable", stage="reference_fetch")
+        try:
+            images.append(await rt.asyncio.to_thread(decode, result.content))
+        except (ValueError, OSError, SyntaxError, Image.DecompressionBombError):
+            raise rt.image_generation.GenerationError("reference_unavailable", stage="reference_decode") from None
+    return images
 
 async def prepare_draw_prompt(rt: Any, job: draw_command.Request, content: str) -> str:
     # One shared deadline includes quote lookup, local context, tools and both
@@ -227,6 +258,7 @@ async def prepare_draw_prompt(rt: Any, job: draw_command.Request, content: str) 
             except rt.blocking_work.Busy:
                 return "本次本地资料读取忙碌，未完成查询。"
         return await rt.DRAW_CLIENT.refine(content, context=context,
+            **({"edit": True} if job.reference_refs else {}),
             execute=lookup if memory_enabled else None, available=lambda: rt.draw_request_available(job),
             timeout=max(.001, deadline - rt.time.monotonic()))
 
@@ -291,7 +323,10 @@ async def execute_draw_request(rt: Any, job: draw_command.Request) -> None:
             return
         job.image_prompt = prompt
         try:
-            png = await rt.DRAW_CLIENT.generate(prompt)
+            ref_pngs = await rt.prepare_draw_reference_pngs(job) if job.reference_refs else []
+            if not rt.draw_request_available(job):
+                return
+            png = await rt.DRAW_CLIENT.generate(prompt, images=ref_pngs) if ref_pngs else await rt.DRAW_CLIENT.generate(prompt)
         except rt.image_generation.GenerationError as error:
             await rt.draw_request_failed(job, str(error), stage=error.stage)
             return
@@ -344,7 +379,7 @@ async def execute_draw_request(rt: Any, job: draw_command.Request) -> None:
         await rt.draw_notice(job.event, text, epoch=job.epoch)
         rt.emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="send_failed")
 
-def submit_draw_tool(rt: Any, event: dict[str, Any], args: dict, *, epoch: int) -> str:
+def submit_draw_tool(rt: Any, event: dict[str, Any], args: dict, *, epoch: int, image_refs=()) -> str:
     """Admission only: image work owns its lifetime outside the answer deadline."""
     if not rt.answer_agent.valid_arguments(args, rt.answer_agent.DRAW_TOOL):
         return '{"status":"invalid_arguments"}'
@@ -352,9 +387,13 @@ def submit_draw_tool(rt: Any, event: dict[str, Any], args: dict, *, epoch: int) 
     if (not rt.DRAW_ENABLED or not rt.is_allowed_group(event) or group_id is None
             or rt._reply_trace_epochs.get(group_id, 0) != epoch):
         return '{"status":"unavailable"}'
+    indices = dict.fromkeys(args.get("reference_images", ()))
+    if any(not 1 <= index <= len(image_refs) for index in indices):
+        return '{"status":"invalid_arguments","message":"参考图编号不在本轮图片目录中。"}'
     status = rt.DRAW_FLIGHT.submit(event, epoch, rt.process_draw_request, rt.draw_request_failed,
-                               description=args["description"])
+                               description=args["description"], reference_refs=tuple(image_refs[index-1] for index in indices))
     notes = {"accepted": "请求已提交，系统将检查每日额度，生成完成后自动发图。",
+             "queued": "本群前一张还在生成，已加入排队（最多排队2张），系统将检查额度并在完成后自动发图。",
              "busy": "本群上一张还在画，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复生成。", "unavailable": "生图当前不可用。"}
     return rt.json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)
@@ -372,6 +411,8 @@ async def submit_draw_command(rt: Any, event: dict[str, Any]) -> dict[str, Any]:
         return await rt.draw_notice(event, "描述太长了，请缩短到 12000 字以内。", epoch=epoch)
     status = rt.DRAW_FLIGHT.submit(event, epoch, rt.process_draw_request, rt.draw_request_failed)
     rt.increment_runtime_counter("commands_total")
+    if status == "queued":
+        await rt.draw_notice(event, "上一张还在画，已帮你排上队啦，画完就发。", epoch=epoch)
     if status in {"busy", "unavailable"}:
         return await rt.draw_notice(event, "上一张还在画，等画完再叫我吧。", epoch=epoch)
     return {"ok": True, "trigger": "draw", "status": status}

@@ -24,7 +24,8 @@ def test_groups_run_concurrently_and_recall_retention_are_isolated():
         second = {**first, 'group_id': 2}
         assert pool.submit(first, 0, process, failed) == 'accepted'
         assert pool.submit(second, 0, process, failed) == 'accepted'
-        assert pool.submit({**first, 'message_id': 12}, 0, process, failed) == 'busy'
+        assert pool.submit({**first, 'message_id': 12, 'user_id': 4}, 0, process, failed) == 'queued'
+        assert pool.in_progress(1, 4, 0) and pool.status()['waiting'] == 1
         a, b = pool.for_group(1), pool.for_group(2)
         assert a.context_work is not b.context_work
         jobs = [a.task, b.task]
@@ -35,14 +36,15 @@ def test_groups_run_concurrently_and_recall_retention_are_isolated():
         b.retain(b.active, b'second')
         assert pool.status()['active_groups'] == 2 and pool.status()['retained_groups'] == 2
         pool.invalidate(1)
+        assert not pool.in_progress(1, 4, 0) and pool.status()['waiting'] == 0
         assert a.active.cancelled and a.retained is None
         assert not b.active.cancelled
         retry = draw_command.Request(second, 2, 0)
         assert b.retained_image(retry) == b'second' and retry.image_prompt == 'second prompt'
         finish.set()
         await asyncio.gather(*jobs)
+        assert len(started) == 2
         assert not pool.status()['busy']
-        # A previously rejected request must not turn into a paid job on replay.
         assert pool.submit({**first, 'message_id': 12}, 0, process, failed) == 'duplicate'
         await pool.close()
         assert not pool.status()['retained_result']
@@ -63,7 +65,7 @@ def test_tool_and_command_share_group_slot_and_per_message_dedup(monkeypatch):
         assert result['status'] == 'accepted'
         assert json.loads(bridge.submit_draw_tool(event, args, epoch=0))['status'] == 'duplicate'
         second = {**event, 'message_id': 702}
-        assert json.loads(bridge.submit_draw_tool(second, args, epoch=0))['status'] == 'busy'
+        assert json.loads(bridge.submit_draw_tool(second, args, epoch=0))['status'] == 'queued'
         other = {**event, 'group_id': GROUP+1}
         assert json.loads(bridge.submit_draw_tool(other, args, epoch=0))['status'] == 'accepted'
         assert json.loads(bridge.submit_draw_tool(other, {**args, 'group_id': GROUP}, epoch=0))['status'] == 'invalid_arguments'

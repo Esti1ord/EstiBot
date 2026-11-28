@@ -3,6 +3,33 @@ import json
 from qq_hermes_bridge import admin_memory
 
 
+def test_group_notes_deduplicate_without_rewriting(tmp_path):
+    options = {"group_config_dir": tmp_path}
+    saved = json.loads(admin_memory.save_group_note(123, "Straße  Club", **options))
+    path = tmp_path / "123" / "manual_memory.json"
+    before = path.read_bytes()
+    duplicate = json.loads(admin_memory.save_group_note(123, " STRASSE\t\nclub ", **options))
+    assert duplicate == {"status": "saved", "deduplicated": True, "note_id": saved["note_id"], "note": "Straße Club"}
+    assert path.read_bytes() == before
+
+
+def test_group_note_limit_is_per_group_and_counts_only_memory(tmp_path):
+    options = {"group_config_dir": tmp_path}
+    admin_memory.add_manual_entry(123, entry_type="prompt_guidance", text="note 0", weight=1, **options)
+    for index in range(50):
+        saved = json.loads(admin_memory.save_group_note(123, f"note {index}", **options))
+        assert saved['status'] == 'saved' and not saved.get('deduplicated')
+    assert json.loads(admin_memory.save_group_note(123, 'NOTE 49', **options))['note_id'] == saved['note_id']
+    assert json.loads(admin_memory.save_group_note(123, 'another note', **options)) == {
+        'status': 'limit_reached', 'message': '本群持久笔记已达上限（50条），请先删除不再需要的旧笔记。'}
+    for unsafe in ('123456', 'https://example.com', '[CQ:at,qq=12]', 'password: example'):
+        assert json.loads(admin_memory.save_group_note(123, unsafe, **options))['status'] == 'rejected'
+    other = json.loads(admin_memory.save_group_note(202, 'note 49', **options))
+    assert other['status'] == 'saved' and not other.get('deduplicated')
+    admin_memory.delete_group_note(123, saved['note_id'], **options)
+    assert json.loads(admin_memory.save_group_note(123, 'another note', **options))['status'] == 'saved'
+
+
 def test_legacy_copied_id_survives_delete_strengthen_and_reload(tmp_path):
     path = tmp_path / "123" / "manual_memory.json"
     path.parent.mkdir(parents=True)

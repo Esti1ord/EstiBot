@@ -46,7 +46,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import scheduled_speech
+from qq_hermes_bridge import group_file_reader, scheduled_speech
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame
 from qq_hermes_bridge import glm_group_reply
@@ -1139,6 +1139,20 @@ async def resolve_onebot_image(file_id: str) -> object:
             f"{ONEBOT_HTTP_URL.rstrip('/')}/get_image",
             json={"file": file_id}, headers=headers,
         )
+        response.raise_for_status()
+        return response.json()
+
+
+async def resolve_group_file_url(group_id: int, file_id: str, busid: int | None = None, timeout: float = 5.0) -> object:
+    params = {"group_id": group_id, "file_id": file_id}
+    if busid is not None:
+        params["busid"] = busid
+    timeout = max(1.0, min(10.0, timeout))
+    if ONEBOT_REVERSE_WS_ENABLED:
+        return await ONEBOT_REVERSE_WS.call("get_group_file_url", params, timeout=timeout)
+    headers = {"Authorization": f"Bearer {ONEBOT_ACCESS_TOKEN}"} if ONEBOT_ACCESS_TOKEN else {}
+    async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+        response = await client.post(f"{ONEBOT_HTTP_URL.rstrip('/')}/get_group_file_url", json=params, headers=headers)
         response.raise_for_status()
         return response.json()
 
@@ -3028,7 +3042,11 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
 
     if not available():
         return "skipped"
-    prompt = scheduled_speech.prompt(job, slot, persona_bundle_for_prompt(group_id))
+    recent = list(recent_messages_for_group(group_id))
+    if scheduled_speech.should_skip_cold_group(recent):
+        return "skipped"
+    prompt = scheduled_speech.prompt(job, slot, persona_bundle_for_prompt(group_id),
+                                    recent_context=scheduled_speech.recent_context_snippet(recent, limit=5))
     result = await asyncio.to_thread(generate_direct_text_result, prompt, group_id,
                                      use_context=False, purpose="scheduled_reminder")
     if not result.get("ok") or not result.get("text"):
@@ -3042,6 +3060,39 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
     if not available():
         return "skipped"
     message = outbound.forward_long_reply(outbound.text_segments(text), text=text, self_id=BOT_QQ)
+    return await _send_scheduled_message(group_id, message, text, "操作员配置的定时提醒", available)
+
+
+async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: str, valid) -> str:
+    group_id = reminder.group_id
+    epoch = _reply_trace_epochs.get(group_id, 0)
+
+    def available():
+        return (SCHEDULED_SPEECH_ENABLED and valid() and group_access_enabled(group_id)
+                and _reply_trace_epochs.get(group_id, 0) == epoch)
+
+    if not available():
+        return "skipped"
+    if text_utils.contains_authentication_secret(reminder.message):
+        return "failed"
+    prompt = scheduled_speech.reminder_prompt(reminder, slot, persona_bundle_for_prompt(group_id))
+    try:
+        result = await asyncio.to_thread(generate_direct_text_result, prompt, group_id,
+                                         use_context=False, purpose="user_reminder")
+    except Exception:
+        result = {}
+    clean = review_generated_reply(str(result.get("text") or "")) if result.get("ok") else ""
+    text = plain_text_reply(finalize_direct_reply(clean)) if clean.strip() else ""
+    if not text or text_utils.contains_authentication_secret(text):
+        text = f"提醒时间到啦：{scheduled_speech._line(reminder.message)}"
+    segments = [{"type": "at", "data": {"qq": reminder.creator_id}}, {"type": "text", "data": {"text": " " + text}}]
+    message = outbound.forward_long_reply(segments, text=text, self_id=BOT_QQ)
+    return await _send_scheduled_message(group_id, message, f"@{reminder.creator_name} {text}", "群友设置的定时提醒", available)
+
+
+async def _send_scheduled_message(group_id, message, text, annotation, available):
+    if not available():
+        return "skipped"
     token = text_sending.ARCHIVE_AVAILABLE.set(available)
     try:
         data, suppressed = await send_group_msg_rate_limited(group_id, message,
@@ -3057,7 +3108,7 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
         remember_bot_reply(group_id, text, BOT_QQ)
         item = recent_messages_for_group(group_id)[-1]
         item["message_id"] = message_id
-        item["annotation"] = "操作员配置的定时提醒"
+        item["annotation"] = annotation
         if CONTEXT_PERSIST_ENABLED:
             await save_context_cache_async()
     return "sent"
@@ -3091,7 +3142,7 @@ async def app_lifespan(app: FastAPI):
         watchdog.start()
         if SCHEDULED_SPEECH_ENABLED:
             _scheduled_speech = scheduled_speech.Scheduler(SCHEDULED_SPEECH_FILE, SCHEDULED_SPEECH_STATE,
-                dispatch=dispatch_scheduled_speech, record=log)
+                dispatch=dispatch_scheduled_speech, remind_send=dispatch_user_reminder, record=log)
             _scheduled_speech.start()
         yield
     finally:
@@ -3426,6 +3477,10 @@ async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[s
 async def draw_request_failed(job: draw_command.Request, reason: str, *, stage: str = "") -> None:
     return await media_commands_runtime.draw_request_failed(_rt, job, reason, stage=stage)
 
+async def prepare_draw_reference_pngs(job: draw_command.Request) -> list[bytes]:
+    return await media_commands_runtime.prepare_draw_reference_pngs(_rt, job)
+
+
 async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
     # One shared deadline includes quote lookup, local context, tools and both
     # model turns. No stage starts a fresh preparation budget.
@@ -3437,8 +3492,8 @@ async def process_draw_request(job: draw_command.Request) -> None:
 async def execute_draw_request(job: draw_command.Request) -> None:
     return await media_commands_runtime.execute_draw_request(_rt, job)
 
-def submit_draw_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
-    return media_commands_runtime.submit_draw_tool(_rt, event, args, epoch=epoch)
+def submit_draw_tool(event: dict[str, Any], args: dict, *, epoch: int, image_refs=()) -> str:
+    return media_commands_runtime.submit_draw_tool(_rt, event, args, epoch=epoch, image_refs=image_refs)
 
 async def submit_draw_command(event: dict[str, Any]) -> dict[str, Any]:
     return await media_commands_runtime.submit_draw_command(_rt, event)

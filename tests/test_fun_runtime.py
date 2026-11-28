@@ -24,7 +24,8 @@ def test_daily_dispatch_sends_once_and_checks_sources_at_send(monkeypatch, mode)
     sent = []
     monkeypatch.setattr(bridge, 'prepare_daily_report', lambda *args: {'count': 1, 'day': '2026-11-09'})
     monkeypatch.setattr(bridge, 'generate_daily_report', lambda *args: {'fallback': False})
-    def render(*args):
+    def render(snapshot, report, *, persona):
+        assert persona == bridge.persona_bundle_for_prompt(GROUP)
         if mode == 'disabled_during_render':
             bridge.FUN_GROUPS = frozenset()
         return b'invented-rendered-png'
@@ -127,7 +128,7 @@ def test_daily_model_off_never_calls_provider(monkeypatch):
     bridge, event = setup_runtime(monkeypatch)
     monkeypatch.setattr(bridge, 'FUN_DAILY_MODEL_ENABLED', False)
     monkeypatch.setattr(bridge, 'run_text_http_result', lambda *a, **k: pytest.fail('model must stay off'))
-    report = bridge.generate_daily_report(fun_commands.Job(event, 'daily', '', 0), {'samples': []})
+    report = bridge.generate_daily_report(fun_commands.Job(event, 'daily', '', 0), {'samples': [], 'count': 0})
     assert report['fallback'] and '尚未开启' in report['comment']
 
 

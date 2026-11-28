@@ -30,6 +30,7 @@ ENTRY_TYPE_ALIASES = {
     "fact": "memory",
 }
 DEFAULT_TEXT_MAX_CHARS = 600
+MAX_GROUP_MEMORY_NOTES = 50
 PREVIEW_MAX_CHARS = 90
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9:_-]{1,96}$")
 _CQ_CODE_RE = re.compile(r"\[CQ:[^\]]+\]", re.IGNORECASE)
@@ -357,8 +358,12 @@ def add_manual_entry(
 ) -> dict[str, Any]:
     clean_text = validate_manual_text(text)
     normalized_type = normalize_entry_type(entry_type)
-    current = time.time() if now is None else now
     data = _load(group_id, group_config_dir=group_config_dir)
+    return _append_manual_entry(group_id, data, clean_text, normalized_type, weight, group_config_dir, now)
+
+
+def _append_manual_entry(group_id, data, clean_text, normalized_type, weight, group_config_dir, now):
+    current = time.time() if now is None else now
     entries = data.get("manual_entries")
     if not isinstance(entries, list):
         entries = []
@@ -512,14 +517,23 @@ def save_group_note(
     if type(group_id) is not int or group_id <= 0 or type(note) is not str:
         return json.dumps({"status": "rejected", "reason": "invalid_input"}, ensure_ascii=False)
     try:
-        result = add_manual_entry(
-            group_id,
-            entry_type="memory",
-            text=note,
-            weight=1.0,
-            group_config_dir=group_config_dir,
-            now=now,
-        )
+        cleaned = validate_manual_text(note)
+        normalized = cleaned.casefold()
+        data = _load(group_id, group_config_dir=group_config_dir)
+        count = 0
+        for index, item in enumerate(data["manual_entries"]):
+            kind = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
+            if ENTRY_TYPE_ALIASES.get(kind) != "memory":
+                continue
+            count += 1
+            existing_text = item.get("text")
+            if isinstance(existing_text, str) and _compact_text(existing_text).casefold() == normalized:
+                return json.dumps({"status": "saved", "note_id": _entry_id("manual", index, item),
+                                   "deduplicated": True, "note": existing_text}, ensure_ascii=False)
+        if count >= MAX_GROUP_MEMORY_NOTES:
+            return json.dumps({"status": "limit_reached", "message":
+                               f"本群持久笔记已达上限（{MAX_GROUP_MEMORY_NOTES}条），请先删除不再需要的旧笔记。"}, ensure_ascii=False)
+        result = _append_manual_entry(group_id, data, cleaned, "memory", 1.0, group_config_dir, now)
     except AdminMemoryError as exc:
         return json.dumps({"status": "rejected", "reason": str(exc)}, ensure_ascii=False)
     except Exception:

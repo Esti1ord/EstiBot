@@ -5,13 +5,54 @@ import time
 
 import pytest
 
-from qq_hermes_bridge import atmosphere_observer as ao, native_chat
+from qq_hermes_bridge import atmosphere_observer as ao, native_chat, speaker_identity
 from test_atmosphere_observer import rows, turn as observation
 from test_answer_agent import turn
 from test_conversation_controller_runtime import configure as configure_controller
 from test_conversation_social_plan import proposal
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP
+
+
+@pytest.mark.parametrize('delay,mentions,delivery,expected', [
+    (90, [], {}, True),
+    (90, [], {'addressee_id': '1'}, True),
+    (300, [], {'reply_id': '10'}, True),
+    (90, [], {'mention_ids': ['1']}, True),
+    (90, ['2'], {'addressee_id': '1'}, False),
+    (400, [], {'addressee_id': '1'}, False),
+    (90, [], {'reply_id': 'unknown'}, False),
+])
+def test_recent_dialogue_partner_admission(delay, mentions, delivery, expected):
+    if delivery:
+        delivery = dict({'addressee_id': '', 'reply_id': '', 'mention_ids': [], 'output_mode': 'text'}, **delivery)
+    items = [dict(user_id=1, message_id=10, timestamp=100, text='我明天去。'),
+             dict(user_id=9, message_id=11, timestamp=200, text='几点出发？', delivery=delivery),
+             dict(user_id=1, message_id=12, timestamp=200 + delay, text='八点。', mentions=mentions)]
+    context = ao.context_rows(items, bot_id=9, accounts=speaker_identity.GroupAccounts(101, '9'), limit=40)
+    anchor = context[-1]['ref']
+    response = observation(urge=60, anchor=anchor)
+    follow_ups = frozenset(row['ref'] for row in context if row.get('recent_bot_dialogue_partner'))
+    assert follow_ups == ({anchor} if expected else set())
+    decision = ao.parse_decision(response.message['content'], frozenset({anchor}), threshold=70, follow_up_ids=follow_ups)
+    assert decision.should_reply is expected
+    if not expected:
+        assert decision.reason == 'below_threshold'
+
+    async def scenario():
+        async def complete(*args, **kwargs):
+            return response
+        queued = []
+        cfg = ao.Settings(enabled=True, send_enabled=True, interval_seconds=.001)
+        observer = ao.Observer(cfg, cfg.model_config('https://example.invalid', 'FAKE'),
+            snapshot=lambda _: ('角色', context, 0), available=lambda *_: True, busy=lambda _: False,
+            complete=complete, record=lambda *_: None,
+            dispatch=lambda group, event, trigger: queued.append(event['message_id']) or {'queued': True})
+        observer.notify(101, {'message_id': 12})
+        await observer.states[101].task
+        assert queued == ([12] if expected else [])
+        await observer.close()
+    asyncio.run(scenario())
 
 
 def test_at_and_name_admission_does_not_wait_for_observer_or_threshold():

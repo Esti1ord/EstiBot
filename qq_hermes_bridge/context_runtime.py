@@ -106,6 +106,10 @@ def load_context_cache(rt: Any) -> None:
         if capsule:
             clean["public_evidence"] = capsule
         shared = rt.message_content.normalize_snapshot(item.get("shared_message"), group_id)
+        if isinstance(item.get("group_files"), list):
+            files = [rt.group_file_reader._descriptor(entry) for entry in item["group_files"][:8] if isinstance(entry, dict)]
+            if files:
+                clean["group_files"] = files
         if shared:
             clean["shared_message"] = shared
         rt.recent_messages_for_group(group_id).append(clean)
@@ -723,6 +727,9 @@ def remember_message(rt: Any, event: dict[str, Any], text_override: str | None =
     if recorded is not None:
         item["timestamp"] = recorded
     shared = rt.message_content.snapshot(event.get("message"), group_id)
+    descriptors = rt.group_file_reader.extract_file_descriptors(event.get("message"))
+    if descriptors:
+        item["group_files"] = descriptors
     if shared:
         item["shared_message"] = shared
     media_refs = rt.media.extract_media_refs(event.get("message"), max_refs=rt.OCR_MAX_IMAGES_PER_MESSAGE)

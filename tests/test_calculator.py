@@ -47,6 +47,45 @@ def test_rounding_is_explicit_and_context_does_not_leak():
     assert json.loads(calculator.calculate('1/4'))['rounded'] is False
 
 
+@pytest.mark.parametrize('expression,expected', [
+    ('pi', '3.141592653589793238462643383279503'), ('e', '2.718281828459045235360287471352662'),
+    ('abs(-2.50)', '2.5'), ('round(2.5)', '2'), ('round(1.375, 2)', '1.38'),
+    ('round(350, -2)', '400'), ('round(1e100, 28)', '1' + '0' * 100), ('sqrt(2.25)', '1.5'),
+    ('exp(0)', '1'), ('round(exp(1)-e,28)', '0'), ('ln(1)', '0'), ('log(1)', '0'),
+    ('log10(100)', '2'), ('round(log2(8))', '3'), ('round(log(81,3))', '4'),
+    ('sin(pi/2)', '1'), ('cos(0)', '1'), ('round(tan(pi/4),12)', '1'),
+    ('factorial(0)', '1'), ('factorial(10)', '3628800'), ('comb(500,2)', '124750'),
+    ('perm(500,2)', '249500'), ('comb(2,3)', '0'), ('min(-1,2)', '-1'),
+    ('max((2,1+4))', '5'), ('mean([0.1,0.2])', '0.15'), ('sum(1,2,3)', '6'),
+    ('sum([' + ','.join(['1'] * 64) + '])', '64'), ('mean(' + ','.join(['2'] * 64) + ')', '2'),
+])
+def test_stem_results(expression, expected):
+    assert json.loads(calculator.calculate(expression))['result'] == expected
+
+
+@pytest.mark.parametrize('expression', ['pi-pi', 'e', 'cos(0)', 'round(2.5)', 'sqrt(2)', 'ln(2)'])
+def test_stem_inexact_flag(expression):
+    assert json.loads(calculator.calculate(expression))['rounded'] is True
+
+
+@pytest.mark.parametrize('error,expressions', [
+    ('invalid_expression', ['abs()', 'sqrt(-1)', 'round(1,1.1)', 'round(1,-29)', 'round(1,29)',
+                            'ln(0)', 'log2(-2)', 'log10(0)', 'log(4,-1)', 'log(4,1)',
+                            'factorial(-1)', 'factorial(2.5)', 'comb(1,-1)', 'perm(2.5,1)',
+                            'mean([])', 'sum()', 'min(())', 'max(' + ','.join(['1'] * 65) + ')']),
+    ('result_out_of_range', ['exp(-236)', 'exp(235)', 'sin(1e10)', 'cos(-1e10)', 'tan(pi/2)',
+                             'factorial(1e100)', 'factorial(200)', 'comb(501,0)', 'perm(1,501)',
+                             'comb(500,250)', 'perm(200,100)']),
+    ('unsupported_expression', ['(lambda:1)()', 'abs(True)', 'sum(["1"])', 'sqrt([4])',
+                                'sum([1],[2])', 'sum([[1]])', 'sum(i for i in [1])', '[1][0]',
+                                '(1).real', 'round(1,ndigits=0)', 'abs(*[1])', '(1,2)', 'pi()']),
+    ('expression_too_complex', ['abs(' * 33 + '1' + ')' * 33]),
+])
+def test_stem_rejections(error, expressions):
+    for expression in expressions:
+        assert json.loads(calculator.calculate(expression)) == {'ok': False, 'error': error}, expression
+
+
 @pytest.mark.parametrize('enrolled', [True, False])
 def test_actual_runtime_exposes_and_executes_only_in_controller_scope(monkeypatch, enrolled):
     bridge = configure(monkeypatch)

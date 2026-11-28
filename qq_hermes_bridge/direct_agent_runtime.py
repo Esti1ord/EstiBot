@@ -48,8 +48,6 @@ async def generate_direct_agent_reply(rt: Any,
     if config is None:
         return rt._failed_direct_generation(group_id, "http_config_missing"), {}
     turn = rt.search_v2_contracts.SearchTurn(question, "direct", rt.datetime.now(rt.ZoneInfo("Asia/Shanghai")))
-    research = rt.answer_tools.PublicResearch(question, turn, search_runtime=rt.WEB_SEARCH_RUNTIME,
-        group_id=group_id, previous_records=getattr(prompt, "public_records", ()))
     memory_enabled = rt.direct_memory_tools_enabled(group_id)
     images_enabled = (rt.OCR_INCLUDE_IN_PROMPT and rt.ocr_enabled_for_route("direct")
                       and event.get("message_type") != "private" and rt.group_id_from_event(event) == group_id
@@ -76,9 +74,10 @@ async def generate_direct_agent_reply(rt: Any,
             targets = rt.reply_action_targets_for_event(event, question)
         queued_intent["_reply_action_targets"] = targets
     image_event = {**event, "_reply_context_snapshot": queued_intent["_reply_context_snapshot"]} if queued_intent.get("_reply_context_snapshot") else event
+    context_messages = rt.reply_context_messages(image_event)
     image_directory = rt.reply_images.build(event,
         rt.media_refs_for_event(event, max_refs=rt.OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=True),
-        rt.reply_context_messages(image_event)) if images_enabled else ()
+        context_messages) if images_enabled else ()
     refs = [item.ref for item in image_directory]
     shared_policy = rt.ocr_recognition_policy_key(rt.build_ocr_provider()) if images_enabled else ""
     def shared_mention_text(segment: dict) -> str:
@@ -140,8 +139,27 @@ async def generate_direct_agent_reply(rt: Any,
         if rt.CHAT_ARCHIVE_CONFIG.enabled:
             await rt.asyncio.to_thread(rt.CHAT_ARCHIVE_SERVICE.enrich_shared, group_id, mid, text, complete,
                                    message=expanded.get("message") if expanded else None)
-    shared_event = {**event, "_reply_context_snapshot": queued_intent["_reply_context_snapshot"]} if queued_intent.get("_reply_context_snapshot") else event
-    shared_records = rt.shared_messages.records_for_event(event, rt.reply_context_messages(shared_event), group_id)
+    card_urls = list(rt.message_content.extract_public_urls(event.get("message")))
+    quoted_ids = set()
+    for segment in rt.onebot.reply_segments(event):
+        data = segment.get("data")
+        if isinstance(data, dict):
+            quoted_ids.add(rt.onebot.reply_segment_message_id(data))
+            snapshot = rt.message_content.normalize_snapshot(data.get("shared_message"), group_id)
+            card_urls.extend(rt.message_content.extract_public_urls(snapshot.get("message")))
+    quoted_ids.discard("")
+    for item in context_messages:
+        if (str(item.get("message_id") or "") in quoted_ids and item.get("group_id", group_id) == group_id
+                and item.get("message_type") != "private"):
+            snapshot = rt.message_content.normalize_snapshot(item.get("shared_message"), group_id)
+            card_urls.extend(rt.message_content.extract_public_urls(snapshot.get("message") or item.get("message") or item.get("text")))
+    research = rt.answer_tools.PublicResearch(question, turn, search_runtime=rt.WEB_SEARCH_RUNTIME,
+        group_id=group_id, previous_records=getattr(prompt, "public_records", ()), extra_urls=card_urls)
+    file_records = rt.group_file_reader.records_for_event(event, context_messages, group_id)
+    file_owner = rt.group_file_reader.GroupFileReader(file_records, group_id=group_id,
+        resolve_file_url=rt.resolve_group_file_url, fetch_message=rt.fetch_quoted_message,
+        available=lambda mid: rt.recent_message_by_id(group_id, mid) is not None)
+    shared_records = rt.shared_messages.records_for_event(event, context_messages, group_id)
     shared_owner = rt.shared_messages.SharedMessages(shared_records, group_id=group_id,
         fetch_forward=rt.fetch_forward_message, fetch_message=rt.fetch_quoted_message, image_text=shared_image_text,
         mention_text=shared_mention_text, author_text=shared_author_text, on_read=keep_shared_read,
@@ -150,10 +168,12 @@ async def generate_direct_agent_reply(rt: Any,
     action_entry = not queued_intent.get("_speech_opportunity") or bool(queued_intent.get("_atmosphere_entry"))
     notes_enabled = bool(rt.is_allowed_group(event) and rt.group_id_from_event(event, default=None) == group_id
                          and action_entry and not event.get("_speak_command"))
+    reminders_enabled = bool(notes_enabled and getattr(rt, "SCHEDULED_SPEECH_ENABLED", False)
+                             and getattr(rt, "_scheduled_speech", None) is not None)
     tools = rt.answer_tools.enabled_tools(web=rt.WEB_SEARCH_CONFIG.enabled, memory=memory_enabled,
                                       images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
                                       image_memory=bool(rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id)),
-                                      notes=notes_enabled,
+                                      notes=notes_enabled, reminders=reminders_enabled, files=bool(file_records),
                                       saved_evidence=bool(research.previous),
                                       draw=rt.DRAW_ENABLED and rt.is_allowed_group(event)
                                       and rt.group_id_from_event(event, default=None) == group_id
@@ -177,8 +197,48 @@ async def generate_direct_agent_reply(rt: Any,
             enabled_actions.update(("moderate_user", "set_proactive_threshold"))
         tools.extend(t for t in rt.action_tools.TOOLS if t["function"]["name"] in enabled_actions)
     owner = None
+    async def hydrate_images(indices):
+        recovered_messages = {}
+        for index in indices:
+            if not 1 <= index <= len(image_directory):
+                continue
+            slot = image_directory[index - 1]
+            if slot.needs_lookup and rt.reply_images.identity(refs[index - 1]) == rt.reply_images.identity(slot.ref):
+                try:
+                    if slot.message_id not in recovered_messages:
+                        recovered_messages[slot.message_id] = await rt.fetch_quoted_message(slot.message_id)
+                    recovered = rt.reply_images.restore(slot, recovered_messages[slot.message_id], group_id)
+                except Exception:
+                    return False
+                if recovered is None:
+                    return False
+                refs[index - 1] = recovered
+        return True
+
     async def execute(name: str, args: dict, timeout: float) -> str:
         nonlocal owner
+        if name == "read_group_file":
+            if queued_intent.get("_trigger_recalled") or rt._reply_trace_epochs.get(group_id, 0) != understanding_epoch:
+                return '{"status":"unavailable"}'
+            return await file_owner.execute(args, timeout)
+        if name in {"set_reminder", "list_reminders", "cancel_reminder"}:
+            if (not reminders_enabled or queued_intent.get("_trigger_recalled") or not rt.sender_access_permitted(event)
+                    or not rt.is_allowed_group(event) or rt._reply_trace_epochs.get(group_id, 0) != understanding_epoch):
+                return '{"status":"unavailable"}'
+            spec = next(spec for spec in rt.answer_agent.TOOLS if spec["function"]["name"] == name)
+            if not rt.answer_agent.valid_arguments(args, spec):
+                return '{"status":"invalid_arguments"}'
+            scheduler = rt._scheduled_speech
+            if scheduler is None:
+                return '{"status":"unavailable"}'
+            if name == "set_reminder":
+                result = await rt.asyncio.to_thread(scheduler.create_reminder, group_id, creator_id=event.get("user_id"),
+                    creator_name=rt._sender_name(event), message=args["message"], run_at=args.get("run_at", ""), daily_time=args.get("daily_time", ""))
+            elif name == "list_reminders":
+                result = {"status": "ok", "reminders": await rt.asyncio.to_thread(scheduler.list_reminders, group_id)}
+            else:
+                result = await rt.asyncio.to_thread(scheduler.cancel_reminder, group_id, args["reminder_id"], requester_id=event.get("user_id"), is_admin=rt.bot_admin(event))
+            return rt.json.dumps(result, ensure_ascii=False)
         if name in {"draw", "speak"} | rt.action_tools.NAMES:
             if (action_outputs is None or queued_intent.get("_trigger_recalled")
                     or not rt.sender_access_permitted(event) or not rt.is_allowed_group(event)
@@ -188,8 +248,13 @@ async def generate_direct_agent_reply(rt: Any,
             if name in rt.action_tools.NAMES:
                 return await rt.execute_group_action_tool(event, name, args, targets=targets,
                     outputs=action_outputs, epoch=understanding_epoch)
+            submit = rt.submit_draw_tool if name == "draw" else rt.submit_speak_tool
+            if name == "draw" and rt.answer_agent.valid_arguments(args, rt.answer_agent.DRAW_TOOL) and "reference_images" in args:
+                if not await hydrate_images(args["reference_images"]) or queued_intent.get("_trigger_recalled"):
+                    return '{"status":"unavailable"}'
+                submit = lambda ev, arguments, *, epoch: rt.submit_draw_tool(ev, arguments, epoch=epoch, image_refs=tuple(refs))
             return await rt.action_tools.submit_media(event, args, name=name, epoch=understanding_epoch,
-                outputs=action_outputs, submit=rt.submit_draw_tool if name == "draw" else rt.submit_speak_tool,
+                outputs=action_outputs, submit=submit,
                 send_notice=rt.send_action_tool_result)
         if name in {"save_memory_note", "delete_memory_note"}:
             if (not notes_enabled or queued_intent.get("_trigger_recalled")
@@ -232,20 +297,8 @@ async def generate_direct_agent_reply(rt: Any,
             if not parsed or not images_enabled:
                 return "图片编号或问题无效。"
             ids, focus = parsed
-            recovered_messages = {}
-            for i in ids:
-                if i <= len(image_directory):
-                    slot = image_directory[i - 1]
-                    if slot.needs_lookup and rt.reply_images.identity(refs[i - 1]) == rt.reply_images.identity(slot.ref):
-                        try:
-                            if slot.message_id not in recovered_messages:
-                                recovered_messages[slot.message_id] = await rt.fetch_quoted_message(slot.message_id)
-                            recovered = rt.reply_images.restore(slot, recovered_messages[slot.message_id], group_id)
-                        except Exception:
-                            recovered = None
-                        if recovered is None:
-                            return "本次未取得所选图片。"
-                        refs[i - 1] = recovered
+            if not await hydrate_images(ids):
+                return "本次未取得所选图片。"
             selected = [refs[i - 1] for i in ids]
             sources = rt.image_memory_sources(image_event, selected)
             if rt.IMAGE_MEMORY_ENABLED:
@@ -482,7 +535,7 @@ async def generate_direct_agent_reply(rt: Any,
     support = rt.answer_tools.turn_context(
         current_time=turn.current_time.isoformat() + "（" + turn.timezone_name + "）",
         images=image_catalog, observations=observation_blocks,
-        links=rt.json.loads(research.available_links()), shared=shared_owner.catalog())
+        links=rt.json.loads(research.available_links()), shared=shared_owner.catalog(), files=file_owner.catalog())
     messages.insert(max(0, len(messages) - 1), {"role": "user", "content": support})
     speak_request = event.get("_speak_command") is True
     if speak_request:
