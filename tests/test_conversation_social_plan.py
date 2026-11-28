@@ -1,11 +1,8 @@
 """Invented C contracts; semantic/action suitability is reserved for humans."""
-import asyncio
-from copy import deepcopy
-
 import pytest
 
 from qq_hermes_bridge import reply_actions, conversation_controller as cc
-from qq_hermes_bridge import conversation_social_plan as social, conversation_social_study as study
+from qq_hermes_bridge import conversation_social_plan as social
 from test_answer_agent import turn
 from test_conversation_controller import run, plan, submit, SKIP
 
@@ -135,51 +132,12 @@ def test_fixed_speak_still_honors_revocation_after_await():
     assert not result.text and result.reason == "controller_source_changed"
 
 
-@pytest.mark.parametrize("cls", [study.Baseline, study.Candidate])
-@pytest.mark.parametrize("field,value", [("point", "改题"), ("focus_refs", ["message:200"]),
-                                         ("unresolved", ["新增加的未知"])])
-def test_study_content_cannot_change_in_either_arm(cls, field, value):
-    content = study.FrozenContent("固定事实。")
-    state = cls(targets(), content=content, fixed_decision="speak")
-    value_plan = proposal() if cls is study.Candidate else plan()
-    value_plan["turn_plan"].update(content.payload())
-    value_plan["turn_plan"][field] = value
-    with pytest.raises(ValueError, match="study_content_changed"):
-        choose(state, value_plan)
-    assert state.plan is None
-
-
-@pytest.mark.parametrize("candidate", [False, True])
-def test_study_reuses_loop_with_fixed_content_no_tools_and_two_rounds(candidate):
-    content = study.FrozenContent("固定事实。", unresolved=("未知时间。",))
-    value = proposal() if candidate else plan()
-    value["turn_plan"].update(content.payload())
-    replies = iter([submit(value), turn("只说已知部分。")]); seen = []
-    async def complete(messages, schemas, *args):
-        seen.append(deepcopy(schemas))
-        return next(replies)
-    result, state = asyncio.run(study.run([{"role":"user", "content":"虚构情境"}], targets=targets(),
-        content=content, decision="speak", candidate=candidate, complete=complete,
-        accept=bool, repair=lambda _: "重写"))
-    assert result.rounds == 2 and result.text and result.tool_calls == 0
-    assert state.plan.point == content.point and state.plan.unresolved == content.unresolved
-    assert [s["function"]["name"] for s in seen[0]] == ["choose_delivery"]
-    props = seen[0][0]["function"]["parameters"]["properties"]["turn_plan"]["properties"]
-    assert props["point"]["enum"] == [content.point]
-    assert ("action" in props) == candidate
-
-
 def test_default_controller_contract_is_unchanged():
     left = cc.Controller(targets()); right = cc.Controller(targets(), fixed_decision=None)
     assert left.catalog() == right.catalog()
     assert left.schemas(required=False, addressed_required=True) == right.schemas(required=False, addressed_required=True)
     assert choose(left, plan()) == choose(right, plan())
     assert left.result() == right.result()
-
-
-def test_frozen_content_rejects_mutable_sequences():
-    with pytest.raises(ValueError, match="study_immutable_content"):
-        study.FrozenContent("固定内容。", focus_refs=["current"])
 
 
 def test_social_plan_opt_out_keeps_existing_owner():

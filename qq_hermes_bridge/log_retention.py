@@ -1,7 +1,7 @@
 """Fifteen calendar days of operational logs; never traverse business stores."""
 from __future__ import annotations
 
-from contextlib import contextmanager, ExitStack
+from contextlib import ExitStack, contextmanager
 from datetime import date, datetime, timedelta
 import fcntl
 import gzip
@@ -15,17 +15,8 @@ import tempfile
 DAYS = 15
 STAMP = re.compile(rb'^\s*\{\s*"ts"\s*:\s*"(20\d{2}-\d{2}-\d{2})[T ]\d{2}:\d{2}:\d{2}')
 ACTIVE_NAMES = {"bridge.log", "runtime_stats.jsonl", "content_analysis.jsonl"}
-
-
-def rotate_current(path: Path, today: date) -> None:
-    """Only rename under the writer lock; compression is maintenance work."""
-    if regular(path) and path.stat().st_size:
-        previous = datetime.fromtimestamp(path.stat().st_mtime).date()
-        if previous < today:
-            target = path.with_name(path.name + "." + previous.isoformat())
-            if regular(target):
-                raise ValueError("log_retention:rotation_collision")
-            os.replace(path, target)
+_ROTATED_PATTERN = re.compile(r"(bridge\.log|runtime_stats\.jsonl|content_analysis\.jsonl)\.(\d{4}-\d{2}-\d{2})(?:\.gz)?")
+_UNCOMPRESSED_ROTATED_PATTERN = re.compile(r"(bridge\.log|runtime_stats\.jsonl|content_analysis\.jsonl)\.\d{4}-\d{2}-\d{2}")
 
 
 def regular(path: Path) -> bool:
@@ -37,6 +28,17 @@ def regular(path: Path) -> bool:
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError("log_retention:not_regular")
     return True
+
+
+def rotate_current(path: Path, today: date) -> None:
+    """Only rename under the writer lock; compression is maintenance work."""
+    if regular(path) and path.stat().st_size:
+        previous = datetime.fromtimestamp(path.stat().st_mtime).date()
+        if previous < today:
+            target = path.with_name(f"{path.name}.{previous.isoformat()}")
+            if regular(target):
+                raise ValueError("log_retention:rotation_collision")
+            os.replace(path, target)
 
 
 @contextmanager
@@ -75,6 +77,18 @@ def record_day(line: bytes, fallback: date) -> date:
     return fallback
 
 
+def _open_temp_output(stack: ExitStack, target: Path, *, compressed: bool = False) -> tuple[Path, object]:
+    regular(target)
+    fd, name = tempfile.mkstemp(prefix=".retention-", dir=target.parent)
+    temp = Path(name)
+    raw = stack.enter_context(os.fdopen(fd, "wb"))
+    if compressed and target.exists():
+        with target.open("rb") as previous:
+            shutil.copyfileobj(previous, raw)
+    stream = stack.enter_context(gzip.GzipFile(fileobj=raw, mode="wb")) if compressed else raw
+    return temp, stream
+
+
 def compact(path: Path, today: date, *, rotate: bool) -> dict:
     """Caller holds directory lock. Streaming, secure temporary replacements."""
     result = {"scanned": 0, "expired": 0, "archived": 0}
@@ -82,19 +96,14 @@ def compact(path: Path, today: date, *, rotate: bool) -> dict:
         return result
     cutoff = today - timedelta(days=DAYS - 1)
     fallback = datetime.fromtimestamp(path.stat().st_mtime).date()
-    temporary = []
+    temporary: list[tuple[Path, Path]] = []
     try:
         with ExitStack() as stack:
-            def output(target, compressed=False):
-                regular(target)
-                fd, name = tempfile.mkstemp(prefix=".retention-", dir=path.parent)
-                temp = Path(name)
+            def output(target: Path, compressed: bool = False):
+                temp, stream = _open_temp_output(stack, target, compressed=compressed)
                 temporary.append((temp, target))
-                raw = stack.enter_context(os.fdopen(fd, "wb"))
-                if compressed and target.exists():
-                    with target.open("rb") as previous:
-                        shutil.copyfileobj(previous, raw)
-                return stack.enter_context(gzip.GzipFile(fileobj=raw, mode="wb")) if compressed else raw
+                return stream
+
             active = output(path)
             archives = {}
             with path.open("rb") as source:
@@ -105,20 +114,33 @@ def compact(path: Path, today: date, *, rotate: bool) -> dict:
                         result["expired"] += 1
                     elif rotate and fallback < today:
                         if fallback not in archives:
-                            target = path.with_name(path.name + "." + fallback.isoformat() + ".gz")
+                            target = path.with_name(f"{path.name}.{fallback.isoformat()}.gz")
                             archives[fallback] = output(target, True)
                         archives[fallback].write(line)
                         result["archived"] += 1
                     else:
                         active.write(line)
-        # Streams close before publishing. Archives precede source replacement:
-        # interrupted publication can duplicate retained records, never lose them.
         for temp, target in temporary[1:] + temporary[:1]:
             os.replace(temp, target)
     finally:
         for temp, _ in temporary:
             temp.unlink(missing_ok=True)
     return result
+
+
+def _compress_rotated_file(path: Path) -> None:
+    target = path.with_name(path.name + ".gz")
+    temp: Path | None = None
+    try:
+        with ExitStack() as stack:
+            temp, archive = _open_temp_output(stack, target, compressed=True)
+            with path.open("rb") as source:
+                shutil.copyfileobj(source, archive)
+        os.replace(temp, target)
+        path.unlink()
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def maintain(root: Path, *, today: date | None = None, migrate: bool = False) -> dict:
@@ -139,37 +161,18 @@ def _maintain(root: Path, *, today: date | None, migrate: bool) -> dict:
             else:
                 rotate_current(path, today)
         for path in root.iterdir():
-            # Legacy/shell logs have external writers that do not share our lock.
-            # Expire inactive files by age; never rewrite a potentially live one.
             if path.suffix == ".log" and path not in paths and regular(path):
                 if datetime.fromtimestamp(path.stat().st_mtime).date() < cutoff:
                     path.unlink()
                     totals["archives_deleted"] += 1
                 continue
-            match = re.fullmatch(r'(bridge\.log|runtime_stats\.jsonl|content_analysis\.jsonl)\.(\d{4}-\d{2}-\d{2})(?:\.gz)?', path.name)
+            match = _ROTATED_PATTERN.fullmatch(path.name)
             if match and date.fromisoformat(match[2]) < cutoff and regular(path):
                 path.unlink()
                 totals["archives_deleted"] += 1
-    # Closed daily files are immutable. Compression must not block live writers.
     for path in root.iterdir():
-        if not re.fullmatch(r'(bridge\.log|runtime_stats\.jsonl|content_analysis\.jsonl)\.\d{4}-\d{2}-\d{2}', path.name):
-            continue
-        if not regular(path):
-            continue
-        target = path.with_name(path.name + ".gz")
-        regular(target)
-        fd, name = tempfile.mkstemp(prefix=".retention-", dir=root)
-        try:
-            with os.fdopen(fd, "wb") as raw:
-                if target.exists():
-                    with target.open("rb") as previous:
-                        shutil.copyfileobj(previous, raw)
-                with gzip.GzipFile(fileobj=raw, mode="wb") as archive, path.open("rb") as source:
-                    shutil.copyfileobj(source, archive)
-            os.replace(name, target)
-            path.unlink()
-        finally:
-            Path(name).unlink(missing_ok=True)
+        if _UNCOMPRESSED_ROTATED_PATTERN.fullmatch(path.name) and regular(path):
+            _compress_rotated_file(path)
     traces = root / "reply_traces"
     if traces.is_symlink():
         raise ValueError("log_retention:symlink")
@@ -179,7 +182,7 @@ def _maintain(root: Path, *, today: date | None, migrate: bool) -> dict:
                 continue
             with directory_lock(group):
                 for path in group.iterdir():
-                    if re.fullmatch(r'chain\.jsonl(?:\.[1-8])?', path.name):
+                    if re.fullmatch(r"chain\.jsonl(?:\.[1-8])?", path.name):
                         for key, value in compact(path, today, rotate=False).items():
                             totals[key] += value
     return totals

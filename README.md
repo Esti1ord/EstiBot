@@ -1,627 +1,113 @@
-# qq-hermes：独立 QQ 聊天机器人服务
+# qq-hermes：独立 QQ 群聊机器人服务
 
-`qq-hermes` 是一个基于 FastAPI、NapCat/OneBot v11 和 OpenAI-compatible HTTP API 的 QQ 群聊机器人。仓库名与 Python 包名作为项目 namespace 保留；模型生成、联网搜索、OCR、上下文、主动发言、管理页和可观测性都由本服务直接实现。
+`qq-hermes` 是一个基于 FastAPI、NapCat / OneBot v11 和 OpenAI-compatible HTTP API 的独立 QQ 群聊机器人服务。回答生成、原生工具循环、联网搜索与网页读取、图片识别与绘图、群聊历史归档检索、语音合成、本地管理面板和内容安全指标均由本仓库直接实现。
 
-## 架构
+## 架构概览
 
 ```text
-NapCat / OneBot v11
+NapCat / OneBot v11 (HTTP Webhook & Reverse WS)
         |
         v
 bridge.py -> qq_hermes_bridge/runtime.py
         |
-        +-> event/queue/atmosphere routing
-        +-> typed SearchRuntime v2 -> bounded evidence
-        +-> conversation_state -> ReplyBrief
-        +-> prompt_service / transcript_prompt -> one model generation path
-        +-> naturalness/output guards -> outbound OneBot send
-        +-> aggregate admin/metrics
+        +-- 上下文与归档记忆 ---> context_runtime.py / context_store.py / chat_archive.py / history_query.py / admin_memory.py
+        +-- 氛围观察与参与准入 -> atmosphere_observer.py / speech_exit_state.py
+        +-- 识图与多级缓存 -----> ocr_runtime.py / vision.py / image_preprocess.py / ocr_scheduler.py / image_memory.py
+        +-- 联网搜索与抓页 -----> search/runtime.py / search/stack.py / page_fetch.py / answer_tools.py
+        +-- 提示词编译 ---------> prompt_service.py / transcript_prompt.py / conversation_state.py / persona_service.py
+        +-- 原生工具循环 -------> direct_agent_runtime.py / answer_agent.py / conversation_controller.py / glm_group_reply.py
+        +-- 文本路由与重试 -----> model_execution.py / model_routing.py / model_client.py / model_congestion.py / model_output.py
+        +-- 媒体与群动作工具 ---> media_commands_runtime.py / image_generation.py / voice_output.py / fun_commands.py
+        +-- 管理页与可观测性 ---> admin_routes.py / admin_view.py / reply_trace.py / runtime_stats.py / metrics.py
 ```
+
+详细模块职责与数据流见 [docs/codegraph.md](docs/codegraph.md)。
 
 核心边界：
 
-- 文本生成只走 OpenAI-compatible HTTP，不存在外部模型 CLI 或会话数据库回退。
-- 联网搜索由 bridge 决策、清洗查询、调用 provider、规范化证据，再把有边界的证据交给最终生成。
-- OCR 使用独立的图片模型路由，不继承文本模型的 provider、URL 或 API key。
-- 每个 direct 或 proactive intent 最多发送一条最终回复；搜索失败不会先发送“稍后告诉你”。
-- 日志、runtime stats、metrics 和 admin state 不记录 prompt、聊天内容、搜索查询/结果、OCR 文本、provider URL、API key 或响应正文。
+- **纯 HTTP 模型路由**：文本、识图、氛围观察与生图均通过 OpenAI-compatible HTTP 调用，配置统一由 `config_utils.py`、`model_routing.py` 与 `search_config.py` 解析。
+- **自主工具决策**：启用 `DIRECT_ANSWER_AGENT_ENABLED=true` 时，回答模型在有界轮次与预算内自主决定调用 `web_search`、`read_url`、`open_images`、`search_history`、`query_history`、`search_images`、`save_memory_note`、`draw`、`speak` 等工具。
+- **群级隔离与撤回一致**：上下文、队列、发送锁、归档、备忘录、屏蔽列表按群严格隔离；收到撤回事件立即更新上下文快照并撤销未发送引用。
+- **内容安全可观测性**：`/metrics`、`/admin/state` 和 `runtime_stats.jsonl` 只输出低基数状态、计数与耗时，不记录聊天原文、提示词、查询词、URL、OCR 文本或密钥。需要排障时可按需开启本机 `REPLY_TRACE_ENABLED=true`（自动脱敏密钥）。
 
-完整模块关系、信任边界、持久化和回滚路径见
-[docs/codegraph.md](docs/codegraph.md)。
-
-### Prompt 与群聊自然度流水线
-
-`transcript_v1` / `social_v2` / `reply_brief` 的 direct 与 proactive 路径共用同一套核心解析器；
-live 路径使用配置的 `PROMPT_RENDERER` 与 `REPLY_STRATEGY`：
-
-1. `conversation_state.py` 根据当前事件和有界上下文生成 typed `ReplyBrief`，先确定回答、接梗、安慰、澄清、反对或主动插话等 social act。
-2. `base_persona.md` / `persona_service.py` / `persona_prompt.py` 与各群 `persona.md` 负责稳定身份与管理员设定。
-3. `prompt_service.py` / `transcript_prompt.py` 编译 prompt。被选择的 live prompt 只进入一次模型请求。
-4. `model_output.py` 执行确定性的自然度与安全检查。direct 最多做一次有针对性的修复，proactive 不自然时直接沉默。
-
-## 目录
+## 目录结构
 
 ```text
 qq-hermes/
-├── bridge.py                         # 部署兼容入口，保留 bridge:app
+├── bridge.py                              # 部署兼容入口，保留 bridge:app 与全局可插桩命名空间
 ├── qq_hermes_bridge/
-│   ├── runtime.py                    # FastAPI、路由、队列 worker、运行时编排
-│   ├── atmosphere_observer.py        # 统一群聊观察与主动参与准入
-│   ├── model_routing.py              # 文本和图片模型的唯一配置解析入口
-│   ├── model_client.py               # OpenAI-compatible 文本 HTTP 客户端
-│   ├── generation_service.py         # provider-neutral 文本生成接口
-│   ├── search_config.py              # 搜索配置
-│   ├── search/runtime.py             # 唯一搜索 facade、subject memory 与安全 telemetry
-│   ├── search/orchestrator.py        # bounded typed plan state machine
-│   ├── search/cache.py               # per-route intent TTL cache and single-flight
-│   ├── search/circuit.py             # per-route classed circuit/backoff/recovery
-│   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
-│   ├── vision.py                     # OpenAI-compatible OCR/图片理解
-│   ├── image_preprocess.py           # 有界图片解码、规范化与内容 identity
-│   ├── ocr_scheduler.py              # fetch/preprocess/provider 分阶段容量与优先级
-│   ├── chat_archive.py               # 原始群聊 JSONL/TXT 归档
-│   ├── history_query.py              # history-index.sqlite3 全量原话检索
-│   ├── image_memory.py               # 图片机器观察归档与检索
-│   ├── admin_memory.py               # 群显式备忘录（manual_memory.json）
-│   ├── conversation_state.py         # ReplyBrief 与 direct social state
-│   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
-│   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
-│   ├── transcript_prompt.py          # transcript_v1 prompt compiler
-│   ├── persona_service.py            # 安全 persona 管理
-│   ├── context_store.py              # 群上下文和摘要
-│   ├── metrics.py                    # dependency-free Prometheus exporter
-│   └── admin_view.py                 # 内容安全的本地管理页
-├── groups/                           # 私有群配置与 persona/knowledge/manual_memory.json
-├── scripts/                           # 运维辅助脚本
-├── docs/codegraph.md                  # canonical architecture/code graph
-├── tests/                             # pytest 测试
-├── .env.example                      # 唯一维护的配置示例
+│   ├── runtime.py                         # FastAPI 生命周期、OneBot 入口、队列调度与兼容包装层
+│   ├── context_runtime.py                 # 上下文缓存异步落盘、后台摘要压缩、氛围观察与记忆工具装配
+│   ├── ocr_runtime.py                     # 图片模型路由、源/规范化多级缓存、Pillow 预处理与任务调度
+│   ├── model_execution.py                 # 文本 HTTP 路由、主备切换、拥塞门禁与自然度单次修复
+│   ├── direct_agent_runtime.py            # 直接回复管线、原生工具循环接入与去重限速发送
+│   ├── admin_routes.py                    # /admin*、/health、/metrics 路由与内容安全状态汇总
+│   ├── media_commands_runtime.py          # 绘图、TTS 语音、群日报/词云/贴纸及群管理动作执行
+│   ├── answer_agent.py                    # 原生多轮工具调用与发言控制循环
+│   ├── prompt_service.py / transcript_prompt.py  # 提示词与时间线转写编译器
+│   ├── chat_archive.py / history_query.py # 每日 JSONL 归档与 SQLite 历史检索
+│   ├── admin_memory.py                    # 群显式备忘录（manual_memory.json）
+│   ├── search/                            # Tavily / AnySearch / SearXNG / DeepSeek 搜索栈
+│   ├── page_fetch.py                      # SSRF 防护与公共网页正文提取
+│   └── metrics.py / runtime_stats.py      # 零外部依赖的 Prometheus 指标与运行统计
+├── groups/                                # 私有群配置（persona.md / knowledge.md / manual_memory.json）
+├── scripts/                               # 运维辅助脚本（日志轮转、SearXNG 容器、归档迁移等）
+├── docs/codegraph.md                      # 架构模块与数据流图
+├── tests/                                 # pytest 测试集
+├── .env.example                           # 精简分组配置模板
 └── start-bridge.sh
 ```
 
 ## 安装与启动
 
-要求 Python 3.11+。在仓库根目录创建虚拟环境并安装项目运行依赖：
+要求 Python 3.11+：
 
 ```bash
 python3 -m venv venv
 ./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pytest
-# 启用本地 OCR 快速信号时安装已验证版本：
-./venv/bin/pip install rapidocr-onnxruntime==1.2.3 onnxruntime==1.27.0
 cp .env.example .env
 ```
 
-编辑 `.env` 后启动：
+编辑 `.env` 填入 `BOT_QQ`、群号、OneBot 地址/令牌及模型 API 密钥环境变量后启动：
 
 ```bash
 ./start-bridge.sh
+curl --fail --silent http://127.0.0.1:18765/health
 ```
-
-默认部署入口是 `bridge:app`。健康检查：
-
-```bash
-curl http://127.0.0.1:18765/health
-```
-
-`.env`、`groups/` 中的私有数据、日志、cookie、token 和 API key 不应提交。
 
 ### user systemd 部署
-
-当前生产进程由 user systemd unit `qq-bot.service` 管理，unit 调用
-仓库的 `start-bridge.sh`；脚本从部署环境加载私有配置后，以 `bridge:app`
-启动 Uvicorn。可复用的 unit 模板位于
-`deploy/systemd/user/qq-bot.service`；私有环境不进入模板。
-
-安装模板并启用自启动：
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp deploy/systemd/user/qq-bot.service ~/.config/systemd/user/qq-bot.service
 systemctl --user daemon-reload
 systemctl --user enable --now qq-bot.service
-loginctl enable-linger "$USER"
 ```
 
-bridge 启动不等待 NTP 同步、Docker 就绪或 QQ 登录；反向 WebSocket 在
-NapCat 就绪后连接。Docker 服务应启用开机启动，NapCat 沿用 compose 的
-`unless-stopped` 重启策略。当前部署已按用户授权启用 NapCat 原生登录恢复：
-在持久化的 WebUI 配置中，将 `autoLoginAccount` 设为当前机器人账号，重启时
-由 NapCat 使用已保存的登录态恢复账号，不增加登录脚本或密码配置。
-进程自启动不代表 QQ 已登录；若登录态失效，需要扫码时打开 NapCat WebUI，或运行
-`./check-status.sh` 获取本次二维码。状态脚本同时支持反向 WebSocket 和
-旧 HTTP 模式。
-
-常用只读检查：
-
-```bash
-systemctl --user is-active qq-bot.service
-systemctl --user status qq-bot.service --no-pager
-curl --fail --silent http://127.0.0.1:18765/health
-```
-
-修改私有运行配置后，由操作员显式执行一次：
-
-```bash
-systemctl --user restart qq-bot.service
-```
-
-重启前应先运行对应的离线 preflight/canary；重启后只检查 health、队列和
-内容安全的 admin aggregate。
-
-## 模型配置
-
-当前部署的文本调用统一使用 DeepSeek 官方 `deepseek-flash`，包括回答、工具调用、
-回复编辑、摘要和后台记忆。OpenCode 免费模型已退出使用，本地代理停止并禁用自启动；
-相同官方 Flash 路由的重复备用调用关闭。操作与验证见
-[官方 DeepSeek 路由](docs/official-deepseek-routing.md)。
-普通识图继续使用 DeepSeek 官方，图片精读按用户要求保留现有 GPT 模型。
-
-`qq_hermes_bridge/model_routing.py` 是文本与图片路由的唯一解析入口。日常切换模型主要维护四组 canonical 配置。
-
-主文本模型：
-
-```dotenv
-PRIMARY_MODEL=
-PRIMARY_MODEL_PROVIDER=
-PRIMARY_MODEL_URL=
-PRIMARY_MODEL_API_KEY_ENV=
-```
-
-备用文本模型：
-
-```dotenv
-MODEL_FALLBACK_ENABLED=true
-VICE_MODEL=
-VICE_MODEL_PROVIDER=
-VICE_MODEL_URL=
-VICE_MODEL_API_KEY_ENV=
-```
-
-主图片模型与备用图片模型：
-
-```dotenv
-PRIMARY_IMAGE_MODEL=
-PRIMARY_IMAGE_MODEL_PROVIDER=
-PRIMARY_IMAGE_MODEL_URL=
-PRIMARY_IMAGE_MODEL_API_KEY_ENV=
-
-OCR_FALLBACK_ENABLED=true
-VICE_IMAGE_MODEL=
-VICE_IMAGE_MODEL_PROVIDER=
-VICE_IMAGE_MODEL_URL=
-VICE_IMAGE_MODEL_API_KEY_ENV=
-```
-
-`*_API_KEY_ENV` 保存的是环境变量名，不是 secret 本身。也可以使用 `.env.example` 中列出的 raw key 形式，但任何 secret 都只能放在未跟踪的本地 `.env` 或部署环境中。
-
-支持的 OpenAI-compatible provider alias 包括 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub` 和 `siliconflow`。URL 可以使用对应的 `*_URL` 或 `*_BASE_URL` canonical key。
-
-### 群级文本覆盖
-
-```dotenv
-PRIMARY_MODEL_BY_GROUP=<group_id>=<model>,<group_id>=<model>
-PRIMARY_MODEL_PROVIDER_BY_GROUP=<group_id>=<provider>,<group_id>=<provider>
-```
-
-群级覆盖只改变 model/provider，不改变主路由 URL 和 API-key identity。
-
-### Direct fast/strong 路由
-
-```dotenv
-DIRECT_FAST_MODEL_ALIAS=
-DIRECT_STRONG_MODEL_ALIAS=
-DIRECT_CHAT_MODEL_PROVIDER=
-DIRECT_CHAT_MODEL_URL=
-DIRECT_CHAT_MODEL_API_KEY_ENV=
-DIRECT_MODEL_TIMEOUT_SECONDS=30
-DIRECT_MAX_OUTPUT_CHARS=0
-```
-
-`DIRECT_STRONG_MODEL_ALIAS` 用于回复机器人消息或带图片/OCR 上下文的 direct intent。模型 alias 为空时继承主文本模型；独立 direct provider/URL/API key 全部为空时继承主文本 transport identity。
-
-文本请求失败或返回空输出时，仅在备用路由已启用、配置完整且与当前路由 identity 不同时尝试一次 fallback。缺少 HTTP 配置时固定返回 `http_config_missing`，不会切换到其他 transport。
-
-## 联网搜索
-
-搜索默认关闭：
-
-```dotenv
-WEB_SEARCH_ENABLED=false
-WEB_SEARCH_PRIMARY_PROVIDER=tavily
-WEB_SEARCH_PRIMARY_ENDPOINT=https://api.tavily.com/search
-WEB_SEARCH_PRIMARY_API_KEY_ENV=TAVILY_API
-TAVILY_API=
-WEB_SEARCH_ASSIST_PROVIDER=anysearch
-WEB_SEARCH_ASSIST_ENDPOINT=https://api.anysearch.com/mcp
-WEB_SEARCH_ASSIST_API_KEY_ENV=ANYSEARCH_API_KEY
-ANYSEARCH_API_KEY=
-WEB_SEARCH_ASSIST_CANDIDATE_RESULTS=8
-WEB_SEARCH_FALLBACK_PROVIDER=searxng
-WEB_SEARCH_FALLBACK_ENDPOINT=http://127.0.0.1:18888/search
-WEB_SEARCH_FALLBACK_API_KEY_ENV=
-WEB_SEARCH_TIMEOUT_SECONDS=8
-WEB_SEARCH_CANDIDATE_RESULTS=20
-WEB_SEARCH_MAX_RESULTS=5
-WEB_SEARCH_PAGE_FETCH_ENABLED=false
-WEB_SEARCH_PAGE_FETCH_MAX_PAGES=3
-WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS=3
-WEB_SEARCH_PAGE_FETCH_MAX_BYTES=512000
-WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
-```
-
-搜索流程：
-
-1. `search/policy.py` 走确定性 fast path，判断是否需要搜索并生成 typed intent。
-2. `search/planner.py` 只根据 typed intent 生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充目标日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索运行时。
-3. 生产只运行 typed Search Runtime v2。完整的 Tavily primary、已认证 AnySearch assist、回环 SearXNG fallback 必须全部通过结构校验；栈不完整时直接在任何 provider 请求前安全失败。运行时先只发一条 Tavily，证据足够就停止；明确缺来源、时效、答案槽或独立佐证时才定向调用 AnySearch，外部路由不可用、为空或仍缺广度时才用本机 SearXNG。每条 route 都按 `cache(single-flight(circuit(raw)))` 独立组合，整份同步计划只通过一次 worker handoff 离开 asyncio 事件循环。
-4. AnySearch 使用 operator-owned `ANYSEARCH_API_KEY`。上游返回注册或凭据引导时，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或采用其中任何值；密钥每次调用重新读取，轮换后可通过有界 half-open probe 恢复。
-5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
-6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
-7. 即使页面抓取关闭，纯 `search/assessment.py` 也会根据 typed intent 和已排名 evidence 做保守评估，并输出固定的 `status/reason/missing/next_action`。高风险数字需要一个桥接层重算的原始来源或两个独立域名；“最新/当前”问题需要近期证据；当天赛程只接受目标日期附近的明确对阵。provider 名称、角色、分数、排名、返回顺序、重复检索路径和伪造的 original/page/date 标记都不能把弱证据提升为充分证据。
-8. 只有 `missing` 明确指出日期、原始来源、独立佐证或冲突对齐缺口时，`search/assessment.py` 才最多生成一条 typed 定向查询；purpose 固定为 `date/official/corroboration/conflict_resolution`，会拒绝已有查询和递归 follow-up。
-9. 内部 `[S1]` 等标签只帮助模型对齐事实。搜索成功后的最终输出还会经过独立的自然回复策略：删除内部编号/边界、搜索计划和 provider 话术、报告式开头、模型自行生成的 URL 与来源清单。普通 QQ 回复直接用一到三段短口语说结论，不显示“根据搜索结果”之类套话。
-10. 用户明确索要出处，或证据充分的高风险回答确实给出具体数字时，direct 最多追加一个由 bridge 从本次真实 evidence 中选择并重新验证的链接。优先原始来源、成功抓取过的页面和高排名结果，去除 fragment/tracking 参数；私网、带凭证、异常端口、secret query 或过长 URL 不会发送。证据不足/冲突时不为满足索源请求而硬附链接，proactive 永不附链接。最终字符上限同时计算 CQ reply、`REPLY_PREFIX`、正文和链接，截断不会留下半个 URL 或只有前缀的空答案。
-11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
-
-搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
-
-源码中不再保留另一套搜索引擎或启动 selector。完整栈显示固定的
-`selected_v2`；栈缺失或不合法时显示 `v2_unavailable` 并安全失败。
-需要回滚时，由 `scripts/search-release.py drill` 从版本化清单中的不可变提交
-重建上一版受跟踪文件，用非敏感配置契约启动上一发布物，再自动恢复当前 v2。
-发布物不包含或复制 `.env`、缓存、日志、群资料和其他运行数据。操作细节见
-`docs/search-v2-cutover-rollback.md`。
-
-不发起搜索的配置预检：
-
-```bash
-./venv/bin/python scripts/web-search-preflight.py
-```
-
-它只读取本地配置与凭据是否非空，输出角色 configured/ready 布尔值、计数和
-有效 orchestrator 模式；不会联网，也不会打印 provider 名称、endpoint、凭据
-变量名/值或群号。
-
-### Tavily primary + AnySearch assist
-
-Tavily 使用官方 Search REST endpoint，只接收逐条净化后的公开查询。bridge 固定使用 `basic` 深度并关闭 `auto_parameters`，不请求 Tavily answer、raw content 或 images；`news` 查询映射为 Tavily `news` topic，其余使用 `general`。每次查询的 Tavily primary 使用完整候选上限，AnySearch assist 使用较小的 `WEB_SEARCH_ASSIST_CANDIDATE_RESULTS`。最终候选仍进入同一套 provider-neutral 排序，辅助来源不会仅因调用顺序覆盖更强证据。
-
-推荐配置：
-
-```dotenv
-WEB_SEARCH_PRIMARY_PROVIDER=tavily
-WEB_SEARCH_PRIMARY_ENDPOINT=https://api.tavily.com/search
-WEB_SEARCH_PRIMARY_API_KEY_ENV=TAVILY_API
-TAVILY_API=
-WEB_SEARCH_ASSIST_PROVIDER=anysearch
-WEB_SEARCH_ASSIST_ENDPOINT=https://api.anysearch.com/mcp
-WEB_SEARCH_ASSIST_API_KEY_ENV=ANYSEARCH_API_KEY
-ANYSEARCH_API_KEY=
-WEB_SEARCH_ASSIST_CANDIDATE_RESULTS=8
-WEB_SEARCH_FALLBACK_PROVIDER=searxng
-WEB_SEARCH_FALLBACK_ENDPOINT=http://127.0.0.1:18888/search
-WEB_SEARCH_FALLBACK_API_KEY_ENV=
-```
-
-最终发布检查使用 `./venv/bin/python scripts/search-v2-canary.py --live --mode all --runs 3 --timeout 8` 做一次有界、内容安全的完整结构检查；输出只有固定状态、数量、延迟和 health，不包含 key、查询、endpoint、URL 或结果正文。普通开发默认运行不带 `--live` 的离线检查。
-
-### 本地 SearXNG fallback（可选）
-
-仓库提供一个显式 opt-in 的官方 SearXNG 容器，不会随 bridge 自动启动，也不会依赖随机公网实例。它只监听本机回环地址，配置位于 `deploy/searxng/`：
-
-bridge 侧的 SearXNG 请求、校验和 JSON 解析由
-`qq_hermes_bridge/search/providers/searxng.py` 独立负责，与 Tavily、AnySearch
-一样使用 Search Runtime v2 的 provider contract。只接受字面量
-`127.0.0.1` 或 `::1`；`localhost`、缩写/十六进制/整数形式的回环地址、局域网或
-公网地址、带凭据/fragment/endpoint query 的 URL 都会在联网前拒绝。
-
-```bash
-scripts/searxng-local.sh init
-scripts/searxng-local.sh up
-scripts/searxng-local.sh health
-scripts/searxng-local.sh smoke
-```
-
-`init` 会在部署目录生成 gitignored 的 `.env` 和 `settings.yml`，secret 使用本机 `openssl` 随机生成且不会打印；已有 `settings.yml` 不会被覆盖，方便运维按本地网络扩展引擎。需要重新套用仓库模板时，先停止容器并删除这个未跟踪文件，再运行 `init`。它还会复制宿主 `/etc/ssl/certs/ca-certificates.crt` 到一个 gitignored 文件并只读挂载，通过 `SSL_CERT_FILE` 和 SearXNG `outgoing.verify` 让容器继承当前机器的受信 CA；不会关闭 TLS 校验。默认启用本环境连续两轮实测有结果且无 unresponsive 的两条独立源 `naver` 与 `yandex`，避免已知不可达、稳定空结果或易限流引擎拖慢整次搜索。候选引擎只有在普通查询和当前赛事查询两种形状下逐引擎连续通过后才应加入模板；单纯能启动不算可用。容器启用 `no-new-privileges`、只挂载只读配置，并把临时目录放在受限 tmpfs；官方启动脚本需要初始化自身运行目录，因此不能把全部 Linux capabilities 一刀切删除。`health` 与 `smoke` 只输出固定状态、HTTP 状态和结果数量，不输出查询、结果 URL、响应正文或 secret；smoke 会对两种查询形状和每条已选引擎各执行两轮，全部有结果且没有 unresponsive engine 才成功。停止服务：
-
-```bash
-scripts/searxng-local.sh down
-```
-
-SearXNG fallback 只在 primary 和 assist 都没有可用结果时运行：
-
-```dotenv
-WEB_SEARCH_FALLBACK_PROVIDER=searxng
-WEB_SEARCH_FALLBACK_ENDPOINT=http://127.0.0.1:18888/search
-WEB_SEARCH_FALLBACK_API_KEY_ENV=
-```
-
-容器镜像默认固定为本阶段实机 smoke 验证过的官方 GHCR digest，避免 `latest` 漂移；升级时应显式替换 `.env.example`、脚本默认值和 Compose fallback，并重新执行结构化 smoke。生成的 secret 只用于渲染 gitignored 的只读 `settings.yml`，不会作为容器环境变量注入。admin 只显示 `unknown`、`available`、`unavailable`、`authentication_required` 四种低基数运行状态，不显示 endpoint、查询或凭据；实际认证失败、网络失败、非 2xx 或无效 JSON 后不会继续伪装成 ready。有效 JSON 即使暂时没有结果，仍说明 provider 可达。
-
-## OCR / 图片理解
-
-OCR 默认关闭，启用外部识图需要两个开关：
-
-```dotenv
-OCR_ENABLED=true
-OCR_EXTERNAL_PROVIDER_ALLOWED=true
-OCR_TRIGGER_MODE=direct_only
-```
-
-图片路由使用 `PRIMARY_IMAGE_MODEL_*` 和 `VICE_IMAGE_MODEL_*`。支持 `none`、`mock` 和 OpenAI-compatible provider aliases；未知 provider 安全降级为 disabled/no-op。
-
-常用限制：
-
-```dotenv
-OCR_MAX_IMAGES_PER_MESSAGE=2
-OCR_MAX_BYTES_PER_IMAGE=16_777_216
-OCR_DOWNLOAD_TIMEOUT=8
-OCR_PROVIDER_TIMEOUT=30
-OCR_MAX_RESULT_CHARS=800
-OCR_MAX_CONCURRENT_TASKS=2
-OCR_MAX_CONCURRENT_FETCHES=4
-OCR_MAX_CONCURRENT_PREPROCESSES=2
-OCR_LOCAL_MAX_CONCURRENT_TASKS=1
-OCR_LOCAL_MAX_CONTEXT_TASKS=1
-OCR_DIRECT_RESERVED_PREPROCESS_SLOTS=1
-OCR_DIRECT_RESERVED_PROVIDER_SLOTS=1
-OCR_CONTEXT_START_DELAY_MS=100
-OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS=5
-OCR_CONTEXT_RESULT_TTL_SECONDS=45
-OCR_MAX_PENDING_DIRECT_TASKS=16
-OCR_MAX_PENDING_CONTEXT_TASKS=32
-OCR_PREPROCESS_ENABLED=true
-OCR_PREPROCESS_MAX_INPUT_PIXELS=24_000_000
-OCR_PREPROCESS_MAX_OUTPUT_PIXELS=8_000_000
-OCR_PREPROCESS_MAX_DIMENSION=8192
-OCR_PREPROCESS_MAX_BYTES=4194304
-OCR_PREPROCESS_JPEG_QUALITY=88
-OCR_CONTENT_CACHE_ENABLED=true
-OCR_CONTENT_CACHE_TTL_SECONDS=3600
-OCR_CONTENT_CACHE_MAX_ENTRIES=512
-OCR_LOCAL_ENABLED=true
-OCR_LOCAL_CONTEXT_ENABLED=false
-OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED=false
-OCR_LOCAL_PREWARM=true
-OCR_LOCAL_MAX_IMAGES_DIRECT=1
-OCR_LOCAL_DET_MAX_SIDE=1024
-OCR_LOCAL_USE_ANGLE_CLS=false
-OCR_LOCAL_MIN_CONFIDENCE=0.50
-OCR_LOCAL_MAX_LINES=64
-OCR_LOCAL_MAX_RESULT_CHARS=800
-OCR_MAX_PENDING_SEMANTIC_TASKS=16
-OCR_DIRECT_PROMPT_WAIT_MS=1200
-OCR_INCLUDE_IN_PROMPT=true
-OCR_INCLUDE_IN_CONTEXT=true
-OCR_PERSIST_TEXT_IN_CONTEXT=false
-```
-
-主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载、Pillow 预处理和 provider 使用独立容量，并分别给 direct 保留预处理/provider slot；压缩输入默认限制为 16 MiB、配置硬上限为 32 MiB，随后仍受 24 MP 解码输入和 8 MP / 4 MiB 规范化输出硬限制；context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
-
-预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
-
-启用 `OCR_LOCAL_ENABLED` 后，服务会启动时预热一个 RapidOCR 1.2.3 引擎，只对 direct 路径按顺序的第一张已规范化图片运行本地文字提取，并通过独立的单槽 CPU admission 尝试在原有 1200 ms prompt wait 内提供文字。这个阶段不会省略或重复语义图片模型调用：语义请求仍恰好执行一次，完成后只可能补充最近上下文，不会改变已经发送的回复。依赖缺失、预热失败、本地结果为空或本地任务失败都会 fail-open 到原有行为。`OCR_LOCAL_ENABLED=false` 可立即恢复 Phase 3 路径。
-
-`OCR_LOCAL_CONTEXT_ENABLED` 是默认关闭的 Phase 9 开关，只复用既有 `OCR_CONTEXT_GROUP_IDS` 授权范围。它只有在 `OCR_LOCAL_ENABLED=true`、`OCR_INCLUDE_IN_CONTEXT=true` 且 context route 已启用时才是 active；admin 会分别显示 configured 与 active。启用后，后台/context 路径仅对第一张已规范化图片运行本地 OCR，在结果未过期且消息仍在最近上下文时先写入可见文字；原语义识图任务保持恰好一次并在完成后从原始消息基文替换本地结果，不会把两份 OCR 内容追加到一起。`OCR_LOCAL_MAX_CONTEXT_TASKS` 对后台 local admission 单独限流，并继续受总 `OCR_LOCAL_MAX_CONCURRENT_TASKS` 限制。紧急回滚只需设置 `OCR_LOCAL_CONTEXT_ENABLED=false`。
-
-`OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED` 是默认关闭的 Phase 10 时序开关。启用后，direct 路径在已完成一次 fetch/preprocess 后先创建原有语义识图任务，再等待本地 OCR；本地结果仍进入原 1200 ms prompt wait，语义任务仍恰好一次并交给原 continuation worker。取消或异常会清理尚未转移所有权的任务。该开关不改变 provider、payload、prompt、fallback、cache、发送或后台/context 路径，回滚只需恢复为 false。
-
-Phase 19 是一次性的本地 RapidOCR 角度分类确认。它在六个全新 invented 方向夹具上
-交替比较生产控制 `use_angle_cls=false` 与唯一 treatment `true`，每臂 18 次、共 36 次
-本地调用；固定夹具哈希在引擎构造前核验。命令不读取群聊、运行日志或 `.env`，不访问
-网络/provider/OneBot，不写文件，也不输出 fixture/OCR 文本、图片、路径或标识符：
-
-~~~bash
-./venv/bin/python -m qq_hermes_bridge.ocr_local_angle_benchmark
-~~~
-
-该命令只能从已提交的实现运行一次。只有 treatment 全部成功、文字召回完美、正置与
-轻斜不退化、至少两个正交旋转 family 严格改善、full-recall gain 不低于 0.20，且
-median/P90/max/median-overhead 分别满足 `250/400/<1200/100 ms` 门禁时，才允许仅把
-私有部署配置 `OCR_LOCAL_USE_ANGLE_CLS` 改为 `true`。失败必须保留 `selected=none`，
-不得调整夹具或阈值后重跑；回滚只把该布尔值恢复为 `false` 并重启服务。semantic
-provider、prompt、payload、deadline、direct wait、scheduler、context 和发送均不变。
-
-Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
-
-~~~bash
-./venv/bin/python -m qq_hermes_bridge.ocr_model_benchmark
-~~~
-
-显式 live 模式只在 primary/secondary 图像路由共享 endpoint、credential、deadline、结果上限、token 行为、生产 prompt 和 8 MP / 4 MiB payload，且仅模型不同的情况下运行。它不使用 fallback、不修改生产配置、不输出模型/endpoint/响应或 fixture 内容；one-shot 结果未通过全部质量及至少 20% 配对中位延迟门禁时必须保留 selected none：
-
-~~~bash
-source scripts/load_env.sh .env
-./venv/bin/python -m qq_hermes_bridge.ocr_model_benchmark --live
-~~~
-
-Phase 15 的 prompt-only reliability benchmark 默认离线运行，生成六个与前序
-benchmark 不重叠的 invented 图片，验证 P0 哈希/长度、P1 上限、固定 8 MP / 4 MiB
-payload 和 24-call 交替 schedule；默认模式不会访问 provider、网络、OneBot 或发送：
-
-~~~bash
-./venv/bin/python -m qq_hermes_bridge.ocr_prompt_benchmark
-~~~
-
-显式 live 模式只复用同一个 effective primary provider 和同一批 prepared payload，
-每次调用只改变 prompt。零请求 preflight 会验证生产 P0、P1 上限、token 行为与
-preprocess control；输出不会包含 prompt、fixture、provider/endpoint/model/响应内容。
-one-shot 结果必须同时满足文本/视觉、逐 fixture、严格改善数量、禁止断言、末尾
-sentinel、输出长度和延迟门禁，否则保留 selected none，且本阶段不修改生产 prompt：
-
-~~~bash
-source scripts/load_env.sh .env
-./venv/bin/python -m qq_hermes_bridge.ocr_prompt_benchmark --live
-~~~
-
-## 群配置、上下文与主动发言
-
-允许群配置：
-
-```dotenv
-TARGET_GROUP_ID=
-GROUP_IDS=<group_id>,<group_id>
-GROUP_CONFIG_DIR=/path/to/qq-hermes/groups
-GROUP_LIST_FILE=/path/to/qq-hermes/groups/groups.txt
-```
-
-手填群友画像及腾讯文档同步已退役；旧 `people.md` 文件不会再读取、改写或自动导入 AI 记忆。
-人物信息由群内原话及可纠正、可删除的自动记忆提供，账号身份由平台消息确定。
-
-每个群可以维护：
-
-```text
-groups/<group_id>/persona.md
-groups/<group_id>/knowledge.md
-groups/<group_id>/manual_memory.json
-```
-
-上下文、direct 队列、发送锁、OCR task 和氛围观察状态按群隔离。无效的 `group_id` 会在副作用前拒绝；所有接入群共享全局功能权限，群列表仅用于记录已发现的群。
-
-主动参与统一由 `atmosphere_observer.py` 观察群聊氛围并按群阈值（默认 70，可通过管理员工具调整保存至 `atmosphere.json`）准入到同一条回答队列，不再使用随机抽签门禁。当 `ATMOSPHERE_OBSERVER_ENABLED=false` 时，仅响应 `@`、回复机器人或名称提及。
-
-纯文本名称触发只使用 Esti 专属别名，默认为：
-
-```dotenv
-NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
-```
-
-兼容旧名 `PROACTIVE_NAME_TRIGGERS` / `PROACTIVE_NAME_TRIGGERS_BY_GROUP`。配置支持英文或中文逗号、自定义非通用别名，并按大小写不敏感去重；精确的通用词 `机器人` 和 `bot` 会被过滤。QQ `@`、回复机器人消息不受影响。显式配置为空时保持空列表，不会自动恢复默认值。
-
-### 可选本地群聊归档
-
-本地归档默认关闭，记录所有接入群中去重后的入站消息，以及 OneBot 确认发送成功的机器人消息；重复、无效群、自身回声、失败发送和被抑制发送都不会进入归档。归档内容不进入 prompt、上下文、搜索、OCR、管理页、指标或风格学习；运行时只保留固定的成功/失败运维计数，失败时另有一个固定无内容错误事件。
-
-```dotenv
-CHAT_ARCHIVE_ENABLED=false
-CHAT_ARCHIVE_FORMAT=jsonl
-CHAT_ARCHIVE_ROOT=/absolute/private/archive
-CHAT_ARCHIVE_MAX_TEXT_CHARS=12000
-```
-
-格式可选 `jsonl`、`txt`、`both`，无效配置会保持关闭；`CHAT_ARCHIVE_ROOT` 必须是私有的绝对路径。目录固定为 `<root>/<group_id>/<YYYY-MM>/<YYYY-MM-DD>.jsonl` 和/或 `<YYYY-MM-DD>.txt`；目录权限为 `0700`，文件权限为 `0600`。归档只保存规范化文字和图片、表情、回复等占位符，不保存媒体 URL/文件、OCR、完整事件、prompt、搜索证据或模型内部信息。
-
-从旧版每月 `messages.jsonl` 升级时，必须先停止 bridge，再运行离线迁移工具：
-
-```bash
-./venv/bin/python scripts/migrate-chat-archives-daily.py /absolute/private/archive
-```
-
-工具会先完整预检全部旧文件，再按本地日期创建每日 JSONL；成功后把旧文件保留为同目录下的 `messages.pre-daily.jsonl`。目标文件或备份已存在、记录/权限/路径不安全、达到有界限制或任一步写入失败时都会 fail closed，并只输出不含路径、群号或聊天内容的聚合结果。不要在 bridge 运行时执行，也不要自动删除保留备份。
-JSONL 字段为带时区的 `ts`、`direction`、数值 `group_id/user_id`（存在时）、有界 `message_id`、`name`、`text`、`segment_types`。TXT 每条消息占一行，换行、制表符、反斜线和分隔符会转义。
-
-按当前聚合流量估计，半年约 39.6 万条消息：JSONL 名义约 108.5 MiB，TXT 约 67.6 MiB，两者约 176.1 MiB。建议预留 JSONL 200–300 MiB、TXT 120–200 MiB、both 350–500 MiB。归档包含真实聊天内容，应保持私有且不要提交或分享。
-
-## 管理页与可观测性
-
-本地管理页：
-
-```text
-GET /admin
-GET /admin/state
-POST /admin/groups
-GET /metrics
-```
-
-loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。`/admin` 是面向日常运行观察的简洁仪表板，只突出服务状态、回复成功/失败、模型路由、队列/inflight、搜索/OCR、上下文和各群主动发言状态。完整的安全诊断字段仍保留在兼容的 `/admin/state`，页面不展示 prompt 组成、原始 JSON、聊天内容、模型输出、URL、凭据或私有路径。
-
-页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中的已发现群列表，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
-
-现有经过认证的管理 API 还提供 persona replace/reset 与 manual memory（显式群备忘）管理。
-
-runtime stats 默认写入 `logs/runtime_stats.jsonl`。文本模型调用 stat 为 `model_call`，counter 为 `model_calls` / `model_errors`。
-
-Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
-
-- `qq_hermes_messages_total`
-- `qq_hermes_replies_total`
-- `qq_hermes_errors_total`
-- `qq_hermes_model_call_duration_seconds`
-- `qq_hermes_web_search_duration_seconds`
-- `qq_hermes_web_search_reply_quality_total`
-- `qq_hermes_web_search_stage_attempts_total`
-- `qq_hermes_web_search_stops_total`
-- `qq_hermes_web_search_basic_credit_equivalent_attempts_total`
-- `qq_hermes_ocr_duration_seconds`
-- `qq_hermes_ocr_local_events_total`
-- `qq_hermes_ocr_local_duration_seconds`
-- `qq_hermes_ocr_local_direct_inclusions_total`
-- `qq_hermes_ocr_semantic_continuations_total`
-- `qq_hermes_queue_size`
-
-默认不导出 `group_id` label。禁止把聊天、prompt、query、URL、token、OCR text、模型输出或原始错误正文放进 metric label。
-搜索 basic credit-equivalent 是 bridge 在实际发出 Tavily `basic` 请求前后按尝试
-次数本地计算的成本代理，不是供应商账单或账户用量。
-
-## NapCat / OneBot
-
-NapCat 使用原生手动扫码登录；启动脚本不传入自动登录账号。需要重新登录时，打开本机 `http://127.0.0.1:6099/webui/qq_login`，使用 NapCat 启动日志中的 WebUI 密钥进入登录页面。
-
-关键配置：
-
-```dotenv
-BOT_QQ=
-ONEBOT_HTTP_URL=http://127.0.0.1:3000
-ONEBOT_ACCESS_TOKEN=
-BRIDGE_INBOUND_TOKEN=
-```
-
-NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 OneBot HTTP API 发送群消息。建议同时设置 inbound token 和 OneBot access token，并限制管理端口的网络暴露。
+注意：`EVENT_LOOP_WATCHDOG_SECONDS` 默认设为 `0`（关闭强制退出看门狗），上下文持久化在异步路径中已卸载到后台线程，应用关闭时会自动有界等待并取消未完成的队列/识图任务。
+
+## 关键功能配置
+
+所有可配置项及默认值均按模块分组整理在 [`.env.example`](.env.example) 中：
+
+1. **身份与群组**：`BOT_QQ`、`TARGET_GROUP_ID`、`GROUP_IDS`、`NAME_TRIGGERS`、`BOT_ADMIN_IDS`。所有已注册群共享一致的功能开关，私聊事件默认忽略。
+2. **模型路由**：
+   - 主文本与备用模型：`PRIMARY_MODEL*`、`MODEL_FALLBACK_ENABLED`、`VICE_MODEL*`、`SECOND_FALLBACK_MODEL*`、后台摘要模型 `AUXILIARY_MODEL*`。
+   - 主备识图模型：`PRIMARY_IMAGE_MODEL*`、`OCR_FALLBACK_ENABLED`、`VICE_IMAGE_MODEL*`（显式开启 `OCR_ENABLED=true` 与 `OCR_EXTERNAL_PROVIDER_ALLOWED=true` 后生效）。
+   - 生图模型：`DRAW_ENABLED`、`DRAW_MODEL*`、`DRAW_PROMPT_MODEL*`。
+   - 氛围观察模型：`ATMOSPHERE_OBSERVER_ENABLED`、`ATMOSPHERE_SEND_ENABLED`、`ATMOSPHERE_MODEL`、`ATMOSPHERE_THRESHOLD`。
+3. **联网搜索与网页抓取**：`WEB_SEARCH_ENABLED`、Tavily 主路由、AnySearch 辅助路由、本机回环 SearXNG 兜底，以及带公网 IP / SSRF 校验的 `WEB_SEARCH_PAGE_FETCH_ENABLED`。
+4. **长期记忆与上下文**：
+   - 最近上下文窗口（`CONTEXT_MAX_MESSAGES=80`）与异步摘要压缩（`CONTEXT_SUMMARY_MAX_CHARS=240`）。
+   - 本地每日 JSONL 聊天归档（`CHAT_ARCHIVE_ENABLED=true`）与 SQLite 原话检索（`search_history` / `query_history`）。
+   - 图片观察记忆（`IMAGE_MEMORY_ENABLED=true`）与群显式备忘录（`manual_memory.json`）。
+5. **语音与定时提醒**：`VOICE_OUTPUT_ENABLED`（对接本机 TTS 服务，支持中日文）与操作员配置的 `SCHEDULED_SPEECH_ENABLED`。
+6. **管理页与监控**：本机访问 `GET /admin` 查看运行概览、API 可用性、模型用量、在线率、群备忘录、人设管理及 `REPLY_TRACE` 链路诊断；`GET /metrics` 导出 Prometheus 文本指标。
 
 ## 验证
 
-快速编译：
-
 ```bash
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
-```
-
-全量测试：
-
-```bash
-./venv/bin/python -m pytest tests -q
-```
-
-共享 pytest 启动边界会强制关闭私有学习注入，因此普通测试不会读取 live
-aggregate state。
-
-脱敏离线搜索质量评测（固定合成问题和保留测试域名，不包含真实群聊、真实 URL 或 secret）：
-
-```bash
-./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json
-```
-
-评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
-
-提交前检查：
-
-```bash
+GROUP_IDS=101,202 TARGET_GROUP_ID=101 ./venv/bin/python -m pytest tests -q
 git diff --check
-git status --short
 ```
-
-`tests/test_runtime_independence.py` 会在临时 `BASE_DIR`、无仓库 `.env`、清空历史前缀变量的子进程中导入 runtime，并验证文本与 OCR 路由只使用本服务的 HTTP 配置。
-
-## 群聊历史检索与显式备忘录
-
-长期记忆统一采用“原始归档检索 + 图片观察检索 + 群显式备忘录”架构：
-
-- **聊天归档检索（`search_history` / `query_history`）**：基于 `CHAT_ARCHIVE_ENABLED=true` 保存的每日 JSONL 与可重建的每群 `history-index.sqlite3`，由回答模型按需检索原话、上下文和回复链。QQ 撤回消息通过 `shared-recalled.jsonl` 自动排除。
-- **图片观察检索（`search_images`）**：当 `IMAGE_MEMORY_ENABLED=true` 时，将 OCR / 深度看图文本观察保存在各群 `image_observations.sqlite3`，与历史归档联动返回对应消息与发言者标签。
-- **显式群备忘录（`manual_memory.json`）**：每群有效备忘条目自动注入提示词（有界且过滤密钥）。当群友明确要求记住或忘掉某项约定时，回答模型可调用 `save_memory_note` / `delete_memory_note` 工具直接写入或删除，也可通过 `/admin/memory*` 管理接口维护。
-
-## 安全清单
-
-- 不提交 `.env`、QQ cookie/token、API key、QR code、群聊日志或私有群资料。
-- 不记录 prompt、聊天文本、模型回复、搜索 query/result、OCR text、图片 URL 或 provider response。
-- 搜索只发送经过清洗的当前用户查询，不发送完整 event 或群上下文。
-- 外部 OCR 必须显式开启，OCR 文本默认不持久化。
-- 对外网暴露 bridge 时配置 inbound token，并为 `/admin` 与 `/metrics` 设置网络访问控制。
-
-## 文档索引
-
-- [docs/README.md](docs/README.md)：架构、prompt、搜索与运维文档入口
-- [docs/codegraph.md](docs/codegraph.md)：canonical module/data-flow graph
-- [docs/group-chat-prompt-evolution-plan.md](docs/group-chat-prompt-evolution-plan.md)：Phase 0–10 实施手册
-- [docs/group-chat-prompt-evolution-implementation-audit.md](docs/group-chat-prompt-evolution-implementation-audit.md)：实现与当前运营验收状态
-- [docs/search-v2-final-audit-report.md](docs/search-v2-final-audit-report.md)：联网搜索 v2 最终审计

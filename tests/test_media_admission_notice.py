@@ -6,7 +6,7 @@ import pytest
 
 from qq_hermes_bridge import action_tools
 from test_answer_agent import turn
-from test_glm_chat_eval import run
+from glm_test_helpers import run
 
 
 @pytest.mark.parametrize('status', ['busy', 'unavailable'])

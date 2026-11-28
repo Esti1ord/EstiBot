@@ -8,16 +8,17 @@ exported.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 import math
 import threading
-from . import model_usage
-from dataclasses import dataclass, field
 from typing import Any, Iterable
+
+from . import model_usage
 
 METRIC_PREFIX = "qq_hermes_"
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 
-_UNSAFE_LABEL_FRAGMENTS = {
+_UNSAFE_LABEL_FRAGMENTS = frozenset({
     "message",
     "text",
     "reply",
@@ -38,9 +39,9 @@ _UNSAFE_LABEL_FRAGMENTS = {
     "response",
     "body",
     "ocr_text",
-}
+})
 
-_LOW_CARDINALITY_LABELS = {
+_LOW_CARDINALITY_LABELS = frozenset({
     "route",
     "operation",
     "result",
@@ -61,16 +62,9 @@ _LOW_CARDINALITY_LABELS = {
     "mode",
     "reason",
     "action",
-    "signal",
-    "decision",
-    "request_class",
-    "comparison",
-    "eligibility_pair",
-    "control_reason",
-    "treatment_reason",
     "error_stage",
     "currency",
-}
+})
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
 _SEARCH_ERROR_TYPES = frozenset({
@@ -125,9 +119,7 @@ def parse_bool(value: Any, default: bool = False) -> bool:
 
 def _prefixed(name: str) -> str:
     clean = _sanitize_name(name)
-    if clean.startswith(METRIC_PREFIX):
-        return clean
-    return f"{METRIC_PREFIX}{clean}"
+    return clean if clean.startswith(METRIC_PREFIX) else f"{METRIC_PREFIX}{clean}"
 
 
 def _sanitize_name(value: Any) -> str:
@@ -141,9 +133,7 @@ def _sanitize_name(value: Any) -> str:
 
 def _sanitize_label_value(value: Any, *, default: str = "unknown") -> str:
     text = str(value if value not in (None, "") else default).strip()
-    if len(text) > 64:
-        return default
-    if not text:
+    if not text or len(text) > 64:
         return default
     lowered = text.lower()
     if any(marker in lowered for marker in ("http://", "https://", "bearer", "token", "secret", "password")):
@@ -159,10 +149,7 @@ def _enum_label(value: Any, allowed: frozenset[str], *, default: str = "unknown"
 
 
 def _label_name_is_safe(name: str) -> bool:
-    clean = str(name or "").lower()
-    if clean not in _LOW_CARDINALITY_LABELS:
-        return False
-    return not any(fragment in clean for fragment in _UNSAFE_LABEL_FRAGMENTS)
+    return name in _LOW_CARDINALITY_LABELS and not any(fragment in name for fragment in _UNSAFE_LABEL_FRAGMENTS)
 
 
 def _label_value_is_safe(value: Any) -> bool:
@@ -272,7 +259,15 @@ class MetricsRegistry:
             metric = self._gauges.setdefault(metric_name, _Gauge(metric_name, documentation))
             metric.values[label_values] = float(value or 0.0)
 
-    def histogram(self, name: str, documentation: str, value: float, *, buckets: Iterable[float] | None = None, **labels: Any) -> None:
+    def histogram(
+        self,
+        name: str,
+        documentation: str,
+        value: float,
+        *,
+        buckets: Iterable[float] | None = None,
+        **labels: Any,
+    ) -> None:
         if not self.enabled:
             return
         metric_name = _prefixed(name)
@@ -316,10 +311,9 @@ class MetricsRegistry:
         return "\n".join(lines) + "\n"
 
     def _labels(self, labels: dict[str, Any]) -> tuple[tuple[str, str], ...]:
-        filtered = dict(labels)
-        if not self.include_group_id_label:
-            filtered.pop("group_id", None)
-        return _label_tuple(filtered)
+        if not self.include_group_id_label and "group_id" in labels:
+            labels = {k: v for k, v in labels.items() if k != "group_id"}
+        return _label_tuple(labels)
 
 
 _registry = MetricsRegistry()
@@ -339,13 +333,7 @@ def generate_latest() -> str:
 
 def observe_runtime_counter(name: str, amount: int = 1) -> None:
     """Expose existing internal runtime counters as safe low-cardinality metrics."""
-    normalized = _sanitize_label_value(name)
-    _registry.counter(
-        "runtime_counters_total",
-        "Internal bridge runtime counters.",
-        amount,
-        type=normalized,
-    )
+    _registry.counter("runtime_counters_total", "Internal bridge runtime counters.", amount, type=name)
 
 
 def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
@@ -369,13 +357,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
     if stat_name in {"direct_reply_result", "command_result"}:
         reply_type = _reply_type(stat_name, safe_fields)
         status = _reply_status(stat_name, safe_fields)
-        _registry.counter(
-            "replies_total",
-            "Reply attempts and outcomes by type and status.",
-            1,
-            type=reply_type,
-            status=status,
-        )
+        _registry.counter("replies_total", "Reply attempts and outcomes by type and status.", 1, type=reply_type, status=status)
         duration_ms = safe_fields.get("e2e_ms") or safe_fields.get("duration_ms")
         if duration_ms not in (None, ""):
             _registry.histogram(
@@ -441,10 +423,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             "web_search_reply_quality_total",
             "Content-safe quality outcomes for visible search-backed replies.",
             1,
-            route=_enum_label(
-                safe_fields.get("route"),
-                frozenset({"direct", "proactive", "unknown"}),
-            ),
+            route=_enum_label(safe_fields.get("route"), frozenset({"direct", "proactive", "unknown"})),
             followup="yes" if safe_fields.get("followup_attempted") is True else "no",
             page_fetched="yes" if safe_fields.get("page_fetched") is True else "no",
             source_count=_enum_label(
@@ -505,23 +484,49 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
 
     if stat_name == "model_usage":
         safe_fields = model_usage.safe_event(safe_fields)
-        labels = {"type": safe_fields.get("purpose", "other"),
-                  "stage": safe_fields.get("phase", "unknown"),
-                  "route": safe_fields.get("kind", "unknown")}
-        _registry.counter("model_usage_requests_total", "Actual provider requests, including failed attempts.",
-                          1, status=safe_fields.get("outcome", "unknown"), **labels)
-        for field, direction in (("prompt_tokens", "input"), ("completion_tokens", "output"),
-                                 ("cached_input_tokens", "cached_input"), ("uncached_input_tokens", "uncached_input"),
-                                 ("reasoning_tokens", "reasoning_subset")):
-            if field in safe_fields:
-                _registry.counter("model_usage_tokens_total", "Reported token counts; cache and reasoning are subsets.",
-                                  safe_fields[field], component=direction, **labels)
-        _registry.counter("model_usage_cache_observations_total", "Coverage of provider cache statistics.",
-                          1, status=safe_fields.get("cache_status", "unknown"), **labels)
+        labels = {
+            "type": safe_fields.get("purpose", "other"),
+            "stage": safe_fields.get("phase", "unknown"),
+            "route": safe_fields.get("kind", "unknown"),
+        }
+        _registry.counter(
+            "model_usage_requests_total",
+            "Actual provider requests, including failed attempts.",
+            1,
+            status=safe_fields.get("outcome", "unknown"),
+            **labels,
+        )
+        for field_name, direction in (
+            ("prompt_tokens", "input"),
+            ("completion_tokens", "output"),
+            ("cached_input_tokens", "cached_input"),
+            ("uncached_input_tokens", "uncached_input"),
+            ("reasoning_tokens", "reasoning_subset"),
+        ):
+            if field_name in safe_fields:
+                _registry.counter(
+                    "model_usage_tokens_total",
+                    "Reported token counts; cache and reasoning are subsets.",
+                    safe_fields[field_name],
+                    component=direction,
+                    **labels,
+                )
+        _registry.counter(
+            "model_usage_cache_observations_total",
+            "Coverage of provider cache statistics.",
+            1,
+            status=safe_fields.get("cache_status", "unknown"),
+            **labels,
+        )
         for prefix in ("reported", "estimated"):
             if prefix + "_cost" in safe_fields:
-                _registry.counter("model_usage_" + prefix + "_cost_total", "Provider reported or separately estimated cost; never sum both.",
-                                  safe_fields[prefix + "_cost"], currency=safe_fields[prefix + "_currency"], **labels)
+                _registry.counter(
+                    "model_usage_" + prefix + "_cost_total",
+                    "Provider reported or separately estimated cost; never sum both.",
+                    safe_fields[prefix + "_cost"],
+                    currency=safe_fields[prefix + "_currency"],
+                    **labels,
+                )
         return
 
     if stat_name == "model_call":
@@ -540,7 +545,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="model",
-                error_type=_sanitize_label_value(safe_fields.get("error") or "nonzero_returncode"),
+                error_type=safe_fields.get("error") or "nonzero_returncode",
             )
         return
 
@@ -554,11 +559,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             stage=_enum_label(safe_fields.get("stage"), _NATURALNESS_STAGES),
             status="accepted" if safe_fields.get("acceptable") is True else "flagged",
         )
-        repair_bucket = _enum_label(
-            safe_fields.get("repair_rate_bucket"),
-            _NATURALNESS_REPAIR_BUCKETS,
-            default="none",
-        )
+        repair_bucket = _enum_label(safe_fields.get("repair_rate_bucket"), _NATURALNESS_REPAIR_BUCKETS, default="none")
         for bucket in sorted(_NATURALNESS_REPAIR_BUCKETS - {"unknown"}):
             _registry.gauge(
                 "naturalness_repair_rate_bucket",
@@ -569,7 +570,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         return
 
     if stat_name == "prompt_rendered":
-        prompt_type = _sanitize_label_value(safe_fields.get("kind") or safe_fields.get("type") or "unknown")
+        prompt_type = safe_fields.get("kind") or safe_fields.get("type") or "unknown"
         _registry.histogram(
             "prompt_chars",
             "Rendered prompt size in characters.",
@@ -601,7 +602,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="ocr",
-                error_type=_sanitize_label_value(safe_fields.get("error") or status),
+                error_type=safe_fields.get("error") or status,
             )
         return
 
@@ -631,7 +632,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="onebot",
-                error_type=_sanitize_label_value(safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed"),
+                error_type=safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed",
             )
         return
 
@@ -681,7 +682,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             route=route,
             status=status,
         )
-        for kind, field, allowed in (
+        for kind, field_name, allowed in (
             ("source_bytes", "source_bytes_bucket", _OCR_PREPROCESS_BYTE_BUCKETS),
             ("output_bytes", "output_bytes_bucket", _OCR_PREPROCESS_BYTE_BUCKETS),
             ("source_pixels", "source_pixels_bucket", _OCR_PREPROCESS_PIXEL_BUCKETS),
@@ -694,16 +695,13 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Coarse bounded image preprocessing input/output buckets.",
                 1,
                 type=kind,
-                status=_enum_label(safe_fields.get(field), allowed),
+                status=_enum_label(safe_fields.get(field_name), allowed),
             )
         _registry.counter(
             "ocr_preprocess_media_total",
             "Normalized image media kinds.",
             1,
-            type=_enum_label(
-                safe_fields.get("media_kind"),
-                _OCR_PREPROCESS_MEDIA_KINDS,
-            ),
+            type=_enum_label(safe_fields.get("media_kind"), _OCR_PREPROCESS_MEDIA_KINDS),
         )
         for flag in ("animated", "resized", "reencoded"):
             _registry.counter(
@@ -761,13 +759,8 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         return
 
     if stat_name == "ocr_direct_prompt_wait":
-        status = _sanitize_label_value(safe_fields.get("status") or "unknown")
-        _registry.counter(
-            "ocr_direct_prompt_waits_total",
-            "Direct prompt OCR wait outcomes by status.",
-            1,
-            status=status,
-        )
+        status = safe_fields.get("status") or "unknown"
+        _registry.counter("ocr_direct_prompt_waits_total", "Direct prompt OCR wait outcomes by status.", 1, status=status)
         _registry.histogram(
             "ocr_direct_prompt_wait_seconds",
             "Time direct prompt construction waited for OCR in seconds.",
@@ -788,7 +781,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             "Errors observed by bridge component.",
             1,
             component="onebot",
-            error_type=_sanitize_label_value(safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed"),
+            error_type=safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed",
         )
         return
 
@@ -803,7 +796,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "queue_events_total",
                 "Reply queue events by type and status.",
                 merged_count,
-                type=_sanitize_label_value(safe_fields.get("kind") or "direct"),
+                type=safe_fields.get("kind") or "direct",
                 status="coalesced",
                 group_id=safe_fields.get("group_id"),
             )
@@ -813,7 +806,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="queue",
-                error_type=_sanitize_label_value(safe_fields.get("reason") or "queue_rejected"),
+                error_type=safe_fields.get("reason") or "queue_rejected",
             )
         return
 
@@ -835,22 +828,11 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
 
 
 def record_queue_size(group_id: Any, kind: str, size: int | float) -> None:
-    _registry.gauge(
-        "queue_size",
-        "Current reply queue depth by type.",
-        float(size or 0),
-        group_id=group_id,
-        type=_sanitize_label_value(kind),
-    )
+    _registry.gauge("queue_size", "Current reply queue depth by type.", float(size or 0), group_id=group_id, type=kind)
 
 
 def set_context_messages(group_id: Any, count: int | float) -> None:
-    _registry.gauge(
-        "context_messages",
-        "Current recent-context message count.",
-        float(count or 0),
-        group_id=group_id,
-    )
+    _registry.gauge("context_messages", "Current recent-context message count.", float(count or 0), group_id=group_id)
 
 
 def _set_queue_gauges_from_fields(fields: dict[str, Any]) -> None:
@@ -897,20 +879,14 @@ def _reply_status(stat_name: str, fields: dict[str, Any]) -> str:
 
 def _skip_status(fields: dict[str, Any]) -> str:
     reason = _sanitize_label_value(fields.get("ignored") or fields.get("reason") or fields.get("blocked") or "skipped")
-    known = {
-        "stale",
-        "duplicate_suppressed",
-        "skipped",
-    }
-    return reason if reason in known else "skipped"
+    return reason if reason in {"stale", "duplicate_suppressed", "skipped"} else "skipped"
 
 
 def _model_call_type(fields: dict[str, Any]) -> str:
     transport = _sanitize_label_value(fields.get("transport") or "http")
-    phase = _sanitize_label_value(fields.get("phase") or ("fallback" if "fallback" in str(fields.get("purpose") or "").lower() else "primary"))
-    if phase not in {"primary", "fallback"}:
-        phase = "primary"
-    return _sanitize_label_value(f"{transport}_{phase}")
+    raw_phase = fields.get("phase") or ("fallback" if "fallback" in str(fields.get("purpose") or "").lower() else "primary")
+    phase = raw_phase if raw_phase in {"primary", "fallback"} else "primary"
+    return f"{transport}_{phase}"
 
 
 def _observe_reply_stage(reply_type: str, status: str, component: str, duration_ms: Any) -> None:
@@ -951,8 +927,7 @@ def _operation_status(fields: dict[str, Any]) -> str:
 
 def _ocr_type(stat_name: str, fields: dict[str, Any]) -> str:
     if stat_name == "ocr_route_result":
-        route = _sanitize_label_value(fields.get("route") or "unknown")
-        return _sanitize_label_value(f"route_{route}")
+        return f"route_{_sanitize_label_value(fields.get('route') or 'unknown')}"
     if stat_name == "ocr_fetch_result":
         return "fetch"
     if stat_name == "ocr_provider_result":

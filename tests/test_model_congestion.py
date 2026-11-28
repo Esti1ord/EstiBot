@@ -85,6 +85,30 @@ def test_only_observed_transient_failures_count(reason,status,expected):
 def test_configuration_default_off_and_explicit_enable(monkeypatch):
     from qq_hermes_bridge.model_routing import load_model_routing_config
     monkeypatch.delenv('PRIMARY_CHAT_CONGESTION_ENABLED', raising=False)
-    assert not load_model_routing_config().primary_chat_congestion_enabled
-    monkeypatch.setenv('PRIMARY_CHAT_CONGESTION_ENABLED','true')
-    assert load_model_routing_config().primary_chat_congestion_enabled
+    monkeypatch.delenv('PRIMARY_CHAT_CONGESTION_MAX_INFLIGHT', raising=False)
+    cfg = load_model_routing_config()
+    assert not cfg.primary_chat_congestion_enabled and cfg.primary_chat_congestion_max_inflight == 2
+    monkeypatch.setenv('PRIMARY_CHAT_CONGESTION_ENABLED', 'true')
+    monkeypatch.setenv('PRIMARY_CHAT_CONGESTION_MAX_INFLIGHT', '6')
+    cfg = load_model_routing_config()
+    assert cfg.primary_chat_congestion_enabled and cfg.primary_chat_congestion_max_inflight == 6
+
+
+def test_expired_cooldown_clears_timestamp_and_waits_for_older_inflight_before_probing():
+    now = [0.0]
+    g = Gate(enabled=True, max_inflight=2, clock=lambda: now[0])
+    older, _ = g.acquire()
+    fail1, _ = g.acquire()
+    g.finish(fail1, failed=True)
+    fail2, _ = g.acquire()
+    g.finish(fail2, failed=True)
+    now[0] += 30.0
+    # Older pre-cooldown lease still active: single-flight recovery waits for it to finish.
+    assert g.acquire() == (None, 'recovery_probe')
+    g.finish(older, failed=False)
+    probe, reason = g.acquire()
+    assert probe is not None and probe.probe and not reason
+    g.finish(probe, failed=False)
+    normal, reason = g.acquire()
+    assert normal is not None and not normal.probe and not reason
+    g.finish(normal, failed=False)

@@ -1,6 +1,6 @@
 """Regression of actual GLM failure shapes, without provider calls."""
 from test_answer_agent import turn
-from test_glm_chat_eval import plan, run
+from glm_test_helpers import plan, run
 
 
 def test_finish_tool_commentary_is_not_sent_or_rejected():

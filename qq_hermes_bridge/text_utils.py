@@ -1,18 +1,14 @@
-"""Reusable text-cleanup helpers for QQ bot bridge replies.
-
-The helpers in this module are intentionally stateless: callers pass runtime
-configuration such as length limits and punctuation-style flags explicitly. This
-keeps them reusable across command handlers, tests, and future bridge adapters.
-"""
+"""Reusable text-cleanup and secret-redaction helpers for QQ bot bridge replies."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 import re
 
 from .reply_output import review_reply_format
 
 
 _PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.I)
-_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{10,}\b", re.I)
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b", re.I)
 _SECRET_ASSIGNMENT_RE = re.compile(
     r"(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session(?:id)?)\s*[:=]\s*['\"]?[A-Za-z0-9._~+/=-]{6,}",
     re.I,
@@ -21,6 +17,63 @@ _CHINESE_SECRET_RE = re.compile(r"(?:密钥|口令|密码|验证码|访问令牌
 _COMMON_TOKEN_RE = re.compile(
     r"\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
 )
+
+SENSITIVE_KEY_NAMES = frozenset(
+    {
+        "reasoning_content",
+        "reasoning",
+        "chain_of_thought",
+        "authorization",
+        "headers",
+        "cookie",
+        "cookies",
+        "api_key",
+        "apikey",
+        "access_token",
+        "password",
+        "secret",
+        "environment",
+    }
+)
+
+TEXT_REDACTION_PATTERNS = (
+    _PRIVATE_KEY_RE,
+    _BEARER_RE,
+    re.compile(r"(?i)\b(authorization\s*[:=]\s*)\S+"),
+    re.compile(r"(?i)\b(cookie|set-cookie)\s*[:=]\s*[^\s]+"),
+    re.compile(r"(?i)\b(access[_-]?token|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*[^\s&]+"),
+    re.compile(r"(?i)\b(qr|qrcode)\s*[:=]\s*[^\s]+"),
+    re.compile(r"(?i)https?://\S*(?:qr|qrcode|login|token|cookie|ticket)\S*"),
+    re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"),
+)
+
+SECRET_ENV_SUFFIXES = ("_TOKEN", "_API_KEY", "_APIKEY", "_PASSWORD", "_SECRET")
+
+
+def collect_env_secrets(environ: Mapping[str, str]) -> list[str]:
+    """Collect configured secret values from environment variables for local redaction."""
+    secrets = [
+        value
+        for key, value in environ.items()
+        if value and key.upper().endswith(SECRET_ENV_SUFFIXES)
+    ]
+    secrets.extend(
+        environ.get(value, "")
+        for key, value in environ.items()
+        if value and key.upper().endswith("_API_KEY_ENV")
+    )
+    return [s for s in secrets if s]
+
+
+def redact_secrets(text: str, *, extra_secrets: tuple[str, ...] = ()) -> str:
+    """Redact known credential patterns and explicit secret strings from text."""
+    redacted = str(text or "")
+    for secret in extra_secrets:
+        if secret:
+            redacted = redacted.replace(secret, "[REDACTED]")
+    for pattern in TEXT_REDACTION_PATTERNS:
+        redacted = pattern.sub("[REDACTED]", redacted)
+    return redacted
 
 
 def contains_authentication_secret(value: object) -> bool:
@@ -56,7 +109,6 @@ def apply_punctuation_style(text: str, enabled: bool = True) -> str:
     out = (text or "").strip()
     if not out:
         return out
-    # 群聊短回复尽量像手打：去句号/引号，短句用空格替代逗号顿号。
     replacements = {
         "。": "",
         ".": "",
@@ -94,7 +146,6 @@ def prepare_reply_text(
 ) -> str:
     """Clean reply text without truncating it."""
     out = review_reply_format(text).text
-    # Legacy prose normalization would flatten code, quotes or nested lists.
     structured = r"(?m)^(?: {0,3}(?:`{3,}|~{3,})| {4}\S|\t\S|[ \t]*(?:>|[-*+]\s+|\d+[.)、]\s+))"
     if re.search(structured, out) or "`" in out:
         return out
@@ -137,7 +188,7 @@ def clip_context_text(text: str, max_chars: int) -> str:
         return marker[:max_chars]
     keep = max_chars - len(marker)
     tail = max(1, keep // 4)
-    return text[:keep-tail] + marker + text[-tail:]
+    return text[:keep - tail] + marker + text[-tail:]
 
 
 def clip_answer_text(text: str, max_chars: int) -> str:

@@ -45,6 +45,14 @@ def test_duplicate_check_does_not_record_failed_or_unattempted_send():
     assert not outbound.is_recent_duplicate_outbound(1, "没发 出去", recent_by_group=buckets, now=101.0, window=30.0)
 
 
+def test_scoped_duplicate_outbound_allows_same_short_reply_to_distinct_interactions():
+    buckets = {}
+
+    outbound.remember_successful_outbound(1, "好", recent_by_group=buckets, now=100.0, window=30.0, scope="turn-a")
+    assert outbound.is_recent_duplicate_outbound(1, "好", recent_by_group=buckets, now=101.0, window=30.0, scope="turn-a")
+    assert not outbound.is_recent_duplicate_outbound(1, "好", recent_by_group=buckets, now=101.0, window=30.0, scope="turn-b")
+
+
 @pytest.mark.anyio
 async def test_send_group_msg_posts_json_and_auth_header():
     requests = []

@@ -1,12 +1,12 @@
 from dataclasses import replace
 
-from qq_hermes_bridge import glm_chat_eval
+import glm_test_helpers
 
 
 def prepared(key='same_display_name'):
-    suite = glm_chat_eval.load_suite()
+    suite = glm_test_helpers.load_suite()
     case = next(c for c in suite['cases'] if c['id'] == key)
-    return glm_chat_eval.prepare(suite, case)
+    return glm_test_helpers.prepare(suite, case)
 
 
 def test_current_message_keeps_author_beside_current_text():

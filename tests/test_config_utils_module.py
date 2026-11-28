@@ -85,6 +85,20 @@ def test_basic_config_parsers(monkeypatch):
     assert config_utils.parse_group_float_map("1=2.5,2:3,bad") == {1: 2.5, 2: 3.0}
     assert config_utils.parse_group_str_map("1=one,2:two,bad") == {1: "one", 2: "two"}
 
+    monkeypatch.setenv("INT_BAD", "not-an-int")
+    monkeypatch.setenv("INT_LOW", "-10")
+    monkeypatch.setenv("INT_HIGH", "99999")
+    assert config_utils.env_int("INT_MISSING", 42) == 42
+    assert config_utils.env_int("INT_BAD", 42, minimum=1, maximum=100) == 42
+    assert config_utils.env_int("INT_LOW", 42, minimum=5, maximum=100) == 5
+    assert config_utils.env_int("INT_HIGH", 42, minimum=5, maximum=100) == 100
+
+    monkeypatch.setenv("FLOAT_NAN", "nan")
+    monkeypatch.setenv("FLOAT_NEG", "-2.5")
+    assert config_utils.env_float("FLOAT_NAN", 3.5, minimum=0.0, maximum=10.0) == 3.5
+    assert config_utils.env_float("FLOAT_NEG", 3.5, minimum=0.0, maximum=10.0) == 0.0
+    assert config_utils.env_float("FLOAT_NEG", 3.5, minimum=0.0, maximum=10.0, negative_as_default=True) == 3.5
+
 
 def test_canonical_model_slots_drive_routing_and_runtime(monkeypatch):
     mask_routing_env(monkeypatch)

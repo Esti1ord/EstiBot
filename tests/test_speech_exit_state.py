@@ -284,13 +284,9 @@ def test_exit_set_during_rate_wait_suppresses_queued_atmosphere_candidate(monkey
 
     monkeypatch.setattr(bridge.asyncio, "sleep", wait)
     monkeypatch.setattr(bridge, "send_group_msg", forbidden)
-    traces = []
-    monkeypatch.setattr(bridge, "emit_dialogue_turn_trace", lambda **kw: traces.append(kw))
     outcome = asyncio.run(bridge.process_direct_reply_intent(GROUP, queued(value)))
     assert outcome["ignored"] == "speech_opt_out" and outcome["ok"]
     assert bridge._last_reply_at_by_group[GROUP] == before
-    assert traces[-1]["outcome"] is bridge.dialogue_turn_trace.TurnOutcome.SILENT
-    assert traces[-1]["outcome_status"] is bridge.dialogue_turn_trace.TurnStatus.OK
 
 
 def test_disabled_exit_has_no_effect_on_direct_send(monkeypatch):

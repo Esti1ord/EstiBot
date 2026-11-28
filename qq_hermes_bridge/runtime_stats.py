@@ -6,16 +6,16 @@ not enter the runtime analytics stream.
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import math
 import re
 import time
-from collections import Counter
 from typing import Any, Callable
 
 from . import model_usage
 
-UNSAFE_FIELD_FRAGMENTS = {
+UNSAFE_FIELD_FRAGMENTS = frozenset({
     "message",
     "text",
     "reply",
@@ -34,10 +34,10 @@ UNSAFE_FIELD_FRAGMENTS = {
     "secret",
     "authorization",
     "response",
-}
+})
 
 SAFE_VALUE_TYPES = (str, int, float, bool, type(None))
-SAFE_FIELD_NAMES = {
+SAFE_FIELD_NAMES = frozenset({
     "message_type",
     "reply_to_bot",
     "text_len",
@@ -61,8 +61,9 @@ SAFE_FIELD_NAMES = {
     "ocr_enabled",
     "ocr_route",
     "ocr_status",
-}
+})
 SAFE_LABEL_REPLACEMENTS = str.maketrans({" ": "_", "/": "_", "\\": "_", ":": "_"})
+
 SEARCH_REPLY_QUALITY_SAFE_FIELDS = frozenset({
     "route",
     "followup_attempted",
@@ -117,9 +118,7 @@ OCR_CACHE_SAFE_FIELDS = frozenset({
     "cache_level", "route", "status", "cache_size", "duration_ms",
 })
 OCR_CACHE_ENUMS = {
-    "cache_level": frozenset({
-        "reference", "source_content", "normalized_content", "unknown",
-    }),
+    "cache_level": frozenset({"reference", "source_content", "normalized_content", "unknown"}),
     "route": frozenset({"direct", "background", "unknown"}),
     "status": frozenset({"hit", "miss", "joined", "stored", "unknown"}),
 }
@@ -161,29 +160,30 @@ NATURALNESS_GUARD_ENUMS = {
     "repair_rate_bucket": frozenset({"none", "low", "moderate", "high", "unknown"}),
 }
 
-DIALOGUE_TURN_TRACE_STAGES = (
-    "queue", "context", "retrieval", "planning",
-    "generation", "validation", "send", "outcome",
-)
-DIALOGUE_TURN_TRACE_SAFE_FIELDS = frozenset({
-    "schema_version", "interaction_id", "route", "outcome", "failed_stage",
-    "stage_count", "replay_signature",
-    *(f"{stage}_status" for stage in DIALOGUE_TURN_TRACE_STAGES),
-    *(f"{stage}_duration_ms" for stage in DIALOGUE_TURN_TRACE_STAGES),
-})
-_DIALOGUE_TURN_TRACE_STATUSES = frozenset({
-    "not_reached", "ok", "skipped", "suppressed", "failed", "unknown",
-})
-DIALOGUE_TURN_TRACE_ENUMS = {
-    "route": frozenset({"direct", "proactive", "unknown"}),
-    "outcome": frozenset({
-        "replied", "failure_notice", "suppressed", "failed", "silent", "unknown",
-    }),
-    "failed_stage": frozenset({"none", "unknown", *DIALOGUE_TURN_TRACE_STAGES}),
-    **{
-        f"{stage}_status": _DIALOGUE_TURN_TRACE_STATUSES
-        for stage in DIALOGUE_TURN_TRACE_STAGES
-    },
+STAT_ALLOWLISTS: dict[str, frozenset[str]] = {
+    "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
+    "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
+    "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
+    "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
+    "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
+    "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
+    "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
+    "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
+    "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
+    "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
+}
+
+ENUM_ALLOWLISTS: dict[str, dict[str, frozenset[str]]] = {
+    "web_search_result": {"operation": frozenset({"search", "read_url", "unknown"})},
+    "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
+    "web_search_stage": SEARCH_STAGE_ENUMS,
+    "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
+    "naturalness_guard": NATURALNESS_GUARD_ENUMS,
+    "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
+    "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
+    "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
+    "ocr_cache_event": OCR_CACHE_ENUMS,
+    "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
 }
 
 _IDENTIFIER_KEY_ALIASES = frozenset({
@@ -203,11 +203,10 @@ _IDENTIFIER_KEY_ALIASES = frozenset({
     "processnumber", "grouphandle", "groupkey", "groupuuid", "groupguid",
     "processhandle", "threadhandle", "workerid", "workeridentifier",
 })
-_EXPLICIT_SAFE_HASH_FIELDS = frozenset({"interaction_id", "user_hash", "replay_signature"})
+_EXPLICIT_SAFE_HASH_FIELDS = frozenset({"interaction_id", "user_hash"})
 _SAFE_HASH_PATTERNS = {
     "interaction_id": re.compile(r"[0-9a-f]{20}\Z"),
     "user_hash": re.compile(r"[0-9a-f]{16}\Z"),
-    "replay_signature": re.compile(r"[0-9a-f]{64}\Z"),
 }
 _FIELD_TOKEN_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+")
 _IDENTITY_ROOT_TOKENS = frozenset({
@@ -246,20 +245,12 @@ def _bounded_search_attempt_count(value: Any) -> int:
 
 def _bounded_ocr_scheduler_numeric(key: str, value: Any) -> int:
     try:
-        parsed = int(float(value or 0))
+        num = float(value or 0)
+        parsed = int(num) if math.isfinite(num) else 0
     except (TypeError, ValueError, OverflowError):
         parsed = 0
     upper = 3_600_000 if key in {"queue_wait_ms", "result_age_ms"} else 10_000
     return max(0, min(upper, parsed))
-
-
-def _bounded_dialogue_trace_numeric(value: Any, *, upper: int) -> int:
-    if type(value) not in {int, float}:
-        return 0
-    numeric = float(value)
-    if not math.isfinite(numeric):
-        return 0
-    return max(0, min(upper, int(numeric)))
 
 
 def enabled_from_env(value: str) -> bool:
@@ -366,9 +357,9 @@ def duration_ms(start: float, end: float | None = None) -> int:
 
 
 def _field_is_unsafe(clean_key: str) -> bool:
-    lowered = clean_key.lower()
     if clean_key in SAFE_FIELD_NAMES:
         return False
+    lowered = clean_key.lower()
     return _field_is_identifier(clean_key) or any(fragment in lowered for fragment in UNSAFE_FIELD_FRAGMENTS)
 
 
@@ -429,27 +420,6 @@ def sanitize_passive_identifiers(value: Any, *, depth: int = 0) -> Any:
     return type(value).__name__
 
 
-def _sanitize_dict(value: dict[Any, Any]) -> dict[str, Any]:
-    safe: dict[str, Any] = {}
-    if type(value) is not dict:
-        return safe
-    for key, item in list(value.items())[:40]:
-        if type(key) is not str:
-            continue
-        clean_key = str(key or "")[:60]
-        if _field_is_unsafe(clean_key):
-            continue
-        if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
-            hashed = _validated_safe_hash(clean_key, item)
-            if hashed is not None:
-                safe[clean_key] = hashed
-            continue
-        sanitized = _safe_scalar(item, depth=1)
-        if sanitized is not None or item is None:
-            safe[clean_key] = sanitized
-    return safe
-
-
 def _safe_scalar(value: Any, *, trusted_dict_keys: bool = False, depth: int = 0) -> Any:
     if type(value) in SAFE_VALUE_TYPES:
         return value
@@ -487,76 +457,46 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         return {**safe, **model_usage.safe_event(fields)}
     if stat == "controller_protocol":
         from .conversation_controller import PROTOCOL_ERRORS
-        fields = {key: value for key, value in fields.items()
-                  if key in {"interaction_id", "reason", "round", "repair_available", "uptime_s"}}
+        fields = {
+            key: value for key, value in fields.items()
+            if key in {"interaction_id", "reason", "round", "repair_available", "uptime_s"}
+        }
         reason = fields.get("reason")
         fields["reason"] = reason if type(reason) is str and reason in PROTOCOL_ERRORS else "unknown"
     if stat == "answer_owner":
-        fields = {key: value for key, value in fields.items()
-                  if key in {"interaction_id", "owner", "candidate_stage", "understanding", "uptime_s"}}
-        fields["owner"] = fields.get("owner") if fields.get("owner") in (
-            "controller", "legacy_understanding", "native") else "unknown"
-        fields["candidate_stage"] = fields.get("candidate_stage") if fields.get("candidate_stage") in (
-            "", "participation", "context", "language", "continuity") else "unknown"
-    stat_allowlists = {
-        "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
-        "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
-        "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
-        "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
-        "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
-        "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
-        "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
-        "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
-        "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
-        "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
-        "dialogue_turn_trace": DIALOGUE_TURN_TRACE_SAFE_FIELDS,
-    }
-    enum_allowlists = {
-        "web_search_result": {"operation": frozenset({"search", "read_url", "unknown"})},
-        "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
-        "web_search_stage": SEARCH_STAGE_ENUMS,
-        "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
-        "naturalness_guard": NATURALNESS_GUARD_ENUMS,
-        "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
-        "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
-        "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
-        "ocr_cache_event": OCR_CACHE_ENUMS,
-        "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
-        "dialogue_turn_trace": DIALOGUE_TURN_TRACE_ENUMS,
-    }
+        fields = {
+            key: value for key, value in fields.items()
+            if key in {"interaction_id", "owner", "candidate_stage", "understanding", "uptime_s"}
+        }
+        fields["owner"] = (
+            fields.get("owner")
+            if fields.get("owner") in ("controller", "legacy_understanding", "native")
+            else "unknown"
+        )
+        fields["candidate_stage"] = (
+            fields.get("candidate_stage")
+            if fields.get("candidate_stage") in ("", "participation", "context", "language", "continuity")
+            else "unknown"
+        )
+    allowed_fields = STAT_ALLOWLISTS.get(stat)
+    allowed_enums = ENUM_ALLOWLISTS.get(stat)
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
             continue
         clean_key = str(key or "")[:80]
-        if stat in stat_allowlists and clean_key not in stat_allowlists[stat]:
+        if allowed_fields is not None and clean_key not in allowed_fields:
             continue
-        exact_trace_field = (
-            stat == "dialogue_turn_trace"
-            and clean_key in DIALOGUE_TURN_TRACE_SAFE_FIELDS
-        )
-        if _field_is_unsafe(clean_key) and not exact_trace_field:
+        if _field_is_unsafe(clean_key):
             continue
         if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
             hashed = _validated_safe_hash(clean_key, value)
             if hashed is not None:
                 safe[clean_key] = hashed
             continue
-        if stat in enum_allowlists:
-            if clean_key in enum_allowlists[stat]:
-                if stat == "dialogue_turn_trace":
-                    normalized = (
-                        value.strip().casefold()
-                        if type(value) is str and len(value) <= 80
-                        else "unknown"
-                    )
-                else:
-                    normalized = str(value or "unknown").strip().casefold()
-                safe[clean_key] = (
-                    normalized
-                    if normalized in enum_allowlists[stat][clean_key]
-                    else "unknown"
-                )
-                continue
+        if allowed_enums is not None and clean_key in allowed_enums:
+            normalized = str(value or "unknown").strip().casefold()
+            safe[clean_key] = normalized if normalized in allowed_enums[clean_key] else "unknown"
+            continue
         if stat in {"ocr_scheduler_wait", "ocr_scheduler_task", "ocr_scheduler_context_update"}:
             if clean_key in {"queue_wait_ms", "result_age_ms", "pending_count", "pending_limit"}:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
@@ -575,36 +515,16 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key in {"animated", "resized", "reencoded"}:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat == "dialogue_turn_trace":
-            if clean_key == "schema_version":
-                safe[clean_key] = 1
-                continue
-            if clean_key == "stage_count":
-                safe[clean_key] = _bounded_dialogue_trace_numeric(
-                    value,
-                    upper=len(DIALOGUE_TURN_TRACE_STAGES),
-                )
-                continue
-            if clean_key.endswith("_duration_ms"):
-                safe[clean_key] = _bounded_dialogue_trace_numeric(
-                    value,
-                    upper=3_600_000,
-                )
-                continue
-        if stat == "web_search_reply_quality":
-            if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:
-                safe[clean_key] = value if isinstance(value, bool) else False
-                continue
+        if stat == "web_search_reply_quality" and clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:
+            safe[clean_key] = value if isinstance(value, bool) else False
+            continue
         if stat == "naturalness_guard" and clean_key in {"acceptable", "safe_to_finalize"}:
             safe[clean_key] = value if type(value) is bool else False
             continue
         if stat == "web_search_stage" and clean_key == "attempt_count":
             safe[clean_key] = _bounded_search_attempt_count(value)
             continue
-        if (
-            stat == "web_search_orchestration"
-            and clean_key == "basic_credit_equivalent_attempts"
-        ):
+        if stat == "web_search_orchestration" and clean_key == "basic_credit_equivalent_attempts":
             safe[clean_key] = _bounded_search_attempt_count(value)
             continue
         safe[clean_key] = _safe_scalar(value, trusted_dict_keys=clean_key in SAFE_FIELD_NAMES)

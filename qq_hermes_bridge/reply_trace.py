@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 import json
 import math
 import os
@@ -9,27 +10,16 @@ from pathlib import Path
 import re
 import stat
 import threading
-from datetime import datetime
 
-from . import log_retention
+from . import log_retention, text_utils
 
-
-TEXT_REDACTIONS = [
-    re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"),
-    re.compile(r"(?i)\b(authorization\s*[:=]\s*)\S+"),
-    re.compile(r"(?i)\b(cookie|set-cookie)\s*[:=]\s*[^\s]+"),
-    re.compile(r"(?i)\b(access[_-]?token|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*[^\s&]+"),
-    re.compile(r"(?i)\b(qr|qrcode)\s*[:=]\s*[^\s]+"),
-    re.compile(r"(?i)https?://\S*(?:qr|qrcode|login|token|cookie|ticket)\S*"),
-    re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"),
-]
+TEXT_REDACTIONS = list(text_utils.TEXT_REDACTION_PATTERNS)
+HIDDEN_KEYS = set(text_utils.SENSITIVE_KEY_NAMES)
+MAX_RECORD_BYTES = 512 * 1024
 
 
 def redact_text(text: str) -> str:
-    redacted = str(text or "")
-    for pattern in TEXT_REDACTIONS:
-        redacted = pattern.sub("[REDACTED]", redacted)
-    return redacted
+    return text_utils.redact_secrets(text)
 
 
 @dataclass(frozen=True, repr=False)
@@ -38,11 +28,6 @@ class Config:
     root: Path = Path("logs/reply_traces")
     max_file_bytes: int = 8 * 1024 * 1024
     backups: int = 3
-
-
-HIDDEN_KEYS = {"reasoning_content", "reasoning", "chain_of_thought", "authorization", "headers",
-               "cookie", "cookies", "api_key", "apikey", "access_token", "password", "secret", "environment"}
-MAX_RECORD_BYTES = 512 * 1024
 
 
 class Store:
@@ -56,9 +41,7 @@ class Store:
         if depth > 12:
             return "[depth omitted]"
         if type(value) is str:
-            for secret in self.secrets:
-                value = value.replace(secret, "[REDACTED]")
-            value = redact_text(value)
+            value = text_utils.redact_secrets(value, extra_secrets=self.secrets)
             return value if len(value) <= 100000 else value[:100000] + "\n[trace text truncated]"
         if value is None or type(value) in {bool, int}:
             return value
@@ -72,8 +55,11 @@ class Store:
         if type(value) is dict:
             if value.get("type") == "record":
                 return {"type": "record", "data": {"file": "[audio omitted]"}}
-            return {str(k)[:80]: self._clean(v, depth + 1) for k, v in list(value.items())[:128]
-                    if str(k).lower() not in HIDDEN_KEYS}
+            return {
+                str(k)[:80]: self._clean(v, depth + 1)
+                for k, v in list(value.items())[:128]
+                if str(k).lower() not in HIDDEN_KEYS
+            }
         return "[unsupported value]"
 
     def _directory(self, group_id: int, *, create=False) -> Path:
@@ -92,8 +78,10 @@ class Store:
 
     def _files(self, group_id: int, *, create=False) -> list[Path]:
         directory = self._directory(group_id, create=create)
-        files = [directory / ("chain.jsonl" + (f".{i}" if i else ""))
-                 for i in range(max(0, min(8, self.config.backups)) + 1)]
+        files = [
+            directory / ("chain.jsonl" + (f".{i}" if i else ""))
+            for i in range(max(0, min(8, self.config.backups)) + 1)
+        ]
         for path in files:
             if path.is_symlink():
                 raise ValueError("trace:path")
@@ -110,12 +98,20 @@ class Store:
             return False
         try:
             clean = self._clean(data)
-            record = {"ts": datetime.now().astimezone().isoformat(timespec="milliseconds"), "trace_id": trace_id,
-                      "group_id": group_id, "stage": stage, "data": clean}
+            record = {
+                "ts": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+                "trace_id": trace_id,
+                "group_id": group_id,
+                "stage": stage,
+                "data": clean,
+            }
             payload = json.dumps(record, ensure_ascii=False).encode()
             if len(payload) > MAX_RECORD_BYTES:
-                record["data"] = {"trace_record_truncated": True, "original_bytes": len(payload),
-                                  "preview": json.dumps(clean, ensure_ascii=False)[:100000]}
+                record["data"] = {
+                    "trace_record_truncated": True,
+                    "original_bytes": len(payload),
+                    "preview": json.dumps(clean, ensure_ascii=False)[:100000],
+                }
                 payload = json.dumps(record, ensure_ascii=False).encode()
             with self._lock, log_retention.directory_lock(self._directory(group_id, create=True)):
                 files = self._files(group_id, create=True)
@@ -136,7 +132,6 @@ class Store:
             return False
 
     def _records(self, group_id: int):
-        # Bounded rolled files; one record is at most 512 KiB. Newest first.
         for path in self._files(group_id):
             if not path.exists():
                 continue
@@ -162,8 +157,14 @@ class Store:
                 if ident not in selected:
                     if len(selected) >= max(1, min(50, limit)):
                         continue
-                    selected[ident] = {"trace_id": ident, "ts": record.get("ts"), "stage_count": 0,
-                                       "status": "processing", "question": "", "message_id": ""}
+                    selected[ident] = {
+                        "trace_id": ident,
+                        "ts": record.get("ts"),
+                        "stage_count": 0,
+                        "status": "processing",
+                        "question": "",
+                        "message_id": "",
+                    }
                 row = selected[ident]
                 row["stage_count"] += 1
                 data = record.get("data") or {}
@@ -183,10 +184,16 @@ class Store:
             events = [r for r in self._records(group_id) if r.get("trace_id") == trace_id][:256]
         events.reverse()
         stages = {r.get("stage") for r in events}
-        return {"trace_id": trace_id, "events": events,
-                "complete": "received" in stages and ("completed" in stages or any(
-                    r.get("stage") == "route" and r.get("data", {}).get("route") == "ignored" for r in events)),
-                "bounded_retention": True}
+        return {
+            "trace_id": trace_id,
+            "events": events,
+            "complete": "received" in stages
+            and (
+                "completed" in stages
+                or any(r.get("stage") == "route" and r.get("data", {}).get("route") == "ignored" for r in events)
+            ),
+            "bounded_retention": True,
+        }
 
     def clear(self, group_id: int) -> None:
         with self._lock, log_retention.directory_lock(self._directory(group_id, create=True)):
@@ -194,6 +201,12 @@ class Store:
                 path.unlink(missing_ok=True)
 
     def summary(self) -> dict:
-        return {"enabled": self.config.enabled, "errors": self.errors, "contentful_local_only": True,
-                "max_file_bytes": self.config.max_file_bytes, "backups": self.config.backups,
-                "hidden_reasoning_recorded": False, "extra_model_calls": False}
+        return {
+            "enabled": self.config.enabled,
+            "errors": self.errors,
+            "contentful_local_only": True,
+            "max_file_bytes": self.config.max_file_bytes,
+            "backups": self.config.backups,
+            "hidden_reasoning_recorded": False,
+            "extra_model_calls": False,
+        }

@@ -1,6 +1,7 @@
 """Configuration parsing helpers for the QQ bot bridge."""
 from __future__ import annotations
 
+import math
 import os
 import re
 from pathlib import Path
@@ -80,7 +81,54 @@ FALLBACK_OCR_API_KEY_ENV_GROUPS = (
 
 def parse_bool(value: str, *, true_values: set[str] | None = None) -> bool:
     values = true_values or {"1", "true", "yes"}
-    return str(value or "").lower() in values
+    return str(value or "").strip().lower() in values
+
+
+def env_int(
+    name: str,
+    default: int,
+    *,
+    minimum: int | None = None,
+    maximum: int | None = None,
+) -> int:
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        value = default
+    else:
+        try:
+            value = int(str(raw).strip())
+        except (TypeError, ValueError, OverflowError):
+            value = default
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
+
+
+def env_float(
+    name: str,
+    default: float,
+    *,
+    minimum: float | None = None,
+    maximum: float | None = None,
+    negative_as_default: bool = False,
+) -> float:
+    raw = os.getenv(name)
+    if raw is None or not str(raw).strip():
+        value = float(default)
+    else:
+        try:
+            value = float(str(raw).strip())
+        except (TypeError, ValueError, OverflowError):
+            value = float(default)
+        if not math.isfinite(value) or (negative_as_default and value < 0):
+            value = float(default)
+    if minimum is not None:
+        value = max(minimum, value)
+    if maximum is not None:
+        value = min(maximum, value)
+    return value
 
 
 def load_dotenv(path: Path) -> None:

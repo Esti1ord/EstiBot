@@ -1207,6 +1207,32 @@ def test_send_group_msg_once_suppresses_concurrent_duplicate_inflight(monkeypatc
     assert sent == [(1, "重复消息")]
 
 
+def test_non_action_short_reply_to_two_users_is_not_dropped_by_outbound_dedupe(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    monkeypatch.setattr(bridge, "DIRECT_ANSWER_AGENT_ENABLED", False)
+    monkeypatch.setattr(bridge, "DIRECT_REPLY_ACTIONS_ENABLED", False)
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *a, **kw: "好")
+    sent = []
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    ev1 = make_at_event(text="Esti 行吗", user_id=111, message_id="")
+    ev2 = make_at_event(text="Esti 可以吗", user_id=222, message_id="")
+
+    r1 = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": ev1, "user_text": "Esti 行吗", "trigger": "at"}))
+    r2 = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": ev2, "user_text": "Esti 可以吗", "trigger": "at"}))
+    r1_dup = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": ev1, "user_text": "Esti 行吗", "trigger": "at"}))
+
+    assert r1["replied"] is True
+    assert r2["replied"] is True
+    assert r1_dup["ignored"] == "duplicate_outbound"
+    assert sent == [(975688631, "好"), (975688631, "好")]
+
+
 def test_execute_route_action_schedules_reply_worker(monkeypatch):
     bridge = load_bridge_module()
     calls = []

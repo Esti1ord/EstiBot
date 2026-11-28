@@ -112,21 +112,43 @@ def test_source_text_is_json_data_not_a_new_identity_or_control():
 
 
 @pytest.mark.parametrize('stage', ['context', 'language'])
-def test_fixed_plan_study_reaches_expression_without_resampling_social_decision(stage):
+def test_fixed_plan_reaches_expression_without_resampling_social_decision(stage):
     import asyncio
-    from qq_hermes_bridge import conversation_social_study as study
-    content=study.FrozenContent('固定场景事实。')
-    value=proposal(ref='p2')
-    value['turn_plan'].update(content.payload())
-    calls=[]
-    async def complete(messages,schemas,*args):
-        calls.append(messages)
+    from qq_hermes_bridge import answer_agent
+
+    cls = ExpressionContextController if stage == 'context' else DirectExpressionController
+    state = cls(targets(), fixed_decision='speak')
+    value = proposal(ref='p2')
+    value['turn_plan']['point'] = '固定场景事实。'
+    state.choose(value, addressed_required=False, invitation_required=False)
+    messages = [
+        {'role': 'user', 'content': '虚构情境'},
+        {'role': 'user', 'content': state.result()},
+    ]
+    calls = []
+
+    async def complete(msgs, schemas, *args):
+        calls.append(msgs)
         return turn('固定对象的一句话。')
-    result,state=asyncio.run(study.run([{'role':'user','content':'虚构情境'}],targets=targets(),
-        content=content,decision='speak',candidate=True,repair_feedback=True,
-        expression_stage=stage,fixed_plan=value,complete=complete,accept=bool,repair=lambda _: '修正'))
-    assert result.rounds==1 and len(calls)==1 and state.plan.delivery.addressee_id=='333'
-    assert state.plan.point==content.point and state.action=='answer'
+
+    async def no_reads(*_):
+        raise AssertionError('no_read_tools')
+
+    result = asyncio.run(
+        answer_agent.run(
+            messages,
+            tools=[],
+            complete=complete,
+            execute=no_reads,
+            accept=bool,
+            repair=lambda _: '修正',
+            targets=state.targets,
+            reply_required=state.targets.reply_required,
+            controller=state,
+        )
+    )
+    assert result.rounds == 1 and len(calls) == 1 and state.plan.delivery.addressee_id == '333'
+    assert state.plan.point == '固定场景事实。' and state.action == 'answer'
 
 
 def test_name_entry_can_join_without_falsifying_address_and_still_can_silence():
