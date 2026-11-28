@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from PIL import Image, ImageDraw
 
-from .background_facts_extractor import contains_authentication_secret
+from .text_utils import contains_authentication_secret
 from .fun_commands import InputError
 from . import fun_render as art
 

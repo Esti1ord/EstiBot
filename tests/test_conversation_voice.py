@@ -75,8 +75,7 @@ def test_real_runtime_binds_group_voice_before_generation_and_preserves_snapshot
                         f"基础人设：\n测试口吻。\n群聊提示词：\n测试群偏好 {gid}。")
     monkeypatch.setattr(bridge, "recent_messages_for_group", lambda gid: [
         {"user_id": 22, "name": "群友", "text": "群友历史不能作为新的人设。", "message_id": 1}])
-    monkeypatch.setattr(bridge, "episodic_context_for_prompt", lambda *args: "记忆资料不能进入编辑人设。")
-    monkeypatch.setattr(bridge, "background_fact_context_for_prompt", lambda *args, **kwargs: "")
+    monkeypatch.setattr(bridge, "group_notes_for_prompt", lambda *args, **kwargs: "记忆资料不能进入编辑人设。")
     event = {"message_type": "group", "group_id": 101, "self_id": 999, "user_id": 22,
              "message_id": 2, "sender": {"nickname": "群友"},
              "message": [{"type": "text", "data": {"text": "q"}}]}

@@ -38,30 +38,6 @@ def test_metrics_export_prometheus_text_and_omit_group_id_by_default():
     assert "group_id" not in rendered
 
 
-def test_background_fact_metrics_are_low_cardinality_and_content_safe():
-    metrics.observe_runtime_stat(
-        "background_fact_candidate",
-        {"status": "queued", "group_id": 101, "message": "PRIVATE"},
-    )
-    metrics.observe_runtime_stat(
-        "background_fact_learning",
-        {"status": "stored", "duration_ms": 250, "model_output": "PRIVATE"},
-    )
-    metrics.observe_runtime_stat(
-        "background_fact_retrieval",
-        {"route": "direct", "status": "selected", "duration_ms": 2, "query": "PRIVATE"},
-    )
-    rendered = metrics.generate_latest()
-
-    assert 'qq_hermes_background_fact_candidates_total{status="queued"} 1' in rendered
-    assert 'qq_hermes_background_fact_learning_total{status="stored"} 1' in rendered
-    assert 'qq_hermes_background_fact_learning_duration_seconds_count{status="stored"} 1' in rendered
-    assert 'qq_hermes_background_fact_retrieval_total{route="direct",status="selected"} 1' in rendered
-    assert 'qq_hermes_background_fact_retrieval_duration_seconds_count{route="direct",status="selected"} 1' in rendered
-    assert "PRIVATE" not in rendered
-    assert "101" not in rendered
-
-
 def test_metrics_include_group_id_only_when_enabled():
     metrics.configure(enabled=True, include_group_id_label=True)
 
@@ -119,10 +95,6 @@ def test_metrics_expose_send_ocr_deadline_and_skip_breakdowns_safely():
         {"wait_ms": 1201, "timeout_ms": 1200, "status": "timeout", "included": False, "pending": True},
     )
     metrics.observe_runtime_stat(
-        "proactive_reply_result",
-        {"ok": True, "skipped": True, "ignored": "direct_pending", "queue_wait_ms": 40, "generation_ms": 0},
-    )
-    metrics.observe_runtime_stat(
         "direct_reply_result",
         {"ok": True, "ignored": "duplicate_outbound", "suppressed_duplicate": True, "prompt_build_ms": 12, "generation_ms": 34},
     )
@@ -136,8 +108,6 @@ def test_metrics_expose_send_ocr_deadline_and_skip_breakdowns_safely():
     assert 'qq_hermes_ocr_direct_prompt_waits_total{status="timeout"} 1' in rendered
     assert 'qq_hermes_ocr_direct_prompt_wait_seconds_count{status="timeout"} 1' in rendered
     assert 'qq_hermes_ocr_direct_prompt_timeout_seconds_count{status="timeout"} 1' in rendered
-    assert 'qq_hermes_replies_total{status="direct_pending",type="proactive"} 1' in rendered
-    assert 'qq_hermes_proactive_skips_total{status="direct_pending"} 1' in rendered
     assert 'qq_hermes_direct_coalesced_total{status="duplicate_suppressed"} 1' in rendered
     assert 'qq_hermes_reply_stage_duration_seconds_count{component="prompt_build",status="duplicate_suppressed",type="direct"} 1' in rendered
     assert "975688631" not in rendered
@@ -156,7 +126,6 @@ def test_metrics_expose_queue_coalescing_events_safely():
             "coalesced_count": 2,
             "coalesce_window_ms": 500,
             "direct_queue_size": 1,
-            "proactive_queue_size": 0,
             "group_id": 975688631,
             "message": "SECRET_CHAT_TEXT",
         },
@@ -342,23 +311,6 @@ def test_search_reply_quality_metric_normalizes_unknown_enum_and_non_boolean_val
     assert "custom-topology-label" not in rendered
     assert "private-provider-route" not in rendered
 
-
-def test_metrics_preserve_proactive_search_skip_reasons():
-    metrics.observe_runtime_stat(
-        "proactive_reply_result",
-        {
-            "ok": True,
-            "skipped": True,
-            "ignored": "proactive_search_failed",
-            "search_ms": 120,
-        },
-    )
-
-    rendered = metrics.generate_latest()
-
-    assert 'qq_hermes_replies_total{status="proactive_search_failed",type="proactive"} 1' in rendered
-    assert 'qq_hermes_proactive_skips_total{status="proactive_search_failed"} 1' in rendered
-    assert 'component="search",status="proactive_search_failed",type="proactive"' in rendered
 
 def test_metrics_drop_unsafe_or_high_cardinality_labels_and_values():
     metrics._registry.counter(  # noqa: SLF001 - focused safety regression for the lightweight exporter

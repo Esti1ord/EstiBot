@@ -130,9 +130,9 @@ def same_name_authors_visible(sources, targets) -> bool:
 
 
 def section_metadata(key: str) -> SourceMetadata:
-    if key in {"summary_context", "background_facts"}:
+    if key == "summary_context":
         return SourceMetadata("memory", "interpretation", completeness="summary")
-    if key in {"sender_profile", "mentioned_profiles", "related_profiles", "episodic_memory"}:
+    if key in {"sender_profile", "mentioned_profiles", "related_profiles", "group_notes"}:
         return SourceMetadata("memory", "mixed_or_unknown")
     if key in {"external_search", "media_context"}:
         return SourceMetadata("tool_result", "observation")

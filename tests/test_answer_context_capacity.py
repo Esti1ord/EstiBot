@@ -105,31 +105,27 @@ def test_visible_direct_truncation_is_honest_and_bounded(monkeypatch):
     assert result.startswith('核心结论。\n\n') and len(result)<=300
     assert '后文因长度上限省略' in result
 
-def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp_path, monkeypatch):
+def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp_path):
     from test_memory_tools import setup_store,add_turn
     from qq_hermes_bridge import speaker_identity
-    service,archive,repo,owner=setup_store(tmp_path)
-    candidate=service.candidate
-    monkeypatch.setattr(service, "candidate", lambda **kw: candidate(**{**kw, "text": kw["text"][-1100:]}))
+    keyer,archive,owner=setup_store(tmp_path)
     text='原始讨论背景。'*1000+'LATE_HISTORY_RULE：更正后必须先确认运输温度，不能仅凭包装判断。'
-    stored=add_turn(service,archive,repo,text=text)
+    stored=add_turn(keyer,archive,text=text)
     result=owner.execute({'action':'search_history','query':'LATE_HISTORY_RULE'})
     assert 'LATE_HISTORY_RULE' in result and '先确认运输温度' in result
     entry = json.loads(result)['results'][0]
     assert entry['account'] == speaker_identity.account_label(stored.speaker_key)
     assert entry['author'] == '虚构甲' and entry['excerpt']
     assert '…' in result and len(result)<=12000
-    repo.delete_episode('episode-a')
+    assert archive.revoke_shared(101,'1') == 'stored'
     assert 'LATE_HISTORY_RULE' not in owner.execute({'action':'search_history','query':'LATE_HISTORY_RULE'})
 
 
-def test_history_multiple_long_hits_do_not_cut_attribution_or_budget(tmp_path, monkeypatch):
+def test_history_multiple_long_hits_do_not_cut_attribution_or_budget(tmp_path):
     from test_memory_tools import setup_store,add_turn
     from qq_hermes_bridge import speaker_identity
-    service,archive,repo,owner=setup_store(tmp_path)
-    candidate=service.candidate
-    monkeypatch.setattr(service, "candidate", lambda **kw: candidate(**{**kw, "text": kw["text"][-1100:]}))
-    for i in range(8):stored=add_turn(service,archive,repo,text='MATCH_PHRASE '+('合成历史说明。'*800)+str(i),mid=i+1,name=f'合成人物{i}',episode=f'episode-{i}')
+    keyer,archive,owner=setup_store(tmp_path)
+    for i in range(8):stored=add_turn(keyer,archive,text='MATCH_PHRASE '+('合成历史说明。'*800)+str(i),mid=i+1,name=f'合成人物{i}')
     result=owner.execute({'action':'search_history','query':'MATCH_PHRASE'})
     entries = json.loads(result)['results']
     assert len(result)<=12000 and len(entries) == 8

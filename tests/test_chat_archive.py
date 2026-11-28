@@ -386,7 +386,6 @@ def test_runtime_inbound_dedupe_allowlist_and_self_echo(tmp_path):
     bridge.CHAT_ARCHIVE_SERVICE = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: FIXED_NOW)
     bridge.ALLOWED_GROUP_IDS = {101}
     bridge.BOT_QQ = "999"
-    bridge.PROACTIVE_ENABLED = False
     bridge._processed_event_keys.clear()
     bridge._processed_event_key_set.clear()
 

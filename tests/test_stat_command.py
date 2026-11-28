@@ -65,8 +65,7 @@ def configure(monkeypatch):
         {'models': {'text': 'successful-backup', 'vision': 'vision-model', 'image': 'image-model'}})
     def forbidden(*a, **kw):
         pytest.fail('stat must not invoke a model or learning path')
-    for name in ['generate_text', 'generate_text_raw', 'generate_direct_text_raw',
-                 'schedule_background_fact_learning', 'schedule_episodic_memory_learning']:
+    for name in ['generate_text', 'generate_text_raw', 'generate_direct_text_raw']:
         monkeypatch.setattr(bridge, name, forbidden)
     monkeypatch.setattr(bridge, 'remember_message_and_schedule_context_ocr', lambda event: None)
     monkeypatch.setattr(bridge.native_chat, 'complete', forbidden)

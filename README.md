@@ -10,7 +10,7 @@ NapCat / OneBot v11
         v
 bridge.py -> qq_hermes_bridge/runtime.py
         |
-        +-> event/queue/proactive routing
+        +-> event/queue/atmosphere routing
         +-> typed SearchRuntime v2 -> bounded evidence
         +-> conversation_state -> ReplyBrief
         +-> prompt_service / transcript_prompt -> one model generation path
@@ -46,19 +46,24 @@ qq-hermes/
 ├── bridge.py                         # 部署兼容入口，保留 bridge:app
 ├── qq_hermes_bridge/
 │   ├── runtime.py                    # FastAPI、路由、队列 worker、运行时编排
+│   ├── atmosphere_observer.py        # 统一群聊观察与主动参与准入
 │   ├── model_routing.py              # 文本和图片模型的唯一配置解析入口
 │   ├── model_client.py               # OpenAI-compatible 文本 HTTP 客户端
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
 │   ├── search/runtime.py             # 唯一搜索 facade、subject memory 与安全 telemetry
 │   ├── search/orchestrator.py        # bounded typed plan state machine
-│   ├── search/cache.py                # per-route intent TTL cache and single-flight
-│   ├── search/circuit.py              # per-route classed circuit/backoff/recovery
+│   ├── search/cache.py               # per-route intent TTL cache and single-flight
+│   ├── search/circuit.py             # per-route classed circuit/backoff/recovery
 │   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
-│   ├── image_preprocess.py            # 有界图片解码、规范化与内容 identity
-│   ├── ocr_scheduler.py               # fetch/preprocess/provider 分阶段容量与优先级
-│   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
+│   ├── image_preprocess.py           # 有界图片解码、规范化与内容 identity
+│   ├── ocr_scheduler.py              # fetch/preprocess/provider 分阶段容量与优先级
+│   ├── chat_archive.py               # 原始群聊 JSONL/TXT 归档
+│   ├── history_query.py              # history-index.sqlite3 全量原话检索
+│   ├── image_memory.py               # 图片机器观察归档与检索
+│   ├── admin_memory.py               # 群显式备忘录（manual_memory.json）
+│   ├── conversation_state.py         # ReplyBrief 与 direct social state
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── transcript_prompt.py          # transcript_v1 prompt compiler
@@ -66,7 +71,7 @@ qq-hermes/
 │   ├── context_store.py              # 群上下文和摘要
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   └── admin_view.py                 # 内容安全的本地管理页
-├── groups/                            # 私有群配置与 persona/knowledge/learned memory
+├── groups/                           # 私有群配置与 persona/knowledge/manual_memory.json
 ├── scripts/                           # 运维辅助脚本
 ├── docs/codegraph.md                  # canonical architecture/code graph
 ├── tests/                             # pytest 测试
@@ -471,17 +476,17 @@ groups/<group_id>/knowledge.md
 groups/<group_id>/manual_memory.json
 ```
 
-上下文、direct 队列、proactive 队列、发送锁、OCR task 和主动发言状态按群隔离。无效的 `group_id` 会在副作用前拒绝；所有接入群共享全局功能权限，群列表仅用于记录已发现的群。
+上下文、direct 队列、发送锁、OCR task 和氛围观察状态按群隔离。无效的 `group_id` 会在副作用前拒绝；所有接入群共享全局功能权限，群列表仅用于记录已发现的群。
 
-主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
+主动参与统一由 `atmosphere_observer.py` 观察群聊氛围并按群阈值（默认 70，可通过管理员工具调整保存至 `atmosphere.json`）准入到同一条回答队列，不再使用随机抽签门禁。当 `ATMOSPHERE_OBSERVER_ENABLED=false` 时，仅响应 `@`、回复机器人或名称提及。
 
 纯文本名称触发只使用 Esti 专属别名，默认为：
 
 ```dotenv
-PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
+NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
 ```
 
-配置支持英文或中文逗号、自定义非通用别名，并按大小写不敏感去重；精确的通用词 `机器人` 和 `bot` 会被过滤，不再构成 direct 文本称呼或 proactive `name:*` 评分理由。QQ `@`、回复机器人消息以及其他主动发言信号不受影响。显式配置为空时保持空列表，不会自动恢复默认值。
+兼容旧名 `PROACTIVE_NAME_TRIGGERS` / `PROACTIVE_NAME_TRIGGERS_BY_GROUP`。配置支持英文或中文逗号、自定义非通用别名，并按大小写不敏感去重；精确的通用词 `机器人` 和 `bot` 会被过滤。QQ `@`、回复机器人消息不受影响。显式配置为空时保持空列表，不会自动恢复默认值。
 
 ### 可选本地群聊归档
 
@@ -522,7 +527,7 @@ loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_I
 
 页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中的已发现群列表，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
 
-现有经过认证的管理 API 还提供 persona replace/reset、manual memory 管理以及 background facts 管理。
+现有经过认证的管理 API 还提供 persona replace/reset 与 manual memory（显式群备忘）管理。
 
 runtime stats 默认写入 `logs/runtime_stats.jsonl`。文本模型调用 stat 为 `model_call`，counter 为 `model_calls` / `model_errors`。
 
@@ -597,51 +602,13 @@ git status --short
 
 `tests/test_runtime_independence.py` 会在临时 `BASE_DIR`、无仓库 `.env`、清空历史前缀变量的子进程中导入 runtime，并验证文本与 OCR 路由只使用本服务的 HTTP 配置。
 
-## 群聊背景事实自动学习
+## 群聊历史检索与显式备忘录
 
-背景事实模块把符合条件的普通群消息异步抽取为可审计 observation，并按群分别写入
-`groups/<group_id>/background_facts.sqlite3`。完整聊天记录仍由 archive 所有；事实库只保存
-有来源关系的结构化主张、支持/矛盾状态和本地重算置信度。记录默认长期保留，过期或被
-supersede 的历史仍可审计，但只有 lifecycle 可用、未过期且置信度 `>= 0.60` 的事实才能
-进入检索结果。
+长期记忆统一采用“原始归档检索 + 图片观察检索 + 群显式备忘录”架构：
 
-两个开关相互独立：
-
-- `BACKGROUND_FACT_LEARNING_ENABLED`：开启异步学习写入；
-- `BACKGROUND_FACT_PROMPT_ENABLED`：把同一个检索 bundle 作为不可信、低权重且有字符预算的
-  背景 section 交给提示词。关闭后不会留下空 section，原提示词路径保持不变。
-
-`BACKGROUND_FACT_ALLOWED_GROUP_IDS` 必须非空，且只对同时存在于当前可用群注册表的群生效。
-建议依次开启 learning、prompt consumer；任何一步都可独立关闭，无需迁移
-persona、people、knowledge、style 或 archive 数据。运行时统计和 `/metrics` 只含固定状态、
-计数和延迟，不含群号、聊天文本、事实正文、模型输出、路径或异常内容。
-
-本地或带 Bearer token 的管理接口提供 `/admin/background-facts` 查询，以及 enable/disable、
-删除事实、删除主体、重建索引、私有导出、备份和 reset。导出与 list 是显式管理操作，可能
-返回私有事实正文；不要把结果复制到日志或提交到 Git。
-
-### Topic-aware episodic memory Stage C
-
-Stage C adds an independent, write-only structural learner beside background
-facts. Accepted non-command group turns are queued only after event deduplication,
-message precheck, self-echo filtering, secret rejection, and the raw archive
-attempt. The worker records opaque turn/speaker keys, episode membership,
-temporal links, and source-linked lexical sketches in each group's private
-`episodic_memory.sqlite3`; it does not copy raw turn text into the turn table.
-
-`EPISODIC_MEMORY_LEARNING_ENABLED` and `EPISODIC_MEMORY_ALLOWED_GROUP_IDS` are
-both required. The configured allowlist is intersected with the active group
-registry. Queue pressure, malformed candidates, storage failures, and shutdown
-cancellation affect only derived learning and cannot delay or change routing,
-model calls, prompt construction, generation, validation, or sending.
-
-Projection and prompt consumption remain separate default-off
-switches. Stage D adds the separately default-off
-`EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED` selector. When both it and
-`EPISODIC_MEMORY_PROJECTION_ENABLED` are true, projection uses the deterministic
-source-extractive D11 projector and makes no model or network call; when false,
-the prior semantic projector remains the control. Neither arm enters prompts or
-sending. Retention is long-term; deletion remains explicit and tombstone-aware.
+- **聊天归档检索（`search_history` / `query_history`）**：基于 `CHAT_ARCHIVE_ENABLED=true` 保存的每日 JSONL 与可重建的每群 `history-index.sqlite3`，由回答模型按需检索原话、上下文和回复链。QQ 撤回消息通过 `shared-recalled.jsonl` 自动排除。
+- **图片观察检索（`search_images`）**：当 `IMAGE_MEMORY_ENABLED=true` 时，将 OCR / 深度看图文本观察保存在各群 `image_observations.sqlite3`，与历史归档联动返回对应消息与发言者标签。
+- **显式群备忘录（`manual_memory.json`）**：每群有效备忘条目自动注入提示词（有界且过滤密钥）。当群友明确要求记住或忘掉某项约定时，回答模型可调用 `save_memory_note` / `delete_memory_note` 工具直接写入或删除，也可通过 `/admin/memory*` 管理接口维护。
 
 ## 安全清单
 

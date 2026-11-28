@@ -84,81 +84,6 @@ SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
     "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
     "false_refusal_proxy",
 })
-BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
-BACKGROUND_FACT_CANDIDATE_ENUMS = {
-    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
-}
-BACKGROUND_FACT_LEARNING_SAFE_FIELDS = frozenset({
-    "status", "phase", "batch_size", "proposal_count", "stored_count",
-    "rejected_count", "eligible_count", "duration_ms", "duration_bucket",
-})
-BACKGROUND_FACT_LEARNING_ENUMS = {
-    "phase": frozenset({"wait", "completion", "unknown"}),
-    "status": frozenset({
-        "filtered", "stored", "empty", "duplicate", "rejected_secret",
-        "malformed", "provider_error", "storage_error", "timeout",
-        "cancelled", "error", "unknown",
-    }),
-}
-BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS = frozenset({
-    "route", "status", "candidate_count", "selected_count",
-    "rendered_chars", "consumed", "duration_ms", "duration_bucket",
-})
-BACKGROUND_FACT_RETRIEVAL_ENUMS = {
-    "route": frozenset({"direct", "proactive", "unknown"}),
-    "status": frozenset({"selected", "empty", "missing", "invalid", "error", "unknown"}),
-}
-EPISODIC_MEMORY_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
-EPISODIC_MEMORY_CANDIDATE_ENUMS = {
-    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
-}
-EPISODIC_MEMORY_LEARNING_SAFE_FIELDS = frozenset({
-    "status", "batch_size", "stored_count", "duplicate_count",
-    "abstained_count", "rejected_count", "error_count", "duration_ms",
-    "duration_bucket",
-})
-EPISODIC_MEMORY_LEARNING_ENUMS = {
-    "status": frozenset({
-        "stored", "duplicate", "abstained", "rejected", "cancelled",
-        "error", "unknown",
-    }),
-}
-EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
-EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_ENUMS = {
-    "status": frozenset({
-        "disabled", "filtered", "queued", "coalesced", "busy", "error",
-        "unknown",
-    }),
-}
-EPISODIC_MEMORY_RECONCILIATION_SAFE_FIELDS = frozenset({
-    "status", "scanned_count", "stored_count", "upgraded_count",
-    "duplicate_count", "filtered_count", "abstained_count",
-    "rejected_count", "error_count", "projection_reset_count",
-    "more_available", "content_hidden", "identifiers_hidden", "duration_ms",
-    "duration_bucket",
-})
-EPISODIC_MEMORY_RECONCILIATION_ENUMS = {
-    "status": frozenset({
-        "stored", "duplicate", "filtered", "partial", "empty",
-        "unavailable", "cancelled", "error", "unknown",
-    }),
-}
-EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
-EPISODIC_MEMORY_PROJECTION_CANDIDATE_ENUMS = {
-    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
-}
-EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS = frozenset({
-    "status", "candidate_count", "attempted_count", "stored_count",
-    "duplicate_count", "rejected_count", "error_count", "source_count",
-    "item_count", "duration_ms", "duration_bucket",
-    "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
-})
-EPISODIC_MEMORY_PROJECTION_ENUMS = {
-    "status": frozenset({
-        "stored", "duplicate", "rejected", "empty", "cancelled", "error",
-        "unknown",
-    }),
-}
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
     "stage": frozenset({"primary", "assist", "fallback", "deepseek", "page_fetch", "followup", "final", "unknown"}),
@@ -644,15 +569,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
         "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
-        "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS,
-        "background_fact_learning": BACKGROUND_FACT_LEARNING_SAFE_FIELDS,
-        "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS,
-        "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_SAFE_FIELDS,
-        "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_SAFE_FIELDS,
-        "episodic_memory_reconciliation_candidate": EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_SAFE_FIELDS,
-        "episodic_memory_reconciliation": EPISODIC_MEMORY_RECONCILIATION_SAFE_FIELDS,
-        "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS,
-        "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS,
         "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
@@ -670,15 +586,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
         "naturalness_guard": NATURALNESS_GUARD_ENUMS,
-        "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_ENUMS,
-        "background_fact_learning": BACKGROUND_FACT_LEARNING_ENUMS,
-        "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_ENUMS,
-        "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_ENUMS,
-        "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_ENUMS,
-        "episodic_memory_reconciliation_candidate": EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_ENUMS,
-        "episodic_memory_reconciliation": EPISODIC_MEMORY_RECONCILIATION_ENUMS,
-        "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_ENUMS,
-        "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_ENUMS,
         "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
@@ -795,35 +702,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                     value,
                     upper=3_600_000,
                 )
-                continue
-        if stat in {
-            "background_fact_learning",
-            "background_fact_retrieval",
-            "episodic_memory_learning",
-            "episodic_memory_reconciliation",
-            "episodic_memory_projection",
-        }:
-            if clean_key in {
-                "batch_size", "proposal_count", "stored_count", "rejected_count",
-                "eligible_count", "candidate_count", "selected_count", "rendered_chars",
-                "duplicate_count", "abstained_count", "error_count",
-                "attempted_count", "source_count", "item_count",
-                "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
-                "scanned_count", "upgraded_count", "filtered_count",
-                "projection_reset_count",
-            }:
-                safe[clean_key] = _bounded_ocr_scheduler_numeric("result_count", value)
-                continue
-            if clean_key == "duration_ms":
-                safe[clean_key] = _bounded_dialogue_planner_latency_ms(value)
-                continue
-            if clean_key == "consumed":
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-            if clean_key in {
-                "more_available", "content_hidden", "identifiers_hidden",
-            }:
-                safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:

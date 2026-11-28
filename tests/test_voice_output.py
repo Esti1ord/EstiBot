@@ -441,7 +441,7 @@ def test_missing_voice_completion_repaired_with_retained_evidence(initial_contro
     async def run():
         seen, executed = [], []
         responses = iter([
-            turn(calls=[('query_facts', {'subject': 'invented', 'limit': 1})]),
+            turn(calls=[('search_history', {'query': 'invented', 'limit': 1})]),
             turn(WRITTEN, calls=[] if initial_control is None else [('choose_delivery', initial_control)]),
             turn(WRITTEN, calls=[('choose_delivery', VOICE_CONTROL)]),
         ])
@@ -457,7 +457,7 @@ def test_missing_voice_completion_repaired_with_retained_evidence(initial_contro
             voice_enabled=True, max_rounds=4)
         assert result.text == WRITTEN and result.delivery.voice_script == SCRIPT
         assert result.delivery.voice_translation == WRITTEN and result.rounds == 3
-        assert executed == ['query_facts']
+        assert executed == ['search_history']
         session, schemas, allowed = seen[-1]
         assert allowed and [s['function']['name'] for s in schemas] == ['choose_delivery']
         assert any('invented retained evidence' in str(m.get('content')) for m in session)
@@ -485,7 +485,7 @@ def test_missing_voice_on_last_round_does_not_extend_round_budget():
         seen=[]
         async def complete(*args):
             seen.append(1)
-            return (turn(calls=[('query_facts', {'subject':'invented','limit':1})])
+            return (turn(calls=[('search_history', {'query':'invented','limit':1})])
                     if len(seen)==1 else turn(WRITTEN))
         async def execute(*args): return 'retained fact'
         result = await answer_agent.run([], tools=answer_agent.TOOLS, complete=complete,
@@ -501,7 +501,7 @@ def test_voice_control_survives_existing_final_wrapup_after_stale_retrieval():
         async def complete(session, schemas, allowed, *args):
             seen.append((schemas,allowed))
             if len(seen)<3:
-                return turn(calls=[('query_facts', {'subject':'invented','limit':1})])
+                return turn(calls=[('search_history', {'query':'invented','limit':1})])
             assert [s['function']['name'] for s in schemas] == ['choose_delivery'] and allowed
             return turn(WRITTEN,calls=[('choose_delivery',VOICE_CONTROL)])
         async def execute(*args):return 'retained fact'

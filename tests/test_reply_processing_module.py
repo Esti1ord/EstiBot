@@ -56,28 +56,3 @@ def test_direct_reply_generation_failure_notice_result():
         "queue_remaining": 2,
         "response": {"ok": True},
     }
-
-
-def test_proactive_results_for_sent_duplicate_skipped_and_failure():
-    proactive = {"score": 12.5, "reasons": ["message"], "direct_name_trigger": True}
-
-    assert reply_processing.proactive_sent_result(proactive, queue_remaining=0) == {
-        "ok": True,
-        "proactive_replied": True,
-        "score": 12.5,
-        "reasons": ["message"],
-        "queue_remaining": 0,
-    }
-    assert reply_processing.proactive_duplicate_result(proactive, queue_remaining=2)["ignored"] == "duplicate_outbound"
-    assert reply_processing.proactive_skipped_result(proactive, queue_remaining=3) == {
-        "ok": True,
-        "ignored": "proactive_model_skipped",
-        "score": 12.5,
-        "queue_remaining": 3,
-    }
-    assert reply_processing.proactive_send_failed_result({"bad": True}) == {
-        "ok": False,
-        "proactive_replied": False,
-        "error": "send_failed",
-        "response": {"bad": True},
-    }

@@ -1,31 +1,6 @@
 from qq_hermes_bridge import reply_queue
 
 
-def test_reply_queue_capacity_separates_direct_and_proactive():
-    queues = {}
-
-    direct = reply_queue.queue_for_group(1, queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=6, max_pending_direct_replies=20)
-    proactive = reply_queue.queue_for_group(1, queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=6, kind="proactive", max_pending_direct_replies=20)
-
-    assert direct.maxlen == 20
-    assert proactive.maxlen == 6
-    assert reply_queue.size(1, queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=6, max_pending_direct_replies=20) == 0
-
-
-def test_enqueue_dequeue_prioritizes_direct_fifo_over_proactive():
-    queues = {}
-
-    assert reply_queue.enqueue(1, {"kind": "proactive", "id": "p1"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"queued": True, "kind": "proactive", "queue_size": 1, "queue_limit": 2}
-    assert reply_queue.enqueue(1, {"kind": "direct", "id": "d1"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"queued": True, "kind": "direct", "queue_size": 1, "queue_limit": 2}
-    assert reply_queue.enqueue(1, {"kind": "direct", "id": "d2"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"queued": True, "kind": "direct", "queue_size": 2, "queue_limit": 2}
-    assert reply_queue.enqueue(1, {"kind": "direct", "id": "d3"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"queued": False, "reason": "reply_queue_full", "kind": "direct", "queue_size": 2, "queue_limit": 2}
-
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"kind": "direct", "id": "d1"}
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"kind": "direct", "id": "d2"}
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"kind": "proactive", "id": "p1"}
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) is None
-
-
 def test_direct_queue_capacity_is_group_scoped():
     queues = {}
 
@@ -35,7 +10,6 @@ def test_direct_queue_capacity_is_group_scoped():
             {"kind": "direct", "id": item_id, "event": {"group_id": group_id, "user_id": item_id}},
             queues=queues,
             max_pending_replies=2,
-            proactive_rate_limit_max_replies=2,
             max_pending_direct_replies=2,
         )
 
@@ -44,28 +18,9 @@ def test_direct_queue_capacity_is_group_scoped():
     assert enqueue_direct(1, "a3") == {"queued": False, "reason": "reply_queue_full", "kind": "direct", "queue_size": 2, "queue_limit": 2}
 
     assert enqueue_direct(2, "b1") == {"queued": True, "kind": "direct", "queue_size": 1, "queue_limit": 2}
-    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2) == 2
-    assert reply_queue.size_by_kind(2, "direct", queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2) == 1
-    assert reply_queue.dequeue(2, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2)["id"] == "b1"
-
-
-def test_enqueue_replaces_oldest_proactive_when_proactive_queue_is_full():
-    queues = {}
-
-    assert reply_queue.enqueue(1, {"kind": "proactive", "id": "p1"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2)["queued"] is True
-    assert reply_queue.enqueue(1, {"kind": "proactive", "id": "p2"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2)["queued"] is True
-    replaced = reply_queue.enqueue(1, {"kind": "proactive", "id": "p3"}, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2)
-
-    assert replaced == {
-        "queued": True,
-        "reason": "proactive_replaced_oldest",
-        "kind": "proactive",
-        "queue_size": 2,
-        "queue_limit": 2,
-        "dropped_oldest": True,
-    }
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"kind": "proactive", "id": "p2"}
-    assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) == {"kind": "proactive", "id": "p3"}
+    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=2, max_pending_direct_replies=2) == 2
+    assert reply_queue.size_by_kind(2, "direct", queues=queues, max_pending_replies=2, max_pending_direct_replies=2) == 1
+    assert reply_queue.dequeue(2, queues=queues, max_pending_replies=2, max_pending_direct_replies=2)["id"] == "b1"
 
 
 def make_direct_intent(*, group_id=1, user_id=11, text="Esti 问题", trigger="at", message=None, media_context="", enqueued_at=1.0, ocr_task=None):
@@ -93,7 +48,6 @@ def enqueue_for_test(queues, intent, *, window_ms=0, now=None, group_id=1):
         intent,
         queues=queues,
         max_pending_replies=3,
-        proactive_rate_limit_max_replies=3,
         max_pending_direct_replies=3,
         direct_coalesce_window_ms=window_ms,
         now=now,
@@ -108,7 +62,7 @@ def test_direct_coalescing_disabled_by_default_keeps_separate_items():
 
     assert first == {"queued": True, "kind": "direct", "queue_size": 1, "queue_limit": 3}
     assert second == {"queued": True, "kind": "direct", "queue_size": 2, "queue_limit": 3}
-    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=3, max_pending_direct_replies=3) == 2
+    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=3, max_pending_direct_replies=3) == 2
 
 
 def test_direct_coalescing_merges_same_group_sender_and_route_with_ordered_prompt_text():
@@ -125,7 +79,7 @@ def test_direct_coalescing_merges_same_group_sender_and_route_with_ordered_promp
     assert second["queue_size"] == 1
     assert second["merged_count"] == 1
     assert second["coalesced_count"] == 2
-    queued = reply_queue.dequeue(1, queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=3, max_pending_direct_replies=3)
+    queued = reply_queue.dequeue(1, queues=queues, max_pending_replies=3, max_pending_direct_replies=3)
     assert queued is first_intent
     assert queued["event"] is second_intent["event"]
     assert queued["user_text"] == "Esti 第二条"
@@ -151,7 +105,7 @@ def test_direct_coalescing_skips_different_sender_and_route():
     assert different_route["queue_size"] == 3
 
 
-def test_direct_coalescing_skips_proactive_reply_media_command_ocr_and_started_items():
+def test_direct_coalescing_skips_reply_media_command_ocr_and_started_items():
     unsafe_cases = [
         make_direct_intent(text="Esti 回复", message=[{"type": "reply", "data": {"id": "abc"}}, {"type": "text", "data": {"text": "Esti 回复"}}], enqueued_at=2.1),
         make_direct_intent(text="Esti 图片", message=[{"type": "image", "data": {"file": "x"}}, {"type": "text", "data": {"text": "Esti 图片"}}], enqueued_at=2.1),
@@ -160,13 +114,6 @@ def test_direct_coalescing_skips_proactive_reply_media_command_ocr_and_started_i
         make_direct_intent(text="/context", message=[{"type": "text", "data": {"text": "/context"}}], enqueued_at=2.1),
         {**make_direct_intent(text="Esti started", enqueued_at=2.1), "_reply_started": True},
     ]
-
-    queues = {}
-    enqueue_for_test(queues, make_direct_intent(text="Esti 第一条", enqueued_at=2.0), window_ms=500, now=2.0)
-    proactive = enqueue_for_test(queues, {"kind": "proactive", "event": {"group_id": 1, "user_id": 11}, "proactive": {"score": 20}}, window_ms=500, now=2.1)
-    assert proactive.get("coalesced") is not True
-    assert proactive["queue_size"] == 1
-    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=3, proactive_rate_limit_max_replies=3, max_pending_direct_replies=3) == 1
 
     for unsafe in unsafe_cases:
         queues = {}

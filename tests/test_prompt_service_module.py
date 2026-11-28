@@ -132,24 +132,24 @@ def test_build_direct_prompt_request_sections_and_metadata():
     assert request.output_contract == "只输出要发到群里的正文。\n" + conversation_voice.PLAIN_TEXT_RULE
 
 
-def test_background_fact_section_exists_only_when_nonempty_and_is_untrusted_everywhere():
+def test_group_notes_section_exists_only_when_nonempty_and_is_untrusted_everywhere():
     kwargs = dict(DIRECT_PROMPT_KWARGS)
-    kwargs["background_context"] = "达到门槛的相关背景事实"
+    kwargs["group_notes_context"] = "- [manual:abc] (备忘) 本群每周五晚固定联机"
     request = prompt_service.build_direct_prompt_request(**kwargs)
-    background = next(section for section in request.sections if section.key == "background_facts")
-    assert (background.source, background.priority) == ("background_facts", "medium")
+    notes = next(section for section in request.sections if section.key == "group_notes")
+    assert (notes.source, notes.priority) == ("manual_memory", "medium")
 
     legacy = prompt_service.build_rendered_chat_prompt(**kwargs)
     envelope = prompt_service.build_rendered_chat_envelope(**kwargs)
     social = prompt_service.build_rendered_chat_social_v2(**kwargs)
-    assert "达到门槛的相关背景事实" in legacy.text
-    assert "达到门槛的相关背景事实" in envelope.compatibility_text
-    assert "达到门槛的相关背景事实" in social.compatibility_text
-    assert next(part for part in envelope.diagnostics if part.key == "background_facts").trust == "untrusted"
-    assert next(part for part in social.diagnostics if part.key == "background_facts").trust == "untrusted"
+    assert "本群每周五晚固定联机" in legacy.text
+    assert "本群每周五晚固定联机" in envelope.compatibility_text
+    assert "本群每周五晚固定联机" in social.compatibility_text
+    assert next(part for part in envelope.diagnostics if part.key == "group_notes").trust == "untrusted"
+    assert next(part for part in social.diagnostics if part.key == "group_notes").trust == "untrusted"
 
     empty = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
-    assert "background_facts" not in {section.key for section in empty.sections}
+    assert "group_notes" not in {section.key for section in empty.sections}
 
 
 def test_build_direct_prompt_renders_existing_direct_guidance():
@@ -219,114 +219,6 @@ def test_direct_search_evidence_is_bounded_and_treated_as_untrusted():
         assert "相邻平台/场景数据不足为证" in rendered.text
 
 
-PROACTIVE_PROMPT_KWARGS = dict(
-    group_id=975688631,
-    date_context="当前日期：2026-06-08（周一，CST+0800）",
-    context_summaries="- 大家刚才在聊晚饭",
-    recent_context="高权重：最近群友消息\n[高权重 1] 内容：有人吃火锅吗",
-    persona="Esti 是群友式口吻",
-    reasons=["burst", "open_question"],
-)
-
-
-def test_build_proactive_prompt_request_sections_and_metadata():
-    request = prompt_service.build_proactive_prompt_request(**PROACTIVE_PROMPT_KWARGS)
-
-    assert request.kind == "proactive"
-    assert [section.key for section in request.sections] == [
-        "runtime_date",
-        "summary_context",
-        "recent_context",
-        "external_search",
-        "decision_strategy",
-        "trigger_reasons",
-        "proactive_examples",
-        "persona",
-    ]
-    metadata = {section.key: (section.source, section.priority) for section in request.sections}
-    assert metadata["recent_context"] == ("recent_context", "critical")
-    assert metadata["external_search"] == ("external_search", "high")
-    assert metadata["decision_strategy"] == ("runtime_policy", "high")
-    assert metadata["summary_context"] == ("generated_summary", "low")
-    assert metadata["trigger_reasons"] == ("internal_diagnostic", "low")
-    assert metadata["proactive_examples"] == ("runtime_policy", "low")
-    assert metadata["persona"] == ("persona", "medium")
-    assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。\n" + conversation_voice.PLAIN_TEXT_RULE
-
-
-def test_proactive_background_fact_section_is_gated_and_bounded():
-    kwargs = dict(PROACTIVE_PROMPT_KWARGS)
-    kwargs["background_context"] = "相关背景" * 500
-    request = prompt_service.build_proactive_prompt_request(**kwargs)
-    assert "background_facts" in {section.key for section in request.sections}
-    rendered = prompt_service.build_rendered_proactive_prompt(**kwargs)
-    background = rendered_section_by_key(rendered, "background_facts")
-    assert background.budget_chars == 700
-    assert background.rendered_char_count <= 700
-    assert background.truncated is True
-
-
-def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_preference():
-    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
-
-    assert "外部事实" in prompt
-    assert "高风险指标或估算" in prompt
-    assert "先核实目标实体" in prompt
-    assert "平台/地区/时间/范围" in prompt
-    assert "指标依据是否属于同一目标" in prompt
-    assert "同名实体" in prompt
-    assert "搬运/转载/聚合页/二手转述/无来源截图" in prompt
-    assert "关键词共现" in prompt
-    assert "相邻平台/场景数据" in prompt
-    assert "不输出具体数字或确定结论" in prompt
-    assert "优先保持沉默" in prompt
-    assert "不能可靠估" in prompt
-    assert "主播" not in prompt
-    assert "B站" not in prompt
-    assert prompt.count("<SILENT>") == 1
-
-
-def test_proactive_search_reply_contract_is_natural_without_exposing_internal_labels():
-    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
-
-    assert "[S1]/[S2]" in prompt
-    assert "给群友的回复绝不显示这些标签" in prompt
-    assert "不列来源清单、不堆链接" in prompt
-    assert "根据搜索结果" in prompt
-    assert "自然提一项最关键依据" in prompt
-    assert prompt.count("<SILENT>") == 1
-
-
-def test_build_proactive_prompt_renders_silent_contract_once():
-    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
-
-    assert "以本群管理员角色判断是否主动接话" in prompt
-    assert "## 群聊上下文" in prompt
-    assert "优先级：critical" in prompt
-    assert "## 触发原因" in prompt
-    assert "## 主动发言样例与反例" in prompt
-    assert "可发言：" in prompt
-    assert "应沉默：" in prompt
-    assert "来源：internal_diagnostic" in prompt
-    assert "burst、open_question" in prompt
-    assert prompt.count("<SILENT>") == 1
-    assert "空输出是正确的" not in prompt
-    assert "不要解释沉默原因或输出规则" in prompt
-    assert "内部 skill/工具" in prompt
-    assert "## 外部搜索状态与证据" in prompt
-    assert "来源：external_search" in prompt
-    assert "触发信号只代表候选热度，不代表必须发言" in prompt
-    assert "主动判断话题插入性" in prompt
-    assert "没有自然插入点、没有值得补的一句" in prompt
-    assert "主动插话二次评分确认有自然接话点之后" in prompt
-    assert "搜索能力不能提高插话积极性" in prompt
-    assert "桥接服务会直接取消本次主动发言" in prompt
-    assert "搜索中间态承诺" in prompt
-    assert "不要声称查过" in prompt
-    assert "主动发言一般只接纯闲聊" not in prompt
-    assert "不要声称已联网、已实时查询或已查官方结果" not in prompt
-
-
 from qq_hermes_bridge import commands
 
 
@@ -344,18 +236,6 @@ def test_commands_build_rendered_chat_prompt_exposes_diagnostics():
     assert style.budget_chars == 700
     assert style.truncated is False
     assert "<SILENT>" not in rendered.text
-
-
-def test_commands_build_rendered_proactive_prompt_exposes_diagnostics():
-    rendered = commands.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
-
-    assert rendered == prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
-    assert rendered.char_count == len(rendered.text)
-    assert rendered_section_by_key(rendered, "recent_context").priority == "critical"
-    examples = rendered_section_by_key(rendered, "proactive_examples")
-    assert examples.budget_chars == 650
-    assert examples.truncated is False
-    assert rendered.text.count("<SILENT>") == 1
 
 
 def test_render_prompt_exposes_section_diagnostics_without_truncation():
@@ -497,10 +377,10 @@ def test_direct_total_budget_can_reduce_optional_sections_to_zero():
     assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
 
 
-def test_direct_total_budget_can_omit_background_section_scaffolding():
+def test_direct_total_budget_can_omit_group_notes_section_scaffolding():
     kwargs = dict(DIRECT_PROMPT_KWARGS)
     kwargs.update({
-        "background_context": "背景" * 1000,
+        "group_notes_context": "备忘" * 1000,
         "context_summaries": "摘" * 1000,
         "recent_context": "注意：最近上下文有时间权重\n" + "近" * 3000,
         "reply_context": "引用" * 900,
@@ -511,52 +391,6 @@ def test_direct_total_budget_can_omit_background_section_scaffolding():
 
     assert rendered.char_count <= 2700
     assert rendered.total_truncated is True
-    assert rendered_section_by_key(rendered, "background_facts").rendered_char_count == 0
-    assert "## 与当前消息相关的群聊背景事实" not in rendered.text
+    assert rendered_section_by_key(rendered, "group_notes").rendered_char_count == 0
+    assert "## 本群持久备忘笔记" not in rendered.text
     assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
-
-
-def test_proactive_summary_budget_is_smaller_than_direct_summary_budget():
-    long_summary = "摘" * 1500
-    direct_kwargs = dict(DIRECT_PROMPT_KWARGS)
-    direct_kwargs["context_summaries"] = long_summary
-    proactive_kwargs = dict(PROACTIVE_PROMPT_KWARGS)
-    proactive_kwargs["context_summaries"] = long_summary
-
-    direct = prompt_service.render_prompt(prompt_service.build_direct_prompt_request(**direct_kwargs))
-    proactive = prompt_service.render_prompt(prompt_service.build_proactive_prompt_request(**proactive_kwargs))
-
-    direct_summary = rendered_section_by_key(direct, "summary_context")
-    proactive_summary = rendered_section_by_key(proactive, "summary_context")
-    assert direct_summary.budget_chars == 600
-    assert proactive_summary.budget_chars == 350
-    assert direct_summary.rendered_char_count == 600
-    assert proactive_summary.rendered_char_count == 350
-
-
-def test_proactive_recent_context_truncation_preserves_high_weight_prefix():
-    kwargs = dict(PROACTIVE_PROMPT_KWARGS)
-    kwargs["recent_context"] = "高权重：最新群友消息" + ("近" * 3600) + "低权重尾部旧话题"
-    request = prompt_service.build_proactive_prompt_request(**kwargs)
-
-    rendered = prompt_service.render_prompt(request)
-
-    recent = rendered_section_by_key(rendered, "recent_context")
-    assert recent.budget_chars == 1800
-    assert recent.truncated is True
-    assert recent.rendered_char_count == 1800
-    assert "高权重：最新群友消息" in rendered.text
-    assert "低权重尾部旧话题" not in rendered.text
-
-
-def test_proactive_prompt_keeps_silent_contract_once_when_sections_truncate():
-    kwargs = dict(PROACTIVE_PROMPT_KWARGS)
-    kwargs["context_summaries"] = "摘" * 1000
-    kwargs["recent_context"] = "近" * 5000
-    kwargs["persona"] = "人" * 2000
-
-    prompt = prompt_service.build_rendered_proactive_prompt(**kwargs).text
-
-    assert prompt.count("<SILENT>") == 1
-    assert prompt_service.TRUNCATION_SUFFIX in prompt
-    assert "空输出是正确的" not in prompt

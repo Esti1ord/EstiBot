@@ -30,10 +30,10 @@ def test_outer_segments_only_and_operand_mentions():
 
 
 def owner(tmp_path, group=101):
-    archive, service, repo, _ = setup(tmp_path, group)
+    archive, keyer, _ = setup(tmp_path, group)
     guards = []
-    tool = history_query.HistoryTools(archive, group, keyer=service.opaque_key,
-        excluded=repo.history_excluded_turn_keys, bot_id='999',
+    tool = history_query.HistoryTools(archive, group, keyer=keyer,
+        bot_id='999',
         source_observer=lambda path: guards.append(source_lifetime.file_watch(path)))
     return archive, tool, guards
 

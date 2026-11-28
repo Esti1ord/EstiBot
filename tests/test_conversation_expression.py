@@ -142,10 +142,6 @@ def test_name_entry_can_join_without_falsifying_address_and_still_can_silence():
 
 def test_name_entry_does_not_bypass_existing_opportunity_draw_or_enable_other_entries():
     from qq_hermes_bridge.conversation_candidate import build
-    state=build('participation',targets(),name_entry=True)
-    result,_,_,_=run([submit(proposal(addressed_to_me=False))],state=state,
-        opportunity=True,name_mention_gate=lambda addressed:False)
-    assert result.delivery.action=='silence' and result.reason=='speech_gate_opportunity'
     for stage,name in [('',True),('context',False)]:
         state=build(stage,targets(),name_entry=name)
         assert not state.allow_unaddressed

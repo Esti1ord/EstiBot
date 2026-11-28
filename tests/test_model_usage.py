@@ -36,7 +36,7 @@ def test_normalization_retains_cache_and_reasoning_without_content():
     assert native_chat.parse_turn(data).output_tokens == 100
 
 
-def test_daily_organization_usage_is_separate_and_counts_cache_and_cost(monkeypatch):
+def test_daily_report_usage_is_separate_and_counts_cache_and_cost(monkeypatch):
     monkeypatch.setenv("USAGE_TEST_KEY", "fake-key")
     def handler(request):
         body = json.loads(request.content)
@@ -45,12 +45,12 @@ def test_daily_organization_usage_is_separate_and_counts_cache_and_cost(monkeypa
         return httpx.Response(200, json=payload())
     model_client.run_openai_compatible_chat_completion("invented memory input",
         base_url="https://api.deepseek.com/v1", model="deepseek-flash", api_key_env="USAGE_TEST_KEY",
-        timeout=2, usage_purpose="memory_organization", max_output_tokens=16384, json_output=True,
+        timeout=2, usage_purpose="group_daily_report", max_output_tokens=16384, json_output=True,
         transport=httpx.MockTransport(handler))
     report = model_usage.report()
     assert report["calls"] == 1
-    assert report["by_purpose"]["memory_organization"]["cached_input_tokens"] == 800
-    assert report["by_purpose"]["memory_organization"]["costs"]["USD"]["estimated_cost"] > 0
+    assert report["by_purpose"]["group_daily_report"]["cached_input_tokens"] == 800
+    assert report["by_purpose"]["group_daily_report"]["costs"]["USD"]["estimated_cost"] > 0
 
 
 @pytest.mark.parametrize("usage", [
@@ -190,11 +190,11 @@ def test_plain_text_transport_including_injected_sync_client(monkeypatch, sync):
         result = model_client.run_openai_compatible_chat_completion("invented", base_url="https://api.deepseek.com/v1",
             model="deepseek-flash", api_key_env="USAGE_TEST_KEY", timeout=2,
             transport=None if sync else transport, client=client if sync else None,
-            usage_purpose="background_fact_extraction")
+            usage_purpose="context_summary")
     assert result["usage"]["cached_input_tokens"] == 800
     r = model_usage.report()
     assert r["calls"] == 1
-    assert r["by_purpose"]["background_fact_extraction"]["calls"] == 1
+    assert r["by_purpose"]["context_summary"]["calls"] == 1
 
 
 def test_vision_tokens_recorded_without_base64_or_image_references(monkeypatch, ledger):
@@ -272,7 +272,7 @@ def test_last_successful_models_ignore_failures_auxiliary_and_invalid_images(led
     add('failed-primary', 'direct_reply_agent', outcome='timeout')
     add('empty', 'direct_reply_agent', state='empty')
     add('polisher', 'draw_prompt')
-    add('summarizer', 'memory_organization')
+    add('summarizer', 'context_summary')
     add('worker', 'subagent')
     add('probe', 'test_endpoint')
     add('vision-backup', 'vision_ocr', phase='fallback')

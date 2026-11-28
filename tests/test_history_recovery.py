@@ -122,16 +122,6 @@ def test_admin_recovery_uses_archive_only_and_checks_existing_access(monkeypatch
     async def call(action, params, timeout):
         return response(message(), message(2, -50))
     monkeypatch.setattr(bridge.ONEBOT_REVERSE_WS, "call", call)
-    class Repo:
-        def history_excluded_turn_keys(self):
-            return frozenset()
-    class Service:
-        def repository_for_group(self, gid):
-            assert gid == 123
-            return Repo()
-        def opaque_key(self, *args):
-            return "invented"
-    monkeypatch.setattr(bridge, "episodic_memory_service_runtime", lambda: Service())
     def forbidden(*args, **kwargs):
         raise AssertionError("must not replay events or call models")
     monkeypatch.setattr(bridge, "process_onebot_event", forbidden)

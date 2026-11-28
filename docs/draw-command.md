@@ -20,7 +20,7 @@ loaded. An empty command can take inspiration from recent conversation or freely
 invent a scene.
 
 The model can finish immediately or make **one** read-only local lookup using
-`query_facts`, `search_history` or `query_history`, then finish the prompt. It
+`search_history` or `query_history`, then finish the prompt. It
 chooses whether/what to query; there is no topic-keyword routing or planning
 model. Quotes, context assembly, lookup and the maximum two model calls share
 the ten seconds after acknowledgment. Existing memory switches remain effective.

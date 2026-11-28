@@ -19,7 +19,7 @@ import time
 from zoneinfo import ZoneInfo
 
 from . import chat_archive, history_lexical, speaker_identity
-from .background_facts_extractor import contains_authentication_secret
+from .text_utils import contains_authentication_secret
 
 LOCAL_ZONE = ZoneInfo("Asia/Shanghai")
 PAGE_CHARS = 12000

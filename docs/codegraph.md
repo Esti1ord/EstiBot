@@ -17,12 +17,12 @@ qq_hermes_bridge/runtime.py
         |
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
+        +-- unified participation ----> atmosphere_observer.py / speech_exit_state.py
         +-- dialogue entry seam ------> dialogue_frame.py
-        +-- background memory --------> background_facts_*.py
-        +-- requested past events ----> episodic_recall.py -> existing episodic repository
+        +-- archive & notes memory ---> chat_archive.py / history_query.py / image_memory.py / admin_memory.py / memory_tools.py
         +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
         +-- local reply diagnostics --> reply_trace.py (opt-in, per-group rolling JSONL)
-        +-- direct/proactive policy --> conversation_state.py / proactive.py
+        +-- reply state --------------> conversation_state.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_scheduler.py
         +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / ocr_local_det_side_benchmark.py / ocr_local_two_tile_benchmark.py / runtime_stat_snapshot.py
         +-- search -------------------> search/runtime.py
@@ -118,11 +118,6 @@ group event
   -> per-group direct queue / coalescing
   -> immutable dialogue_frame entry snapshot
        final queued event + exact prompt/search text projections
-       private in-memory snapshot shared by planner observation and background query
-  -> background_facts_adapters.query_from_conversation_frame
-       frozen direct prompt projection + current participant + bounded recent topic
-       -> group-local SQLite retrieval; confidence/lifecycle/freshness >= 0.60 gate
-       -> optional untrusted bounded prompt section under an independent switch
   -> OCR wait if the route explicitly allows it
   -> SearchRuntime.resolve_subject + one typed search execution
   -> one immutable conversation/search/context snapshot
@@ -138,33 +133,17 @@ group event
   -> success-only feedback registration and context update
 ```
 
-## 3. Proactive flow
+## 3. Unified atmosphere participation flow
 
 ```text
 allowed group activity
-  -> proactive.py bounded heat/opening score
-  -> per-group queue and dequeue
-  -> immutable dialogue_frame entry snapshot
-       private in-memory snapshot built before dequeue suppression
-  -> background query from the same frame after dequeue/search eligibility
-       frozen current projection + current participant + bounded recent topic
-       -> group-local eligible facts or an empty fail-open bundle
-  -> cooldown and dequeue revalidation
-  -> one typed search execution when current facts require it
-       insufficient/conflicting evidence -> silence before model
-  -> configured reply strategy
-       reply_brief -> conversation_state proactive decision
-                      no insertion point -> silence before model
-       legacy -> frozen legacy speech decision
-  -> same prompt/style/session owners as direct
-  -> one live prompt
-  -> one model generation
-  -> naturalness / repetition / silence suppression
+  -> atmosphere_observer.py coalesced group observation
+  -> threshold check (per-group atmosphere.json or ATMOSPHERE_THRESHOLD)
+  -> speech_exit_state.py withdrawal check (real @ always resumes)
+  -> atmosphere_dispatch admits selected anchor into direct reply queue
+  -> shared answer_agent / controller pipeline -> speak or skip_reply
   -> one OneBot send at most
-  -> success-only context and feedback update
 ```
-
-Search capability never makes proactive speech more aggressive.
 
 ## 4. Search graph and trust boundary
 
@@ -192,16 +171,14 @@ system policy, style learning, model routing, or transport.
 | Concern | Canonical owner | Persistence |
 |---|---|---|
 | Base rules/default identity and group character | `base_persona.md`, group `persona.md`, `group_files.py` -> `persona_prompt.py` -> prompt compilers | tracked/admin-managed text; complete generation/editor snapshot |
-| Self-alias/statement ownership grounding | `speaker_identity.py` -> `prompt_service.py`; aliases from `proactive.normalize_name_triggers` | none; explicit group opt-in |
+| Self-alias/statement ownership grounding | `speaker_identity.py` -> `prompt_service.py`; aliases from `matching.normalize_name_triggers` | none; explicit group opt-in |
 | Current-turn focus projection | `dialogue_frame.py` -> `dialogue_focus.py` -> `prompt_service.py` | existing snapshot only; opt-in identity scope; no persistent thread inference |
 | Fixed evidence and realization discipline | `response_discipline.py` -> `prompt_service.py` | independent exact flags only; no runtime text, truth classifier or extra provider calls |
 | Prompt/message IR | `prompt_envelope.py` | none |
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
-| Background fact contracts/query adapters | `background_facts_contracts.py`, `background_facts_adapters.py` | none |
-| Automatic fact extraction/coordinator | `background_facts_extractor.py`, `background_facts_service.py`, `background_facts_runtime.py` | bounded process queues plus async text-provider calls |
-| Learned group facts | `background_facts_repository.py` | private `groups/<group_id>/background_facts.sqlite3` |
-| Background retrieval replay | `background_facts_replay.py` | tracked invented fixture only |
+| Archive & image retrieval | `chat_archive.py`, `history_query.py`, `image_memory.py`, `memory_tools.py` | private archive JSONL, rebuildable `history-index.sqlite3`, `image_observations.sqlite3` |
+| Explicit group notes | `admin_memory.py` -> prompt compilers & `save_memory_note` / `delete_memory_note` | private `groups/<group_id>/manual_memory.json` |
 | Naturalness/output guard | `model_output.py` | aggregate counters only |
 
 Precedence is:
@@ -222,8 +199,6 @@ authenticated admin request
   -> per-group serialized operation
        -> persona replace / reset
        -> manual memory list / add / strengthen / delete
-       -> background fact list / enable / disable / delete / subject delete
-       -> background fact index rebuild / private export / backup / reset
   -> content-safe DTO
   -> admin_view.py DOM text nodes only
 ```
@@ -238,7 +213,7 @@ Tracked repository
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,
-  per-group background-fact/episodic SQLite, runtime logs/stats
+  per-group manual_memory.json / image_observations.sqlite3, archive JSONL + history-index.sqlite3, runtime logs/stats
 
 Process memory
   queues, cooldowns, recent context, subject memory,
@@ -246,7 +221,6 @@ Process memory
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
-  asynchronous background fact extraction through the configured text route,
   configured search providers and optional public-page fetch
 ```
 
@@ -258,8 +232,7 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Prompt path: select the legacy `PROMPT_RENDERER`/`REPLY_STRATEGY` and restart
   the same user service.
 - Learning: independently disable group, user, session or feedback application.
-- Background facts: independently disable learning or prompt
-  consumption; retained per-group databases remain inert and need no migration.
+- Participation: set `ATMOSPHERE_SEND_ENABLED=false` or `ATMOSPHERE_OBSERVER_ENABLED=false` to restrict replies to direct triggers.
 - Persona/admin: restore a non-content snapshot or reset the exact scope.
 - Search: use the versioned search release drill; there is no runtime engine
   selector that silently resurrects deleted search code.

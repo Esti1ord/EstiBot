@@ -66,10 +66,8 @@ def test_group_knowledge_is_not_in_normal_prompts(tmp_path):
     (group_dir / "knowledge.md").write_text("## 热门足球社区\n- 虎扑足球：https://bbs.hupu.com/soccer", encoding="utf-8")
 
     direct_prompt = bridge.build_prompt(make_event(text="虎扑怎么看", group_id=1079839771), "虎扑怎么看")
-    proactive_prompt = bridge.build_proactive_prompt(make_event(text="聊足球", group_id=1079839771), ["topic:足球"])
 
     assert "虎扑足球" not in direct_prompt
-    assert "虎扑足球" not in proactive_prompt
 
 
 def test_missing_group_knowledge_uses_safe_fallback(tmp_path):
@@ -85,18 +83,14 @@ def test_missing_group_knowledge_uses_safe_fallback(tmp_path):
 def test_reply_prompts_require_low_bot_feeling_without_fake_human_claims():
     bridge = load_bridge_module()
 
-    prompts = [
-        bridge.build_prompt(make_event(text="你怎么看"), "你怎么看"),
-        bridge.build_proactive_prompt(make_event(text="Esti 评价一下"), ["name:Esti"]),
-    ]
+    prompt = bridge.build_prompt(make_event(text="你怎么看"), "你怎么看")
 
-    for prompt in prompts:
-        assert "基础规则与群角色的关系" in prompt
-        assert "自然" in prompt
-        assert "不冒充真人经历" in prompt
-        assert "标点风格强约束" not in prompt
-        assert "少用句号和逗号" not in prompt
-        assert "不要使用句号和引号" not in prompt
+    assert "基础规则与群角色的关系" in prompt
+    assert "自然" in prompt
+    assert "不冒充真人经历" in prompt
+    assert "标点风格强约束" not in prompt
+    assert "少用句号和逗号" not in prompt
+    assert "不要使用句号和引号" not in prompt
 
 
 def test_finalize_reply_preserves_punctuation_by_default():
@@ -119,14 +113,12 @@ def test_current_date_context_is_injected_into_reply_prompts():
     bridge = load_bridge_module()
 
     direct_prompt = bridge.build_prompt(make_event(text="昨晚欧冠谁赢了"), "昨晚欧冠谁赢了")
-    proactive_prompt = bridge.build_proactive_prompt(make_event(text="昨晚欧冠谁赢了"), ["topic:足球"])
 
-    for text in [direct_prompt, proactive_prompt]:
-        assert "当前时间" in text
-        assert "今天=" in text
-        assert "昨天=" in text
-        assert "联网搜索结果" not in text
-        assert "不要用去年" not in text
+    assert "当前时间" in direct_prompt
+    assert "今天=" in direct_prompt
+    assert "昨天=" in direct_prompt
+    assert "联网搜索结果" not in direct_prompt
+    assert "不要用去年" not in direct_prompt
 
 
 def test_normal_reply_prompts_do_not_inject_search_context():
@@ -138,32 +130,16 @@ def test_normal_reply_prompts_do_not_inject_search_context():
     assert "官方确认比赛延期" not in prompt
 
 
-
-def test_proactive_prompt_does_not_inject_search_context():
-    bridge = load_bridge_module()
-
-    prompt = bridge.build_proactive_prompt(make_event(text="这个最新转会瓜好像很真"), ["topic:足球"])
-
-    assert "联网搜索结果" not in prompt
-    assert "转会还未官宣" not in prompt
-
-
-def test_direct_and_proactive_prompts_use_bridge_owned_search_sections():
+def test_direct_prompt_uses_bridge_owned_search_sections():
     bridge = load_bridge_module()
 
     direct_prompt = bridge.build_prompt(make_event(text="这条最新比赛延期消息是真的吗"), "这条最新比赛延期消息是真的吗")
-    proactive_prompt = bridge.build_proactive_prompt(make_event(text="这个最新转会瓜好像很真"), ["topic:足球"])
 
     assert "\n外部证据\n" not in direct_prompt
-    assert "\n外部证据\n" not in proactive_prompt
     assert "skill/工具" not in direct_prompt
-    assert "skill/工具" not in proactive_prompt
-    assert "触发信号" not in proactive_prompt
-
-    for prompt in [direct_prompt, proactive_prompt]:
-        assert "联网搜索结果" not in prompt
-        assert "官方确认比赛延期" not in prompt
-        assert "转会还未官宣" not in prompt
+    assert "联网搜索结果" not in direct_prompt
+    assert "官方确认比赛延期" not in direct_prompt
+    assert "转会还未官宣" not in direct_prompt
 
 
 def test_jrrp_tool_sends_deterministic_once_per_day_without_extra_llm(monkeypatch, tmp_path):

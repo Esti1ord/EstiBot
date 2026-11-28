@@ -21,10 +21,8 @@ def bridge(monkeypatch):
     monkeypatch.setattr(module, "NATURALNESS_GUARD_ENABLED", False)
     monkeypatch.setattr(module, "current_date_context", lambda: "")
     monkeypatch.setattr(module, "normal_chat_persona_bundle_for_prompt", lambda *a: "")
-    monkeypatch.setattr(module, "background_fact_context_for_prompt", lambda *a, **kw: "")
     monkeypatch.setattr(module, "format_context_summaries", lambda *a: "")
     monkeypatch.setattr(module, "format_recent_context", lambda *a: "成员甲：可以用我的画笔")
-    monkeypatch.setattr(module, "format_proactive_recent_context", lambda *a: "成员甲：可以用我的画笔")
     monkeypatch.setattr(module, "log", lambda *a, **kw: None)
     monkeypatch.setattr(module, "emit_perf_stat", lambda *a, **kw: None)
     module._recent_messages.clear()
@@ -46,37 +44,33 @@ def event():
     }
 
 
-def build(bridge, route):
-    if route == "direct":
-        return bridge.build_prompt(event(), "小灯这次理解错了")
-    return bridge.build_proactive_prompt(event(), ["open_question"])
+def build(bridge):
+    return bridge.build_prompt(event(), "小灯这次理解错了")
 
 
-@pytest.mark.parametrize("route", ["direct", "proactive"])
 @pytest.mark.parametrize("renderer", ["legacy", "envelope", "social_v2"])
-def test_real_prompt_entry_late_binds_aliases_and_rolls_back_exactly(bridge, monkeypatch, route, renderer):
+def test_real_prompt_entry_late_binds_aliases_and_rolls_back_exactly(bridge, monkeypatch, renderer):
     monkeypatch.setattr(bridge, "PROMPT_RENDERER", renderer)
-    control = build(bridge, route)
+    control = build(bridge)
     assert "self_aliases" not in control
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", True)
-    treatment = build(bridge, route)
+    treatment = build(bridge)
     assert '"Lamp"' in treatment
     assert speaker_identity.ATTRIBUTION_RULE in treatment
     assert "可以用我的画笔" in treatment
-    assert treatment.count("<SILENT>") == (route == "proactive")
+    assert treatment.count("<SILENT>") == 0
     monkeypatch.setattr(bridge, "PROACTIVE_NAME_TRIGGERS", ["小舟", "小舟", "bot"])
-    changed = build(bridge, route)
+    changed = build(bridge)
     assert '"小舟"' in changed and '"Lamp"' not in changed
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", False)
-    restored = build(bridge, route)
+    restored = build(bridge)
     assert restored == control
     assert getattr(restored, "messages", ()) == getattr(control, "messages", ())
 
 
-@pytest.mark.parametrize("route", ["direct", "proactive"])
 @pytest.mark.parametrize("blocked", ["invalid_aliases"])
-def test_disabled_scope_and_malformed_data_preserve_control(bridge, monkeypatch, route, blocked):
-    control = build(bridge, route)
+def test_disabled_scope_and_malformed_data_preserve_control(bridge, monkeypatch, blocked):
+    control = build(bridge)
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", True)
     if blocked == "unlisted":
         monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_GROUP_IDS", frozenset())
@@ -84,7 +78,7 @@ def test_disabled_scope_and_malformed_data_preserve_control(bridge, monkeypatch,
         monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", set())
     else:
         monkeypatch.setattr(bridge, "PROACTIVE_NAME_TRIGGERS", ["broken\nalias"])
-    assert build(bridge, route) == control
+    assert build(bridge) == control
 
 
 def test_identity_adapter_never_uses_bool_as_group_or_truthy_enable(bridge, monkeypatch):

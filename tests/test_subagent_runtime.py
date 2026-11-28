@@ -138,19 +138,14 @@ def test_every_real_fallback_attempt_charged_and_worker_does_not_steal_parent_re
 
 
 def test_memory_permission_revocation_also_cancels_analysis_without_memory_tools(monkeypatch,tmp_path):
-    from types import SimpleNamespace
     bridge=setup(monkeypatch)
-    settings=SimpleNamespace(prompt_enabled=True,model_recall_enabled=True,permits=lambda gid:gid==GROUP)
-    monkeypatch.setattr(bridge,'EPISODIC_MEMORY_SETTINGS',settings)
-    episodes=SimpleNamespace(repository_for_group=lambda gid:SimpleNamespace(database_path=tmp_path/'episodes.sqlite3'))
-    facts=SimpleNamespace(repository_for_group=lambda gid:SimpleNamespace(database_path=tmp_path/'facts.sqlite3'))
-    monkeypatch.setattr(bridge,'episodic_memory_service_runtime',lambda:episodes)
-    monkeypatch.setattr(bridge,'background_fact_service_runtime',lambda:facts)
+    monkeypatch.setattr(bridge,'CHAT_ARCHIVE_CONFIG',bridge.chat_archive.config_from_values('true','jsonl',str(tmp_path/'archive'),'12000'))
+    monkeypatch.setattr(bridge,'GROUP_CONFIG_DIR',tmp_path/'groups')
     calls=[]
     async def complete(*a,**kw):
         calls.append(kw['config'].usage_purpose)
         if len(calls)==1:return delegation()
-        settings.prompt_enabled=False
+        monkeypatch.setattr(bridge,'CHAT_ARCHIVE_CONFIG',bridge.chat_archive.config_from_values('false','jsonl',str(tmp_path/'archive'),'12000'))
         return finish(['t1:e1'])
     monkeypatch.setattr(bridge.native_chat,'complete',complete)
     result,_=asyncio.run(bridge.generate_direct_agent_reply('synthetic',GROUP,make_at_event(message_id=51),{},'analysis'))

@@ -58,10 +58,7 @@ def test_image_storage_and_recent_sources_do_not_require_episode_permission(monk
     b = configure_native(monkeypatch)
     monkeypatch.setattr(b, "IMAGE_MEMORY_ENABLED", True)
     monkeypatch.setattr(b, "GROUP_CONFIG_DIR", tmp_path)
-    monkeypatch.setattr(b, "EPISODIC_MEMORY_SETTINGS", SimpleNamespace(
-        permits=lambda _: False, learning_active=lambda _: False))
-    monkeypatch.setattr(b, "episodic_memory_service_runtime", lambda: SimpleNamespace(
-        opaque_key=lambda gid, ns, mid: "a" * 64 if str(mid) == "11" else "b" * 64))
+    monkeypatch.setattr(b, "memory_opaque_key", lambda gid, ns, mid: "a" * 64 if str(mid) == "11" else "b" * 64)
     recent = [record(11, 222, "left")]
     monkeypatch.setattr(b, "recent_messages_for_group", lambda _: recent)
     assert b.image_memory_store(GROUP) is not None
@@ -119,10 +116,7 @@ def test_successful_observation_reused_without_episode_registration(monkeypatch,
     monkeypatch.setattr(b, "ocr_enabled_for_route", lambda _: True)
     monkeypatch.setattr(b, "cached_ocr_reference_result", lambda *a, **k: None)
     monkeypatch.setattr(b, "image_memory_store", lambda _: store)
-    monkeypatch.setattr(b, "EPISODIC_MEMORY_SETTINGS", replace(b.EPISODIC_MEMORY_SETTINGS,
-        all_groups=False, allowed_group_ids=frozenset()))
-    monkeypatch.setattr(b, "episodic_memory_service_runtime", lambda: SimpleNamespace(
-        opaque_key=lambda *args: "a" * 64))
+    monkeypatch.setattr(b, "memory_opaque_key", lambda *args: "a" * 64)
     original = [record(11, 222, "left")]
     monkeypatch.setattr(b, "recent_messages_for_group", lambda _: original)
     event = make_at_event(message_id=51, text="刚才那张是什么")

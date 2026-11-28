@@ -147,11 +147,12 @@ def test_runtime_reads_actual_local_snapshot(monkeypatch, tmp_path):
     from test_fun_runtime import setup_runtime
     b, event = setup_runtime(monkeypatch)
     group = event['group_id']
-    archive, service, repo, _ = setup(tmp_path, group)
+    archive, keyer, _ = setup(tmp_path, group)
     add(archive, '苹果 苹果 香蕉', group=group, mid=1)
     add(archive, '屏蔽内容', group=group, mid=2, user=33)
+    monkeypatch.setattr(b, 'CHAT_ARCHIVE_CONFIG', archive.config)
     monkeypatch.setattr(b, 'CHAT_ARCHIVE_SERVICE', archive)
-    monkeypatch.setattr(b, 'episodic_memory_service_runtime', lambda: service)
+    monkeypatch.setattr(b, 'memory_opaque_key', keyer)
     job = fun_commands.Job(event, 'wordcloud', 'today', 0)
     data = b.prepare_wordcloud(job, NOW, frozenset({33}))
     assert group_wordcloud.frequencies(data['texts']) == {'苹果': 2, '香蕉': 1}

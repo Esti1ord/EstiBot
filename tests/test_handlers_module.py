@@ -80,48 +80,6 @@ def test_command_action_returns_none_for_plain_chat():
     assert action is None
 
 
-def test_proactive_action_for_non_direct_reply_queues_when_threshold_met():
-    logs = []
-    queued_payloads = []
-    event = {"group_id": 123}
-    proactive = {"should_trigger": True, "score": 20.0, "reasons": ["message"]}
-
-    action = handlers.proactive_action_for_non_direct_reply(
-        event,
-        proactive=proactive,
-        group_id=123,
-        enqueue_reply_intent_fn=lambda group_id, payload: queued_payloads.append((group_id, payload)) or {"queued": True, "queue_size": 1},
-        log_fn=logs.append,
-    )
-
-    assert action == {"kind": "process_reply_intent", "group_id": 123, "intent": {"kind": "proactive"}}
-    assert queued_payloads == [(123, {"kind": "proactive", "event": event, "proactive": proactive})]
-    assert logs == []
-
-
-def test_proactive_action_reports_not_at_or_queue_failure():
-    skipped = handlers.proactive_action_for_non_direct_reply(
-        {"group_id": 123},
-        proactive={"should_trigger": False, "score": 3.0, "blocked": "cooldown"},
-        group_id=123,
-        enqueue_reply_intent_fn=lambda group_id, payload: {"queued": True},
-        log_fn=lambda event: None,
-    )
-    assert skipped == {"ok": True, "ignored": "not_at_me", "proactive_score": 3.0, "blocked": "cooldown"}
-
-    logs = []
-    failed = handlers.proactive_action_for_non_direct_reply(
-        {"group_id": 123},
-        proactive={"should_trigger": True, "score": 20.0},
-        group_id=123,
-        enqueue_reply_intent_fn=lambda group_id, payload: {"queued": False, "reason": "reply_queue_full", "queue_size": 3, "queue_limit": 3},
-        log_fn=logs.append,
-    )
-    assert failed["ignored"] == "reply_queue_full"
-    assert failed["score"] == 20.0
-    assert logs[0]["reason"] == "reply_queue_full"
-
-
 def test_direct_action_validates_unclear_cooldown_and_queue():
     event = {"group_id": 123, "user_id": 456}
 

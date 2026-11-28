@@ -18,7 +18,6 @@ class _ValueEnum(str, Enum):
 
 class ReplyRoute(_ValueEnum):
     DIRECT = "direct"
-    PROACTIVE = "proactive"
 
 
 class ReplyMode(_ValueEnum):
@@ -28,7 +27,6 @@ class ReplyMode(_ValueEnum):
     COMFORT = "comfort"
     CLARIFY = "clarify"
     DISAGREE = "disagree"
-    PROACTIVE = "proactive"
 
 
 class Addressee(_ValueEnum):
@@ -98,17 +96,6 @@ class DecisionReason(_ValueEnum):
     GROUP_TARGET = "group_target"
     UNKNOWN_TARGET = "unknown_target"
     SEARCH_UNCERTAIN = "search_uncertain"
-    PROACTIVE_INSERTION = "proactive_insertion"
-    PROACTIVE_NO_INSERTION = "proactive_no_insertion"
-    RECENT_BOT_PARTICIPATION = "recent_bot_participation"
-
-
-class SilenceReason(_ValueEnum):
-    NO_INSERTION_POINT = "no_insertion_point"
-    RECENT_BOT_PARTICIPATION = "recent_bot_participation"
-    SENSITIVE_CONTEXT = "sensitive_context"
-    UNCERTAIN_FACT = "uncertain_fact"
-    LOW_CONFIDENCE = "low_confidence"
 
 
 _TOPIC_SPACE_RE = re.compile(r"\s+")
@@ -261,8 +248,6 @@ class ConversationInput:
     explicit_group_address: bool = False
     ambiguous_intent: bool = False
     callback_signal: bool = False
-    proactive_candidate: bool = False
-    insertion_point: bool = False
     active_speaker_count: int = 1
     recent_bot_turn_count: int = 0
 
@@ -275,7 +260,6 @@ class ConversationInput:
         for name in (
             "quoted_sender_present", "quote_is_target", "reply_to_bot",
             "explicit_group_address", "ambiguous_intent", "callback_signal",
-            "proactive_candidate", "insertion_point",
         ):
             _bounded_bool(getattr(self, name), name)
         _bounded_int(self.active_speaker_count, "active speaker count", 32)
@@ -371,38 +355,26 @@ class ReplyBrief:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class SilenceDecision:
-    reason: SilenceReason
-    confidence: ConfidenceBand
-
-    def __post_init__(self) -> None:
-        _require_enum(self.reason, SilenceReason, "silence reason")
-        _require_enum(self.confidence, ConfidenceBand, "confidence")
-
-
 @dataclass(frozen=True, slots=True, repr=False)
 class ReplyDecision:
     state: ConversationState
-    brief: ReplyBrief | None
-    silence: SilenceDecision | None
+    brief: ReplyBrief
+    silence: None = None
 
     def __post_init__(self) -> None:
         if type(self.state) is not ConversationState:
             raise TypeError("state must be ConversationState")
-        if self.brief is not None and type(self.brief) is not ReplyBrief:
+        if type(self.brief) is not ReplyBrief:
             raise TypeError("brief must be ReplyBrief")
-        if self.silence is not None and type(self.silence) is not SilenceDecision:
-            raise TypeError("silence must be SilenceDecision")
-        if (self.brief is None) == (self.silence is None):
-            raise ValueError("decision must contain exactly one brief or silence")
+        if self.silence is not None:
+            raise TypeError("silence is not supported")
 
     def __repr__(self) -> str:
-        return f"ReplyDecision(send={self.brief is not None}, has_silence={self.silence is not None})"
+        return "ReplyDecision(send=True, has_silence=False)"
 
     @property
     def should_send(self) -> bool:
-        return self.brief is not None
+        return True
 
 
 def _derive_addressee(value: ConversationInput) -> tuple[Addressee, DecisionReason]:
@@ -515,61 +487,11 @@ def _direct_brief(value: ConversationInput, state: ConversationState) -> ReplyBr
 
 
 def resolve_reply(value: ConversationInput) -> ReplyDecision:
-    """Resolve direct and proactive paths through one deterministic owner."""
+    """Resolve direct reply social state and brief through one deterministic owner."""
     if type(value) is not ConversationInput:
         raise TypeError("conversation input must be ConversationInput")
     state = derive_conversation_state(value)
-    if value.route is ReplyRoute.DIRECT:
-        return ReplyDecision(state=state, brief=_direct_brief(value, state), silence=None)
-    if value.current.is_sensitive or value.current.is_hostile:
-        return ReplyDecision(
-            state=state,
-            brief=None,
-            silence=SilenceDecision(SilenceReason.SENSITIVE_CONTEXT, ConfidenceBand.HIGH),
-        )
-    if value.fact_mode is FactMode.UNCERTAIN:
-        return ReplyDecision(
-            state=state,
-            brief=None,
-            silence=SilenceDecision(SilenceReason.UNCERTAIN_FACT, ConfidenceBand.HIGH),
-        )
-    # One earlier bot line is ordinary continuity; repeated recent participation
-    # means Esti is already occupying the conversation and should not jump in.
-    if value.recent_bot_turn_count >= 2:
-        return ReplyDecision(
-            state=state,
-            brief=None,
-            silence=SilenceDecision(SilenceReason.RECENT_BOT_PARTICIPATION, ConfidenceBand.HIGH),
-        )
-    if not value.proactive_candidate or not value.insertion_point:
-        return ReplyDecision(
-            state=state,
-            brief=None,
-            silence=SilenceDecision(SilenceReason.NO_INSERTION_POINT, ConfidenceBand.HIGH),
-        )
-    if value.ambiguous_intent:
-        return ReplyDecision(
-            state=state,
-            brief=None,
-            silence=SilenceDecision(SilenceReason.LOW_CONFIDENCE, ConfidenceBand.MEDIUM),
-        )
-    addressee, target_reason = _derive_addressee(value)
-    stance = Stance.PLAYFUL if value.current.is_joke else (
-        Stance.EMPATHETIC if value.current.is_vent else Stance.NEUTRAL
-    )
-    brief = ReplyBrief(
-        mode=ReplyMode.PROACTIVE,
-        addressee=addressee,
-        topic=state.topic,
-        stance=stance,
-        detail=DetailLevel.FRAGMENT if value.current.is_joke else DetailLevel.ONE_SENTENCE,
-        social_risk=SocialRisk.LOW,
-        fact_mode=value.fact_mode,
-        continuity=state.continuity,
-        confidence=ConfidenceBand.HIGH,
-        reasons=(DecisionReason.PROACTIVE_INSERTION, target_reason),
-    )
-    return ReplyDecision(state=state, brief=brief, silence=None)
+    return ReplyDecision(state=state, brief=_direct_brief(value, state))
 
 
 _MODE_GUIDANCE = {
@@ -579,7 +501,6 @@ _MODE_GUIDANCE = {
     ReplyMode.COMFORT: "先接住情绪，温和回应",
     ReplyMode.CLARIFY: "只追问最关键的歧义",
     ReplyMode.DISAGREE: "直接表达不同看法，但别拱火",
-    ReplyMode.PROACTIVE: "像群友一样自然补一句",
 }
 _DETAIL_GUIDANCE = {
     DetailLevel.FRAGMENT: "用一个自然短句或短语",
@@ -617,9 +538,9 @@ def brief_diagnostics(decision: ReplyDecision) -> dict[str, object]:
         "addressee": decision.state.addressee.value,
         "continuity": decision.state.continuity.value,
         "emotional_temperature": decision.state.emotional_temperature.value,
-        "fact_mode": brief.fact_mode.value if brief else "none",
-        "confidence": brief.confidence.value if brief else decision.silence.confidence.value,
-        "reason_count": len(brief.reasons) if brief else 1,
+        "fact_mode": brief.fact_mode.value,
+        "confidence": brief.confidence.value,
+        "reason_count": len(brief.reasons),
         "active_speaker_count": decision.state.active_speaker_count,
         "recent_bot_turn_count": decision.state.recent_bot_turn_count,
         "question": decision.state.question,

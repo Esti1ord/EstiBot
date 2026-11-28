@@ -17,8 +17,10 @@ SCOPE = {**{tool['function']['name']: tool['function']['description'] for tool i
          'read_url':'所选原件的读取回执。', 'open_images':'图像理解所报告的内容。',
          'search_images':'图片描述和消息线索；此检索不返回可发送的原图。',
          'resend_draw':'本次检查的重发缓存状态与发送结果。',
-         'query_facts':'本群已存入的结构化记录。', 'search_history':'本群已归档的发言。',
-         'query_history':'本群该条归档消息。'}
+         'search_history':'本群已归档的发言。',
+         'query_history':'本群该条归档消息。',
+         'save_memory_note':'本群显式备忘笔记的保存回执。',
+         'delete_memory_note':'本群显式备忘笔记的删除回执。'}
 TOOL_PURPOSE = {'read_shared_message':'展开本轮转发目录中选中的 record，取得内层原话和作者。目录里的 message 是定位这份转发的消息编号。', 'resend_draw':'检查本群当前请求人的原图缓存，有原图就实际重发。是否仍可重发由此调用确定。归档检索不检查重发缓存。',
                 'search_images':'查询本群图片观察、配文和消息线索，返回检索材料；发送原图使用重发能力。',
                 'web_search':'从外部检索取得带 source 编号的索引条目。需核对原件时再调用 read_url。',

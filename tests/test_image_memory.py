@@ -78,34 +78,31 @@ def test_unsafe_paths_and_missing_read_do_not_create(store, tmp_path):
         store.put(("a" * 64,), "test", kind="basic")
 
 
-def test_search_images_tool_uses_fresh_eligibility(store):
+def test_search_images_tool_uses_fresh_eligibility(store, tmp_path):
+    from qq_hermes_bridge import chat_archive
     store.put(("a" * 64,), "天文图片", kind="basic", now=1000)
-    turns = [source()]
-    owner = memory_tools.MemoryTools(SimpleNamespace(history_sources=lambda **kw: tuple(turns)),
-                                    None, now=1001, image_store=store)
+    config = chat_archive.config_from_values("true", "jsonl", str(tmp_path / "archive"), "12000")
+    archive = chat_archive.ChatArchive(config)
+    assert archive.archive_inbound({
+        "post_type": "message", "message_type": "group", "group_id": 101,
+        "user_id": 22, "self_id": 999, "message_id": 1, "time": 1000,
+        "sender": {"nickname": "甲"}, "message": [{"type": "text", "data": {"text": "看图"}}],
+    }, bot_id=999) == "stored"
+    owner = memory_tools.MemoryTools(
+        config, 101,
+        keyer=lambda gid, ns, val: "a" * 64 if ns == "turn" else "speaker",
+        now=1001, image_store=store,
+    )
     action = {"action": "search_images", "query": "天文"}
     assert "天文图片" in owner.execute(action)
-    turns.clear()
+    assert archive.revoke_shared(101, "1") == "stored"
     assert "天文图片" not in owner.execute(action)
-
-
-def test_model_can_choose_image_search():
-    replies = iter(['{"action":"search_images","query":"猫"}', '{"action":"answer","sources":[1]}'])
-    async def decide(*args):
-        return next(replies)
-    async def execute(action):
-        assert action["action"] == "search_images"
-        return "机器观察：猫"
-    result = asyncio.run(memory_tools.recall("上次图片是什么", decide=decide, execute=execute))
-    assert "机器观察：猫" in result
 
 
 def test_runtime_binds_quote_and_persists_only_success(monkeypatch, store):
     import bridge as b
     monkeypatch.setattr(b, "IMAGE_MEMORY_ENABLED", True)
-    monkeypatch.setattr(b, "EPISODIC_MEMORY_SETTINGS", SimpleNamespace(learning_active=lambda gid: True))
-    monkeypatch.setattr(b, "episodic_memory_service_runtime", lambda: SimpleNamespace(
-        opaque_key=lambda gid, ns, mid: ("a" if str(mid) == "11" else "b") * 64))
+    monkeypatch.setattr(b, "memory_opaque_key", lambda gid, ns, mid: ("a" if str(mid) == "11" else "b") * 64)
     quoted = media.MediaRef(index=0, type="image", file_id="original")
     monkeypatch.setattr(b, "recent_message_by_id", lambda gid, mid: {"media_refs": [quoted]})
     event = {"message_type": "group", "group_id": 101, "message_id": 22,
@@ -127,7 +124,6 @@ def test_runtime_store_default_capacity_is_not_clamped_to_ocr_integer_limit(monk
     import bridge as b
     monkeypatch.setattr(b, "IMAGE_MEMORY_ENABLED", True)
     monkeypatch.setattr(b, "GROUP_CONFIG_DIR", tmp_path)
-    monkeypatch.setattr(b, "EPISODIC_MEMORY_SETTINGS", SimpleNamespace(permits=lambda gid: True))
     monkeypatch.delenv("IMAGE_MEMORY_MAX_BYTES", raising=False)
     assert b.image_memory_store(101).max_bytes == 32 * 1024 * 1024
 

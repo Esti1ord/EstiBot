@@ -72,7 +72,8 @@ def test_runtime_has_no_hermes_process_or_session_access():
     assert "subprocess" not in imported_modules
     # Local SQLite storage is authorized; offline publication/release helpers
     # may spawn git, but must not enter the runtime import closure.
-    assert PACKAGE_ROOT / "episodic_memory_repository.py" in runtime_sources
+    assert PACKAGE_ROOT / "history_query.py" in runtime_sources
+    assert PACKAGE_ROOT / "image_memory.py" in runtime_sources
     assert PACKAGE_ROOT / "language_mechanics_v4_fixture_publication.py" not in runtime_sources
     assert "HERMES_BIN" not in package_text
     assert "HERMES_HOME" not in package_text

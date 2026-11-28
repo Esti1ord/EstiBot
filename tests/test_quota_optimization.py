@@ -10,13 +10,11 @@ import pickle
 import pytest
 
 from qq_hermes_bridge import answer_tools, generation_service, model_routing, reply_actions
-from qq_hermes_bridge import memory_organization as mo, memory_assertions as ma, transcript_prompt as tp
+from qq_hermes_bridge import transcript_prompt as tp
 from qq_hermes_bridge.search import evidence_capsule as ec
 from qq_hermes_bridge.search.contracts import SearchTurn
 from test_admin_routes import load_bridge_module
 from test_dialogue_memory_context_repair import request
-from test_memory_assertions import assertion, batch
-from test_memory_organization import setup, add, coordinator
 from test_public_evidence_followup import capsule
 
 
@@ -54,7 +52,7 @@ def test_transcript_reuses_whole_existing_block_until_compaction_and_restores_it
 def test_changing_current_account_and_profiles_preserves_history_prefix():
     first = request(30000)
     second = replace(first, sections=tuple(replace(s, body="changed " + s.body)
-        if s.key in {"sender_profile", "mentioned_profiles", "related_profiles", "background_facts", "episodic_memory"}
+        if s.key in {"sender_profile", "mentioned_profiles", "related_profiles", "group_notes"}
         else s for s in first.sections))
     turns = (tp.TranscriptTurn("甲", "original", message_id="77"),)
     one = tp.render(first, turns, account_context="account one")
@@ -126,60 +124,6 @@ def test_deleted_or_evicted_evidence_not_available_for_local_expansion():
     assert json.loads(owner.read_evidence({"previous": 1, "source": 1}))["error"] == "unknown_previous"
 
 
-def test_model_aliases_restore_storage_ids_and_drop_only_unsupported_inferences(tmp_path):
-    service, archive, reader = setup(tmp_path)
-    add(archive)
-    prepared = reader.prepare(123)
-    a = assertion("n1", subject={"type": "account", "id": "u1", "label": "甲"},
-                  evidence=[{"source": "s1", "quote": "我在星河大学上学"}])
-    unsupported = assertion("n2", subject=a["subject"], kind="derived", evidence=[], premises=["n1"], rule_id="absent")
-    dependent = {**unsupported, "id": "n3", "premises": ["n2"]}
-    counts = Counter()
-    assert reader.apply(prepared, ma.encode(batch(a, unsupported, dependent)), observe=counts.update) == 1
-    stored = service.repository_for_group(123).query_assertions()[0]
-    assert stored["subject"]["id"] == prepared.sources[0]["author"]
-    assert stored["evidence"][0]["source"] == prepared.sources[0]["source"]
-    assert counts["unsupported_inferences"] == 2
-    with pytest.raises(ValueError, match="no supported"):
-        mo.normalize_model_batch(ma.encode(batch(unsupported)), prepared, service.repository_for_group(123).assertion_catalog())
-
-
-def test_assumptions_weaken_inference_without_repairing_fabricated_quotes(tmp_path):
-    service, archive, reader = setup(tmp_path)
-    add(archive)
-    prepared = reader.prepare(123)
-    a = assertion("n1", subject={"type": "account", "id": "u1", "label": "甲"},
-                  evidence=[{"source": "s1", "quote": "我在星河大学上学"}])
-    inferred = assertion("n2", subject=a["subject"], predicate="currently_in",
-                         object={"type": "place", "id": "city", "label": "武汉"}, kind="derived", evidence=[],
-                         premises=["n1"], rule_id="assumed", confidence={"score": .95, "basis": "假设仍在学校"})
-    raw = batch(a, inferred, rules=[{"id": "assumed", "description": "就学地点推测居住地", "assumptions": ["仍住学校附近"]}])
-    assert reader.apply(prepared, ma.encode(raw)) == 2
-    stored = service.repository_for_group(123).query_assertions()
-    assert next(v for v in stored if v["kind"] == "hypothesis")["confidence"]["score"] <= .75
-    raw["assertions"][0]["evidence"][0]["quote"] = "never said"
-    with pytest.raises(ValueError):
-        reader.apply(reader.prepare(123), ma.encode(raw))
-
-
-def test_invalid_batches_bisect_across_restart_and_identical_singleton_stops_spending(tmp_path):
-    service, archive, reader = setup(tmp_path)
-    for mid in range(8):
-        add(archive, mid=mid + 1)
-    seen = []
-    def bad(prompt, group):
-        seen.append(len(json.loads(prompt.split("\n资料：\n")[1])["sources"]))
-        return "invalid"
-    for i in range(7):
-        worker = coordinator(reader, bad, now=lambda i=i: 1800000000 + i * 301)
-        asyncio.run(worker.run_due())
-    assert seen == [8, 4, 2, 1, 1]
-    assert worker.health()["counts"]["blocked_batch"] == 1
-    repo = service.repository_for_group(123)
-    assert repo.organization_state()["checkpoint"] == ""
-    assert repo.organization_recovery("other day") == {"limit": 64, "blocked": ""}
-
-
 def test_auxiliary_model_only_inherits_transport_and_never_changes_answer_or_editor(monkeypatch):
     bridge = load_bridge_module()
     primary = {"model": "pro", "provider": "custom", "base_url": "https://api.example/v1", "api_key_env": "TEST_KEY"}
@@ -190,9 +134,9 @@ def test_auxiliary_model_only_inherits_transport_and_never_changes_answer_or_edi
     assert bridge.auxiliary_text_http_config_for_group(101) == {**primary, "model": "flash"}
     routes = []
     monkeypatch.setattr(bridge, "run_text_http_result", lambda *a, **kw: routes.append(kw["config"]) or {"ok": True, "text": "ok"})
-    for purpose in ("context_summary", "background_fact_extraction", "memory_organization", "direct_reply"):
+    for purpose in ("context_summary", "group_daily_report", "direct_reply"):
         bridge._generate_standard_text_result("invented", 101, purpose=purpose)
-    assert [c["model"] for c in routes] == ["flash", "flash", "flash", "pro"]
+    assert [c["model"] for c in routes] == ["flash", "flash", "pro"]
     monkeypatch.setattr(bridge, "AUXILIARY_MODEL_BASE_URL", "https://another.example/v1")
     assert bridge.auxiliary_text_http_config_for_group(101) is None  # No implicit primary key at another host.
     monkeypatch.setattr(bridge, "run_model_fallback_result", lambda *a, **kw: pytest.fail("background must not escalate price"))

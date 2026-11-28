@@ -15,7 +15,6 @@ def configured(monkeypatch):
     bridge = configure(monkeypatch)
     monkeypatch.setattr(bridge, 'PROACTIVE_NAME_TRIGGERS', ['Esti'])
     monkeypatch.setattr(bridge, 'PROACTIVE_NAME_TRIGGERS_BY_GROUP', {GROUP: ['Lamp', '小灯']})
-    monkeypatch.setattr(bridge, 'PROACTIVE_ENABLED', False)
     return bridge
 
 
@@ -51,15 +50,13 @@ def test_group_name_route_is_not_a_real_mention(monkeypatch, text, matched):
     assert bridge.is_at_me(value) and bridge.should_trigger_direct_reply(value)
 
 
-def test_group_aliases_reach_identity_transcript_and_score(monkeypatch):
+def test_group_aliases_reach_identity_transcript(monkeypatch):
     bridge = configured(monkeypatch)
     monkeypatch.setattr(bridge, 'SPEAKER_IDENTITY_PROMPT_ENABLED', True)
     assert bridge.speaker_identity_context_for_prompt(GROUP).aliases == ('Esti', 'Lamp', '小灯')
     assert bridge.speaker_identity_context_for_prompt(GROUP + 1).aliases == ('Esti',)
     prompt = bridge.build_prompt(event(), '@Lamp 你怎么看？')
     assert '"self_aliases": ["Esti", "Lamp", "小灯"]' in str(prompt).replace('\\"', '"')
-    assert 'name:Lamp' in bridge.proactive_message_score('Lamp在吗', GROUP)[1]
-    assert 'name:Lamp' not in bridge.proactive_message_score('Lamp在吗', GROUP + 1)[1]
 
 
 @pytest.mark.parametrize('speak', [True, False])

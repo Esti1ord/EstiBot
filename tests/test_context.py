@@ -202,7 +202,6 @@ def test_onebot_context_command_without_at_replies_directly(monkeypatch):
     bridge.BOT_QQ = "3975680980"
     bridge.ALLOWED_GROUP_IDS = {975688631}
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.PROACTIVE_ENABLED = False
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge.context_summaries_for_group(975688631).append("测试摘要")
@@ -314,7 +313,6 @@ def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
     bridge.BOT_QQ = "3975680980"
     bridge.ALLOWED_GROUP_IDS = {1079839771}
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.PROACTIVE_ENABLED = False
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
 

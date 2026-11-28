@@ -122,7 +122,6 @@ def test_actual_lifespan_and_transport_callback_stay_responsive_with_blocked_sto
     async def noop():
         pass
     monkeypatch.setattr(bridge, 'warm_local_ocr_runtime', noop)
-    monkeypatch.setattr(bridge, 'start_memory_organization', lambda: None)
     async def run():
         async with bridge.app_lifespan(bridge.app):
             try:

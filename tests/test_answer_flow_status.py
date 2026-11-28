@@ -11,7 +11,6 @@ from test_reply_actions import GROUP
 def test_admin_distinguishes_preferred_controller_from_legacy_fallback(monkeypatch):
     bridge = configure(monkeypatch)
     monkeypatch.setattr(bridge, "DIRECT_TURN_UNDERSTANDING_ENABLED", True)
-    monkeypatch.setattr(bridge, "SPEECH_EXPERIMENT_GROUP_IDS", None)
     monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "context")
     state = bridge.build_admin_state(GROUP)
     assert state["answer_flow"]["preferred_owner"] == "controller"

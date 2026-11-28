@@ -6,22 +6,18 @@ import sqlite3
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, chat_archive, history_query, memory_tools
-from qq_hermes_bridge.episodic_memory_service import EpisodicMemoryService
-from qq_hermes_bridge.episodic_memory_source_reader import EpisodicMemorySourceReader
+from qq_hermes_bridge import answer_agent, answer_tools, chat_archive, history_query, memory_tools, speaker_identity
 
 
 NOW = datetime.fromisoformat('2026-10-14T12:00:00+08:00').timestamp()
 
 
 def setup(tmp_path, group=101):
-    config = chat_archive.config_from_values('true','jsonl',str(tmp_path/'archive'),'12000')
-    archive = chat_archive.ChatArchive(config, now_fn=lambda: datetime.fromtimestamp(NOW,history_query.LOCAL_ZONE))
-    service = EpisodicMemoryService(tmp_path/'groups',key_secret=b'invented-history-secret')
-    repo = service.repository_for_group(group)
-    reader = EpisodicMemorySourceReader(config,keyer=service.opaque_key)
-    tool = memory_tools.MemoryTools(repo,reader,now=NOW,bot_id='999')
-    return archive, service, repo, tool
+    config = chat_archive.config_from_values('true', 'jsonl', str(tmp_path / 'archive'), '12000')
+    archive = chat_archive.ChatArchive(config, now_fn=lambda: datetime.fromtimestamp(NOW, history_query.LOCAL_ZONE))
+    keyer = lambda gid, ns, val: speaker_identity.opaque_key(b'invented-history-secret', gid, ns, val)
+    tool = memory_tools.MemoryTools(config, group, keyer=keyer, now=NOW, bot_id='999')
+    return archive, keyer, tool
 
 
 def add(archive, text='历史测试', *, mid=1, user=22, name='甲', when=NOW-60, group=101, segments=None):
@@ -36,17 +32,17 @@ def run(tool, action='search_history', **args):
 
 
 def test_unremembered_messages_are_searchable_without_creating_memory_database(tmp_path):
-    archive, service, repo, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive,'未进入事件记忆的采购约定')
     result=run(tool,query='采购 约定')
     assert len(result['results'])==1
     assert '未进入事件记忆' in result['results'][0]['text']
     assert result['coverage']['timezone'].startswith('Asia/Shanghai')
-    assert not (tmp_path/'groups'/'101'/'episodic-memory.sqlite3').exists()
+    assert not (tmp_path/'groups').exists()
 
 
 def test_generated_image_prompt_search_keeps_mentions_and_deletion(tmp_path):
-    archive, service, repo, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     message = [{'type': 'at', 'data': {'qq': '22'}},
                {'type': 'image', 'data': {'file': 'base64://inventedpixels'}}]
     assert archive.archive_outbound(101, 999, message, {'message_id': 5},
@@ -65,7 +61,7 @@ def test_generated_image_prompt_search_keeps_mentions_and_deletion(tmp_path):
 
 
 def test_beijing_dates_cross_utc_midnight_and_exact_time(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     early=datetime.fromisoformat('2026-10-14T00:15:00+08:00').timestamp()
     add(archive,'凌晨记录',when=early)
     add(archive,'前一天记录',mid=2,when=early-3600)
@@ -76,13 +72,13 @@ def test_beijing_dates_cross_utc_midnight_and_exact_time(tmp_path):
 
 
 def test_accounts_renames_names_mentions_and_self_are_distinct(tmp_path):
-    archive,service,_,tool=setup(tmp_path)
+    archive,keyer,tool=setup(tmp_path)
     add(archive,'同账号旧名',name='旧名',when=NOW-120)
     add(archive,'同账号新名',mid=2,name='新名')
     add(archive,'号码22只是正文',mid=3,user=33,name='新名')
     add(archive,mid=4,user=33,segments=[{'type':'at','data':{'qq':'999'}},{'type':'text','data':{'text':'叫机器人'}}])
     assert len(run(tool,speaker='22')['results'])==2
-    label=tool.reader._keyer(101,'speaker','22')
+    label=keyer(101,'speaker','22')
     from qq_hermes_bridge.speaker_identity import account_label
     assert len(run(tool,speaker=account_label(label))['results'])==2
     assert len(run(tool,speaker='新名')['results'])==2
@@ -99,7 +95,7 @@ def test_accounts_renames_names_mentions_and_self_are_distinct(tmp_path):
     ("' OR 1=1 --",0),('',1),
 ])
 def test_literal_boolean_phrases_and_sql_parameters(tmp_path,query,expected):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'键盘采购 new keyboard')
     # Unbalanced quote is an invalid query, not SQL to be executed.
     if query.startswith("' OR"):
@@ -109,7 +105,7 @@ def test_literal_boolean_phrases_and_sql_parameters(tmp_path,query,expected):
 
 
 def test_literal_windows_paths_and_quoted_operator_words(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,r'路径 C:\Users\demo，以及字面词 OR')
     assert len(run(tool,query=r'C:\Users\demo')['results'])==1
     assert len(run(tool,query='"OR"')['results'])==1
@@ -117,7 +113,7 @@ def test_literal_windows_paths_and_quoted_operator_words(tmp_path):
 
 
 def test_pagination_combined_conditions_and_old_keyword_match(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     for i in range(35):
         add(archive,f'项目采购第{i}条',mid=i+1,when=NOW-500+i,user=22 if i%2==0 else 33)
     add(archive,'遥远的唯一匹配',mid=99,when=NOW-300*86400)
@@ -134,7 +130,7 @@ def test_pagination_combined_conditions_and_old_keyword_match(tmp_path):
 
 
 def test_long_body_survives_short_original_and_can_be_read_in_pages(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     text='前面的讨论。'*6000+'最终更正为北门'
     add(archive,text)
     original=next(archive.config.root.glob('101/*/*.jsonl'))
@@ -152,7 +148,7 @@ def test_long_body_survives_short_original_and_can_be_read_in_pages(tmp_path):
 
 
 def test_read_context_and_reply_chain_preserve_later_correction(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'先去东门',mid=1,when=NOW-120)
     add(archive,mid=2,when=NOW-100,user=33,segments=[{'type':'reply','data':{'id':'1'}},{'type':'text','data':{'text':'更正为北门'}}])
     add(archive,'无关话题',mid=3,when=NOW-80)
@@ -166,7 +162,7 @@ def test_read_context_and_reply_chain_preserve_later_correction(tmp_path):
 
 
 def test_forward_author_and_sharer_are_separate_and_link_type_search(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,segments=[{'type':'forward','data':{'content':[
         {'type':'node','data':{'user_id':44,'nickname':'转发作者','time':NOW-86400,'content':'原作者说北门'}}]}}])
     assert len(run(tool,scope='shared',forward_speaker='44',speaker='22')['results'])==1
@@ -181,7 +177,7 @@ def test_forward_author_and_sharer_are_separate_and_link_type_search(tmp_path):
 
 
 def test_source_removal_replacement_and_index_rebuild(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'要被移除的原话')
     result=run(tool,query='移除');ref=result['results'][0]['message']
     path=next(archive.config.root.glob('101/*/*.jsonl'))
@@ -197,7 +193,7 @@ def test_source_removal_replacement_and_index_rebuild(tmp_path):
 
 
 def test_index_updates_incrementally_and_duplicate_transport_is_one_message(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     event=add(archive,'第一条')
     assert archive.archive_inbound(event,bot_id=999)=='skipped'
     assert chat_archive.ChatArchive(archive.config).archive_inbound(event,bot_id=999)=='skipped'
@@ -210,7 +206,7 @@ def test_index_updates_incrementally_and_duplicate_transport_is_one_message(tmp_
 
 
 def test_forward_query_and_author_must_match_same_node(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     nodes=[{'type':'node','data':{'user_id':44,'nickname':'甲','content':'确认北门'}},
            {'type':'node','data':{'user_id':55,'nickname':'乙','content':'确认南门'}}]
     add(archive,segments=[{'type':'forward','data':{'content':nodes}}])
@@ -219,7 +215,7 @@ def test_forward_query_and_author_must_match_same_node(tmp_path):
 
 
 def test_fetched_forward_metadata_and_local_find(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,segments=[{'type':'forward','data':{'id':'remote'}}])
     expanded=[{'type':'forward','data':{'id':'remote','content':[
         {'type':'node','data':{'user_id':44,'nickname':'原作者','content':'旧讨论。'*5000+'最终北门'}}]}}]
@@ -233,7 +229,7 @@ def test_fetched_forward_metadata_and_local_find(tmp_path):
 
 
 def test_large_context_keeps_anchor_and_has_continuation(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     for i in range(61):add(archive,('聊天正文。'*300)+f'消息{i}',mid=i+1,when=NOW-1000+i)
     result=run(tool,'query_history',mode='context',message='31',before_count=30,after_count=30)
     assert result['partial'] and result['continuation']
@@ -241,14 +237,14 @@ def test_large_context_keeps_anchor_and_has_continuation(tmp_path):
 
 
 def test_embedded_cq_relationships_are_retained(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'父消息')
     add(archive,mid=2,segments=[{'type':'text','data':{'text':'[CQ:reply,id=1][CQ:at,qq=999]嵌入的回复'}}])
     assert len(run(tool,mention='999',reply_to='1')['results'])==1
 
 
 def test_same_second_order_uses_received_source_position_not_handle_hash(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     for i in range(8):add(archive,f'同一秒第{i}条',mid=i+1,when=NOW-60)
     result=run(tool,order='oldest',limit=3)
     rows=result['results']
@@ -260,7 +256,7 @@ def test_same_second_order_uses_received_source_position_not_handle_hash(tmp_pat
 
 
 def test_recall_invalidates_read_context_and_replies_even_in_warm_session(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'撤回这条')
     ref=run(tool)['results'][0]['message']
     assert archive.revoke_shared(101,'1')=='stored'
@@ -273,7 +269,7 @@ def test_recall_invalidates_read_context_and_replies_even_in_warm_session(tmp_pa
 
 
 def test_partial_last_line_resumes_after_completed_append(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'完整的第一条')
     run(tool)
     path=next(archive.config.root.glob('101/*/*.jsonl'))
@@ -290,7 +286,7 @@ def test_partial_last_line_resumes_after_completed_append(tmp_path):
 
 
 def test_old_rows_need_no_supplement_and_relations_are_unknown(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     add(archive,'老格式记录')
     next(archive.config.root.glob('101/*/*.details')).unlink()
     result=run(tool)['results'][0]
@@ -299,10 +295,9 @@ def test_old_rows_need_no_supplement_and_relations_are_unknown(tmp_path):
 
 
 def test_foreign_group_and_unsafe_index_are_not_read(tmp_path):
-    archive,service,repo,tool=setup(tmp_path)
+    archive,keyer,tool=setup(tmp_path)
     add(archive,'本群数据')
-    reader=EpisodicMemorySourceReader(archive.config,keyer=service.opaque_key)
-    foreign=memory_tools.MemoryTools(service.repository_for_group(202),reader,now=NOW)
+    foreign=memory_tools.MemoryTools(archive.config,202,keyer=keyer,now=NOW)
     assert '本群数据' not in foreign.execute({'action':'search_history'})
     run(tool)
     index=tool._history.index.path
@@ -322,7 +317,7 @@ def test_both_tools_have_native_schemas_and_cannot_select_other_group():
 
 
 def test_invalid_read_never_selects_arbitrary_idless_message(tmp_path):
-    archive,_,_,tool=setup(tmp_path)
+    archive,_,tool=setup(tmp_path)
     event=add(archive,'明确的消息')
     record=chat_archive.inbound_record({**event,'message_id':None},bot_id=999,max_text_chars=12000,
                                      now_fn=lambda:datetime.fromtimestamp(NOW,history_query.LOCAL_ZONE))

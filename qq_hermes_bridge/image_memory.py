@@ -10,7 +10,7 @@ import sqlite3
 import stat
 import time
 
-from .background_facts_extractor import contains_authentication_secret
+from .text_utils import contains_authentication_secret
 
 
 def clean(text: str, limit: int) -> str:

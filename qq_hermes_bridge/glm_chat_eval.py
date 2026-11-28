@@ -78,7 +78,7 @@ def prepare(suite, case, *, stage='context', source_focus=False, turn_record=Fal
         nick=accounts.names[uid], user_id=int(uid), mentioned_labels='、'.join(accounts.describe(i) for i in mention_ids), user_text=case['current'],
         person_profile='', mentioned_profiles='', related_profiles='', persona=suite['personas'][case['persona']],
         max_prompt_chars=48000, style_hint='', media_context=(json.dumps({'images': case['images']}, ensure_ascii=False)
-        if case.get('images') else ''), episodic_context='', total_budget_chars=48000,
+        if case.get('images') else ''), group_notes_context='', total_budget_chars=48000,
         direct_prompt_profile='fast')
     req = replace(req, turn_focus=dialogue_focus.TurnFocus('p1', case['current'], '', ''))
     if quoted:
@@ -160,7 +160,7 @@ class LocalTools:
                 self.actions.results[key] = json.dumps({'status': 'sent',
                     'message_id': self.external(text), 'text': text}, ensure_ascii=False)
             value = json.loads(self.actions.results[key])
-        elif name in {'search_history', 'query_history', 'recall_events', 'query_facts', 'read_episode'}:
+        elif name in {'search_history', 'query_history'}:
             records = self.case.get('archive', [])
             if name == 'search_history':
                 who = args.get('speaker', '')
@@ -169,8 +169,6 @@ class LocalTools:
                 records = [r for r in records if not terms or any(term in r['text'] for term in terms)]
             elif name == 'query_history':
                 records = [r for r in records if r['message_id'] == args.get('message')]
-            else:
-                records = []  # No fabricated summaries masquerading as originals.
             value = {'status': 'ok', 'messages': [{'message': r['message_id'],
                 'author': self.prepared.accounts.label(r['user_id']), 'text': r['text']} for r in records], 'complete': True}
         elif name == 'web_search' and mode == 'search':

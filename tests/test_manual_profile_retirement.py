@@ -24,8 +24,7 @@ def test_all_live_renderers_ignore_old_files_and_keep_automatic_memory(monkeypat
     monkeypatch.setattr(bridge, 'PROMPT_RENDERER', renderer)
     monkeypatch.setattr(bridge, 'DIRECT_PROMPT_PROFILE', 'rich')
     monkeypatch.setattr(bridge, 'normal_chat_persona_bundle_for_prompt', lambda gid: '保留的管理员角色')
-    monkeypatch.setattr(bridge, 'background_fact_context_for_prompt', lambda *a, **kw: 'AI_MEMORY_CURRENT')
-    monkeypatch.setattr(bridge, 'episodic_context_for_prompt', lambda *a, **kw: '')
+    monkeypatch.setattr(bridge, 'group_notes_for_prompt', lambda *a, **kw: 'AI_MEMORY_CURRENT')
     read = Path.read_text
     def guard(path, *args, **kwargs):
         if path in {old, local}:
@@ -38,8 +37,8 @@ def test_all_live_renderers_ignore_old_files_and_keep_automatic_memory(monkeypat
     assert '保留的管理员角色' in prompt and 'AI_MEMORY_CURRENT' in prompt
     assert 'LEGACY_PROFILE_POISON' not in prompt and '过时称呼' not in prompt
     assert all(title not in prompt for title in ('提问者资料', '被提及成员背景', '相关群友资料'))
-    # Removing the automatic result must not resurrect the handwritten source.
-    monkeypatch.setattr(bridge, 'background_fact_context_for_prompt', lambda *a, **kw: '')
+    # Removing the explicit note result must not resurrect the handwritten source.
+    monkeypatch.setattr(bridge, 'group_notes_for_prompt', lambda *a, **kw: '')
     after = bridge.build_prompt(event, '小明在武汉怎么样')
     assert 'AI_MEMORY_CURRENT' not in after and 'LEGACY_PROFILE_POISON' not in after
     assert read(old) == poison and read(local) == poison

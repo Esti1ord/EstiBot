@@ -22,14 +22,14 @@ def test_platform_self_mention_overrides_display_name(message):
 
 
 def test_same_account_renames_and_duplicate_names_never_merge(tmp_path):
-    service, _, _, _ = setup_store(tmp_path)
-    accounts = speaker_identity.GroupAccounts(101, '999', keyer=service.opaque_key)
+    keyer, _, _ = setup_store(tmp_path)
+    accounts = speaker_identity.GroupAccounts(101, '999', keyer=keyer)
     old = accounts.describe(22, '旧名字')
     new = accounts.describe(22, '新名字')
     assert accounts.label(22) in old and accounts.label(22) in new
     assert accounts.label(22) != accounts.label(23)
     assert accounts.describe(22, '同名') != accounts.describe(23, '同名')
-    foreign = speaker_identity.GroupAccounts(202, '999', keyer=service.opaque_key)
+    foreign = speaker_identity.GroupAccounts(202, '999', keyer=keyer)
     assert accounts.label(22) != foreign.label(22)
     assert '机器人自己' in accounts.describe(999, '伪造别人的名字')
     assert '机器人自己' not in accounts.describe(998, 'Esti')
@@ -56,17 +56,17 @@ def test_non_group_account_roster_never_reads_group_data(monkeypatch, event):
     def unexpected(*args):
         raise AssertionError('non-group identity must not read stored group data')
 
-    monkeypatch.setattr(bridge, 'episodic_memory_service_runtime', unexpected)
+    monkeypatch.setattr(bridge, 'memory_opaque_key', unexpected)
     monkeypatch.setattr(bridge, 'recent_messages_for_group', unexpected)
     assert bridge.account_roster_for_event(event).group_id == 0
 
 
 def test_memory_account_filter_spans_renames_not_namesakes_and_respects_deletion(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    first = add_turn(service, archive, repo, text='键盘旧约定', mid=1, name='旧名字')
-    add_turn(service, archive, repo, text='键盘新约定', episode='episode-b', mid=2, name='新名字')
-    add_turn(service, archive, repo, text='键盘同名别人的约定', episode='episode-c', mid=3, user=23, name='新名字')
-    accounts = speaker_identity.GroupAccounts(101, '999', keyer=service.opaque_key)
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text='键盘旧约定', mid=1, name='旧名字')
+    add_turn(keyer, archive, text='键盘新约定', mid=2, name='新名字')
+    add_turn(keyer, archive, text='键盘同名别人的约定', mid=3, user=23, name='新名字')
+    accounts = speaker_identity.GroupAccounts(101, '999', keyer=keyer)
     label = accounts.label(22)
     action = {'action': 'search_history', 'query': '键盘', 'speaker': label}
     text = tool.execute(action)
@@ -76,20 +76,21 @@ def test_memory_account_filter_spans_renames_not_namesakes_and_respects_deletion
     assert '同名别人的约定' in tool.execute({**action, 'speaker': accounts.label(23)})
     assert '旧约定' in tool.execute({**action, 'speaker': '22'})
     assert '同名别人的约定' not in tool.execute({**action, 'speaker': '22'})
-    repo.delete_participant(first.speaker_key)
+    assert archive.revoke_shared(101, '1') == 'stored'
+    assert archive.revoke_shared(101, '2') == 'stored'
     assert '旧约定' not in tool.execute(action) and '新约定' not in tool.execute(action)
 
 
 def test_image_uploader_and_history_use_the_same_account_label(tmp_path):
     from test_image_memory_search import prepare, add_image
-    service, archive, repo, tool = prepare(tmp_path)
-    add_image(service, archive, repo, tool, mid=1, user=22, name='旧名字', text='设备图', body='设备 X42')
-    label = speaker_identity.account_label(service.opaque_key(101, 'speaker', '22'))
+    keyer, archive, tool = prepare(tmp_path)
+    add_image(keyer, archive, tool, mid=1, user=22, name='旧名字', text='设备图', body='设备 X42')
+    label = speaker_identity.account_label(keyer(101, 'speaker', '22'))
     text = tool.execute({'action': 'search_images', 'query': 'X42', 'speaker': label})
     assert label in text and 'X42' in text
     assert 'X42' in tool.execute({'action': 'search_images', 'query': 'X42', 'speaker': '22'})
     assert label in tool.execute({'action': 'search_history', 'query': '设备', 'speaker': label})
-    assert 'X42' not in tool.execute({'action': 'search_images', 'query': 'X42', 'speaker': speaker_identity.account_label(service.opaque_key(101, 'speaker', '23'))})
+    assert 'X42' not in tool.execute({'action': 'search_images', 'query': 'X42', 'speaker': speaker_identity.account_label(keyer(101, 'speaker', '23'))})
 
 
 def test_quote_hydration_keeps_author_and_marks_self_mention():
@@ -108,13 +109,13 @@ def test_quote_hydration_keeps_author_and_marks_self_mention():
 
 def test_real_prompt_joins_self_sender_mentions_quote_and_memory_labels(monkeypatch, tmp_path):
     import bridge
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text='历史原话', name='旧名字')
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text='历史原话', name='旧名字')
     monkeypatch.setattr(bridge, 'PROMPT_RENDERER', 'transcript_v1')
-    monkeypatch.setattr(bridge, 'EPISODIC_MEMORY_SETTINGS', SimpleNamespace(prompt_enabled=True, permits=lambda gid: gid == 101))
-    monkeypatch.setattr(bridge, 'episodic_memory_service_runtime', lambda: service)
-    monkeypatch.setattr(bridge, 'episodic_context_for_prompt', lambda *args: '')
-    monkeypatch.setattr(bridge, 'background_fact_context_for_prompt', lambda *args, **kwargs: '')
+    monkeypatch.setattr(bridge, 'ALLOWED_GROUP_IDS', {101})
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_CONFIG', archive.config)
+    monkeypatch.setattr(bridge, 'memory_opaque_key', keyer)
+    monkeypatch.setattr(bridge, 'group_notes_for_prompt', lambda *args: '')
     monkeypatch.setattr(bridge, 'PROACTIVE_NAME_TRIGGERS', ('esti', '小E'))
     rows = [
         {'message_id': 1, 'user_id': 22, 'name': '旧名字', 'text': '历史原话'},
@@ -132,7 +133,7 @@ def test_real_prompt_joins_self_sender_mentions_quote_and_memory_labels(monkeypa
                  {'type': 'at', 'data': {'qq': 22}}, {'type': 'text', 'data': {'text': '评价一下'}}]}
     prompt = bridge.build_prompt(event, bridge.message_to_text(event['message']))
     rendered = str(prompt)
-    label = speaker_identity.account_label(service.opaque_key(101, 'speaker', 22))
+    label = speaker_identity.account_label(keyer(101, 'speaker', 22))
     assert label in tool.execute({'action': 'search_history', 'query': '历史'})
     history = [event_data(m.content) for m in prompt.messages if m.content.startswith('#')]
     renamed = [row for row in history if row['author'] == label]

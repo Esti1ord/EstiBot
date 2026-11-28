@@ -22,7 +22,6 @@ def configure(monkeypatch):
     monkeypatch.setattr(bridge, "datetime", FixedDateTime)
     monkeypatch.setattr(bridge, "CONVERSATION_CONTROLLER_ENABLED", True)
     monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "")
-    monkeypatch.setattr(bridge, "SPEECH_GATE_ENABLED", False)
     monkeypatch.setattr(bridge, "DIRECT_TURN_UNDERSTANDING_ENABLED", False)
     return bridge
 

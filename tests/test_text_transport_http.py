@@ -105,7 +105,7 @@ def test_strict_http_missing_primary_and_fallback_config_fail_safely(monkeypatch
     assert direct == {"ok": False, "text": "", "reason": "http_config_missing"}
 
 
-def test_strict_http_direct_proactive_and_summary_paths_use_http(monkeypatch):
+def test_strict_http_direct_and_summary_paths_use_http(monkeypatch):
     bridge = load_bridge_module()
     configure_http_routes(bridge)
     purposes = []
@@ -115,21 +115,16 @@ def test_strict_http_direct_proactive_and_summary_paths_use_http(monkeypatch):
         return {"ok": True, "text": "safe http answer", "reason": ""}
 
     monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
-    monkeypatch.setattr(bridge, "build_proactive_prompt", lambda *_args, **_kwargs: "proactive prompt")
-    monkeypatch.setattr(bridge, "_proactive_output_should_suppress", lambda _text: False)
-    monkeypatch.setattr(bridge, "_proactive_output_repeats_recent_bot_wording", lambda *_args: False)
 
     direct = bridge.generate_direct_text_result("direct prompt", group_id=1079839771)
-    proactive = bridge.run_proactive_reply({"group_id": 1079839771}, ["topic"])
     summary = bridge.summarize_context_messages(
         1079839771,
         [{"name": "tester", "text": "message"}],
     )
 
     assert direct["text"] == "safe http answer"
-    assert proactive == "safe http answer"
     assert summary == "safe http answer"
-    assert purposes == ["direct_reply", "proactive_reply", "context_summary"]
+    assert purposes == ["direct_reply", "context_summary"]
 
 
 def test_active_generation_callers_use_neutral_apis(monkeypatch):
@@ -142,29 +137,17 @@ def test_active_generation_callers_use_neutral_apis(monkeypatch):
     )
     monkeypatch.setattr(
         bridge,
-        "generate_text_raw",
-        lambda prompt, group_id=None, **kwargs: calls.append(("raw", prompt, group_id, kwargs)) or "proactive answer",
-    )
-    monkeypatch.setattr(
-        bridge,
         "generate_text",
         lambda prompt, group_id=None, **kwargs: calls.append(("text", prompt, group_id, kwargs)) or "summary answer",
     )
-    monkeypatch.setattr(bridge, "build_proactive_prompt", lambda *_args, **_kwargs: "proactive prompt")
-    monkeypatch.setattr(bridge, "_proactive_output_should_suppress", lambda _text: False)
-    monkeypatch.setattr(bridge, "_proactive_output_repeats_recent_bot_wording", lambda *_args: False)
 
     direct = bridge.generate_direct_reply("direct prompt", group_id=1079839771)
-    proactive = bridge.run_proactive_reply({"group_id": 1079839771}, ["topic"])
     summary = bridge.summarize_context_messages(1079839771, [{"name": "tester", "text": "message"}])
 
     assert direct["reply"] == "direct answer"
-    assert proactive == "proactive answer"
     assert summary == "summary answer"
-    assert [call[0] for call in calls] == ["direct", "raw", "text"]
-    assert calls[1][3]["purpose"] == "proactive_reply"
-    assert calls[1][3]["use_context"] is False
-    assert calls[2][3]["purpose"] == "context_summary"
+    assert [call[0] for call in calls] == ["direct", "text"]
+    assert calls[1][3]["purpose"] == "context_summary"
 
 
 def test_generate_text_result_routes_neutral_profiles(monkeypatch):

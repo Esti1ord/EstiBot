@@ -1,11 +1,25 @@
 from qq_hermes_bridge import chat_archive
-from test_memory_tools import setup_store, add_turn
+
+
+def _setup_archive(tmp_path):
+    config = chat_archive.config_from_values("true", "jsonl", str(tmp_path / "archives"), "12000")
+    archive = chat_archive.ChatArchive(config)
+    event = {
+        "post_type": "message",
+        "message_type": "group",
+        "group_id": 101,
+        "user_id": 222,
+        "message_id": "m1",
+        "time": 1700000000,
+        "sender": {"nickname": "甲"},
+        "message": "明天确认键盘",
+    }
+    assert archive.archive_inbound(event, bot_id="999") == "stored"
+    return config
 
 
 def test_completed_migration_backup_is_not_read_twice_or_rejected(tmp_path):
-    service, archive, repo, owner = setup_store(tmp_path)
-    add_turn(service, archive, repo)
-    config = owner.reader._config
+    config = _setup_archive(tmp_path)
     daily = next((config.root / "101").glob("*/*.jsonl"))
     backup = daily.parent / "messages.pre-daily.jsonl"
     backup.write_bytes(daily.read_bytes())
@@ -17,9 +31,7 @@ def test_completed_migration_backup_is_not_read_twice_or_rejected(tmp_path):
 
 
 def test_unknown_jsonl_file_still_blocks_unsafe_inventory(tmp_path):
-    service, archive, repo, owner = setup_store(tmp_path)
-    add_turn(service, archive, repo)
-    config = owner.reader._config
+    config = _setup_archive(tmp_path)
     daily = next((config.root / "101").glob("*/*.jsonl"))
     unexpected = daily.parent / "unknown.jsonl"
     unexpected.write_bytes(b"{}\n")

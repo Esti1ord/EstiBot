@@ -248,14 +248,6 @@ def test_candidate_replaces_old_protocol_but_disabled_loop_stays_legacy():
     assert cc.POLICY not in str(seen)
 
 
-def test_opportunity_and_name_gate_keep_original_admission_owner():
-    admitted = []
-    result, seen, _, _ = run([READ, submit(plan(addressed_to_me=False))], opportunity=True,
-        name_mention_gate=lambda value: admitted.append(value) or False)
-    assert admitted == [False] and result.reason == "speech_gate_opportunity"
-    assert result.delivery.action == "silence" and len(seen) == 2
-
-
 def test_opt_out_uses_existing_callback():
     state = cc.Controller(targets(), opt_out_enabled=True)
     committed = []

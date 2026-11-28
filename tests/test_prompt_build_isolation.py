@@ -20,13 +20,13 @@ def test_slow_context_read_does_not_stall_loop_or_use_revoked_material(monkeypat
     monkeypatch.setattr(bridge, "PROMPT_BUILD_TIMEOUT_SECONDS", .04 if outcome == "timeout" else 2)
     entered_db, release = threading.Event(), threading.Event()
     loop_thread = threading.get_ident()
-    original = bridge.background_fact_context_for_prompt
+    original = bridge.group_notes_for_prompt
     def slow(*args, **kwargs):
         assert threading.get_ident() != loop_thread
         entered_db.set()
         assert release.wait(3)
         return original(*args, **kwargs)
-    monkeypatch.setattr(bridge, "background_fact_context_for_prompt", slow)
+    monkeypatch.setattr(bridge, "group_notes_for_prompt", slow)
     seen, sent = [], []
     replies = iter([submit(), turn("虚构回答。")])
     async def complete(*args, **kwargs):

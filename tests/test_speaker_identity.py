@@ -15,10 +15,6 @@ DIRECT = dict(
     mentioned_profiles="", related_profiles="", persona="",
     max_prompt_chars=3500, style_hint="自然回应",
 )
-PROACTIVE = dict(
-    group_id=101, date_context="", context_summaries="", recent_context="",
-    persona="", reasons=[],
-)
 ALIASES = ("Esti", "Lamp", "小灯")
 
 
@@ -68,9 +64,6 @@ BUILDERS = (
     (commands.build_rendered_chat_prompt, DIRECT, 0),
     (prompt_service.build_rendered_chat_envelope, DIRECT, 0),
     (prompt_service.build_rendered_chat_social_v2, DIRECT, 0),
-    (commands.build_rendered_proactive_prompt, PROACTIVE, 1),
-    (prompt_service.build_rendered_proactive_envelope, PROACTIVE, 1),
-    (prompt_service.build_rendered_proactive_social_v2, PROACTIVE, 1),
 )
 
 

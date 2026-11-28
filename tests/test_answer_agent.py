@@ -122,7 +122,6 @@ def test_runtime_native_route_uses_one_conversation_and_sends_once(monkeypatch):
     async def send(group_id,message): sent.append(message);return {'status':'ok','retcode':0}
     monkeypatch.setattr(bridge.native_chat,'complete',complete)
     monkeypatch.setattr(bridge,'orchestrate_direct_search',legacy)
-    monkeypatch.setattr(bridge,'orchestrate_direct_memory',legacy)
     monkeypatch.setattr(bridge,'review_direct_images',legacy)
     monkeypatch.setattr(bridge,'send_group_msg',send)
     event=make_at_event(text='Esti 解释',message_id=9765)
@@ -130,19 +129,19 @@ def test_runtime_native_route_uses_one_conversation_and_sends_once(monkeypatch):
     assert result['replied'] and len(calls)==1 and len(sent)==1
     assert '结论明确。\n\n原因与必要条件完整。' in sent[0]
 
-def test_native_runtime_memory_owner_remains_bound_to_current_group(monkeypatch):
-    from types import SimpleNamespace
+def test_native_runtime_memory_owner_remains_bound_to_current_group(tmp_path, monkeypatch):
     from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
     bridge=load_bridge_module();configure_bridge(bridge)
     monkeypatch.setattr(bridge,'direct_text_http_config_for_group',lambda *a,**k:{'model':'synthetic','base_url':'https://invalid.test','api_key_env':'NATIVE_TEST_KEY'})
-    monkeypatch.setattr(bridge,'EPISODIC_MEMORY_SETTINGS',SimpleNamespace(prompt_enabled=True,model_recall_enabled=True,permits=lambda gid:gid==975688631))
+    monkeypatch.setattr(bridge,'CHAT_ARCHIVE_CONFIG',bridge.chat_archive.config_from_values('true','jsonl',str(tmp_path/'archive'),'12000'))
     monkeypatch.setattr(bridge,'NATURALNESS_GUARD_ENABLED',False)
-    repository=object();bound=[];actions=[]
-    service=SimpleNamespace(repository_for_group=lambda gid:bound.append(gid) or repository,opaque_key=lambda *a:'opaque')
-    monkeypatch.setattr(bridge,'episodic_memory_service_runtime',lambda:service)
+    bound=[];actions=[]
+    monkeypatch.setattr(bridge,'memory_opaque_key',lambda *a:'opaque')
     monkeypatch.setattr(bridge,'image_memory_store',lambda gid:None)
     class Owner:
-        def __init__(self,repo,*args,**kwargs):assert repo is repository
+        def __init__(self,archive_config,group_id,*args,**kwargs):
+            assert archive_config is bridge.CHAT_ARCHIVE_CONFIG
+            bound.append(group_id)
         def execute(self,action):actions.append(action);return 'invented local fact'
     monkeypatch.setattr(bridge.memory_tools,'MemoryTools',Owner)
     replies=iter([turn(calls=[('search_history',{'query':'fixture'})]),turn('本群原话说明了条件。')])

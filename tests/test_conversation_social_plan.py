@@ -103,7 +103,6 @@ def test_fixed_speech_does_not_fake_platform_at_or_invitation():
 @pytest.mark.parametrize("kwargs,reason", [
     ({}, ""), ({"required": True}, "controller_fixed_real_at"),
     ({"opportunity": True}, "controller_fixed_gate_conflict"),
-    ({"name_mention_gate": lambda _: True}, "controller_fixed_gate_conflict"),
 ])
 def test_fixed_silence_is_zero_call_host_control(kwargs, reason):
     state = cc.Controller(targets(), fixed_decision="silence")

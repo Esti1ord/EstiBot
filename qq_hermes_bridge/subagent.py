@@ -12,7 +12,7 @@ from .subagent_context import Task, encode, parse
 
 MAX_ARGUMENT_CHARS = native_chat.FINISH_TASK_ARGUMENT_CHARS
 READ_TOOLS = frozenset({"web_search", "read_url", "read_evidence", "search_history", "query_history",
-                        "recall_events", "read_episode", "query_facts", "read_shared_message"})
+                        "search_images", "read_shared_message"})
 NAMES = frozenset({"delegate_task", "read_task_result"})
 TOOLS = [
     answer_agent.schema("delegate_task", "按需委派独立调查、长材料阅读或分析；普通聊天可直接回答。子任务只返回内部成果，由你决定最终表达。引用选 current 或本轮信息视图 sN；子工具来源编号不可直接用于你的工具。", {

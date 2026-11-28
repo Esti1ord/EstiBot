@@ -193,8 +193,6 @@ def test_old_commands_have_no_immediate_ingress_path(monkeypatch, text):
         return {'ok': True, 'queued': True}
     monkeypatch.setattr(b.handlers, 'direct_action_for_event', queue)
     monkeypatch.setattr(b, 'should_trigger_direct_reply', lambda event: True)
-    monkeypatch.setattr(b, 'schedule_background_fact_learning', lambda *args: None)
-    monkeypatch.setattr(b, 'schedule_episodic_memory_learning', lambda *args: None)
     result = asyncio.run(b.process_onebot_event(event))
     assert result['queued'] and captured == [b.onebot.message_to_text(event['message'], bot_qq=b.BOT_QQ, include_rich=False)]
 
@@ -206,7 +204,6 @@ def test_bare_old_command_does_not_restore_uninvited_execution(monkeypatch):
     def forbidden(*args, **kwargs): pytest.fail('uninvited command reached execution')
     monkeypatch.setattr(b, 'select_command_action', forbidden)
     monkeypatch.setattr(b.handlers, 'direct_action_for_event', forbidden)
-    monkeypatch.setattr(b, 'PROACTIVE_ENABLED', False)
     monkeypatch.setattr(b, 'should_trigger_direct_reply', lambda event: False)
     assert asyncio.run(b.process_onebot_event(event))['ignored'] == 'not_at_me'
 

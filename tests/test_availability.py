@@ -197,7 +197,6 @@ def test_lifespan_records_without_dashboard_and_stops_writer(owner, monkeypatch)
         pass
 
     monkeypatch.setattr(bridge, "warm_local_ocr_runtime", noop)
-    monkeypatch.setattr(bridge, "start_memory_organization", lambda: None)
 
     async def run():
         async with bridge.app_lifespan(bridge.app):

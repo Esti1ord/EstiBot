@@ -441,7 +441,7 @@ def test_opt_out_real_at_allows_brief_reply_then_stops(monkeypatch):
     from test_conversation_controller import plan
     committed = []
     def setup(b):
-        monkeypatch.setattr(b, 'speech_gate_active', lambda event: True)
+        monkeypatch.setattr(b, 'speech_opt_out_active', lambda event: True)
         class ExitState:
             def clear(self, *args, **kwargs):
                 pass

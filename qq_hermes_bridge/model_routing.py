@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from qq_hermes_bridge import config_utils
 
-AUXILIARY_PURPOSES = frozenset({"context_summary", "background_fact_extraction", "memory_organization"})
+AUXILIARY_PURPOSES = frozenset({"context_summary", "group_daily_report"})
 
 
 @dataclass(frozen=True)

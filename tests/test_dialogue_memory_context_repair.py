@@ -112,7 +112,7 @@ def request(budget):
         mentioned_labels="无", user_text="请核对原话", person_profile="资料" * 600,
         mentioned_profiles="", related_profiles="", persona="你是 Esti",
         max_prompt_chars=3500, style_hint="简短自然", media_context="",
-        episodic_context="回忆片段" * 1500, total_budget_chars=budget, direct_prompt_profile="fast",
+        group_notes_context="备忘片段" * 1500, total_budget_chars=budget, direct_prompt_profile="fast",
     )
 
 

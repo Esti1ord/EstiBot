@@ -203,14 +203,13 @@ def test_send_tools_preserve_controller_plan_and_participation(name, args, requi
         assert state.plan is not None and state.reading_returns == 0
 
 
-@pytest.mark.parametrize('mode', ['disabled', 'private', 'other_group', 'proactive', 'command'])
+@pytest.mark.parametrize('mode', ['disabled', 'private', 'other_group', 'command'])
 def test_main_tool_catalog_excludes_unavailable_requests(monkeypatch, mode):
     bridge, event = setup(monkeypatch)
     intent = {}
     if mode == 'disabled': bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings()
     if mode == 'private': event['message_type'] = 'private'
     if mode == 'other_group': event['group_id'] += 1
-    if mode == 'proactive': intent['_speech_opportunity'] = True
     if mode == 'command': event['_speak_command'] = True
     seen = []
     async def complete(session, tools, **kwargs):
@@ -218,8 +217,5 @@ def test_main_tool_catalog_excludes_unavailable_requests(monkeypatch, mode):
         return turn('你好。')
     monkeypatch.setattr(bridge.native_chat, 'complete', complete)
     asyncio.run(bridge.generate_direct_agent_reply('虚构请求', event['group_id'], event, intent, '你好'))
-    if mode == 'proactive':
-        assert not seen  # Existing proactive prerequisites reject before model execution.
-    else:
-        assert seen and all('speak' not in names for names in seen)
+    assert seen and all('speak' not in names for names in seen)
     assert bridge.SPEAK_QUEUE.task is None

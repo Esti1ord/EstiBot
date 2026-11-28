@@ -40,40 +40,6 @@ def test_build_chat_prompt_renders_runtime_context_and_rules():
     assert "只输出要发到群里的正文" in prompt
 
 
-def test_build_proactive_prompt_renders_trigger_reasons_or_default():
-    prompt = commands.build_rendered_proactive_prompt(
-        group_id=123,
-        date_context="今天",
-        context_summaries="摘要",
-        recent_context="最近",
-        persona="人设",
-        reasons=["burst", "multi_user"],
-    ).text
-
-    assert "以本群管理员角色判断是否主动接话" in prompt
-    assert "人设" in prompt
-    assert "触发原因：burst、multi_user" in prompt
-    assert "触发原因只是内部诊断和候选信号" in prompt
-    assert "先判断话题插入性和自然接话点" in prompt
-    assert "内部 skill/工具" in prompt
-    assert "## 外部搜索状态与证据" in prompt
-    assert "主动插话二次评分通过后" in prompt
-    assert "不要让搜索能力反过来提高插话积极性" in prompt
-    assert "低权重旧消息和近况摘要只作背景" in prompt
-    assert "只能重复旧关键词、旧梗或 Esti 之前的说法" in prompt
-    assert "群内用语与说话风格学习提示" not in prompt
-    assert "只输出要发到群里的内容" in prompt
-
-    default_prompt = commands.build_rendered_proactive_prompt(
-        group_id=123,
-        date_context="今天",
-        context_summaries="摘要",
-        recent_context="最近",
-        persona="人设",
-        reasons=[],
-    ).text
-    assert "触发原因：群聊气氛达到主动发言阈值" in default_prompt
-    assert "群内用语与说话风格学习提示" not in default_prompt
 def test_context_command_reply_hides_context_command_echoes_and_fits_budget():
     summaries = ["摘要一很长" * 20, "摘要二"]
     messages = [

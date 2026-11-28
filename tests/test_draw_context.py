@@ -77,7 +77,7 @@ def test_real_protocol_optional_one_lookup_then_final_prompt(monkeypatch, lookup
 
 
 @pytest.mark.parametrize('name,args', [('web_search', {'query': 'x'}), ('search_history', {'group_id': 2}),
-                                     ('search_history', {'action': 'delete'}), ('query_facts', [])])
+                                     ('search_history', {'action': 'delete'}), ('search_history', [])])
 def test_unsupported_tools_or_scope_arguments_never_execute(monkeypatch, name, args):
     route = image_generation.Route('https://provider.test', 'KEY', 'flash')
     client = image_generation.Client(route, route)
@@ -145,7 +145,7 @@ def test_runtime_passes_only_group_snapshot_and_respects_memory_switch(monkeypat
     bridge, event = configure(monkeypatch)
     bridge.recent_messages_for_group(GROUP).append({'name': '乙', 'user_id': 22, 'text': 'local-bookstore', 'message_id': 10})
     bridge.recent_messages_for_group(GROUP+1).append({'name': '丙', 'user_id': 33, 'text': 'foreign-secret', 'message_id': 11})
-    monkeypatch.setattr(bridge, 'EPISODIC_MEMORY_SETTINGS', replace(bridge.EPISODIC_MEMORY_SETTINGS, model_recall_enabled=False))
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_CONFIG', bridge.chat_archive.ArchiveConfig())
     async def refine(content, **kwargs):
         assert 'local-bookstore' in kwargs['context'] and 'foreign-secret' not in kwargs['context']
         assert kwargs['execute'] is None and 5 < kwargs['timeout'] <= 30
@@ -154,37 +154,33 @@ def test_runtime_passes_only_group_snapshot_and_respects_memory_switch(monkeypat
     assert asyncio.run(bridge.prepare_draw_prompt(draw_command.Request(event, GROUP, 0), '画我们')) == '具体画面'
 
 
-@pytest.mark.parametrize('name', ['search_history', 'query_facts'])
-def test_runtime_lookup_uses_bound_group_repository_off_event_loop(monkeypatch, name):
-    from types import SimpleNamespace
+@pytest.mark.parametrize('name', ['search_history', 'query_history'])
+def test_runtime_lookup_uses_bound_group_owner_off_event_loop(tmp_path, monkeypatch, name):
     import threading
     bridge, event = configure(monkeypatch)
     loop_thread = threading.get_ident()
     reads, groups = [], []
-    def repo(group):
-        groups.append(group)
-        return SimpleNamespace(group_id=group, history_excluded_turn_keys=lambda: set())
-    service = SimpleNamespace(repository_for_group=repo, opaque_key=lambda *a: 'a'*64)
-    monkeypatch.setattr(bridge, 'EPISODIC_MEMORY_SETTINGS', SimpleNamespace(prompt_enabled=True,
-        model_recall_enabled=True, permits=lambda group: group == GROUP))
-    monkeypatch.setattr(bridge, 'episodic_memory_service_runtime', lambda: service)
-    monkeypatch.setattr(bridge, 'background_fact_service_runtime', lambda: service)
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_CONFIG', bridge.chat_archive.config_from_values('true', 'jsonl', str(tmp_path / 'archive'), '12000'))
+    monkeypatch.setattr(bridge, 'memory_opaque_key', lambda *a: 'a' * 64)
+    monkeypatch.setattr(bridge, 'image_memory_store', lambda gid: None)
     class Owner:
-        def __init__(self, repository, reader, **kwargs):
-            assert repository.group_id == GROUP
+        def __init__(self, archive_config, group_id, **kwargs):
+            assert archive_config is bridge.CHAT_ARCHIVE_CONFIG
+            groups.append(group_id)
         def execute(self, action):
             assert threading.get_ident() != loop_thread
             reads.append(action)
             return '本群资料'
     monkeypatch.setattr(bridge.memory_tools, 'MemoryTools', Owner)
+    payload = {'query': '书店'} if name == 'search_history' else {'message': '10'}
     async def refine(content, **kwargs):
-        result = await kwargs['execute'](name, {'query': '书店'}, kwargs['timeout'])
+        result = await kwargs['execute'](name, dict(payload), kwargs['timeout'])
         assert result == '本群资料'
         return '书店中的卡通角色'
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
     assert asyncio.run(bridge.prepare_draw_prompt(draw_command.Request(event, GROUP, 0), '画我')) == '书店中的卡通角色'
     assert set(groups) == {GROUP}
-    assert reads == [{'query': '书店', 'action': name}]
+    assert reads == [{**payload, 'action': name}]
 
 
 def test_provider_parallel_calls_execute_only_first_and_report_skips(monkeypatch):
@@ -192,7 +188,7 @@ def test_provider_parallel_calls_execute_only_first_and_report_skips(monkeypatch
     calls, read = [], []
     message = tool_response()['choices'][0]['message']
     message['tool_calls'].append({'id': 'lookup2', 'type': 'function',
-        'function': {'name': 'query_facts', 'arguments': '{"query":"小猫"}'}})
+        'function': {'name': 'query_history', 'arguments': '{"message":"10"}'}})
     async def post(route, body, **kwargs):
         calls.append(body)
         if len(calls) == 1:

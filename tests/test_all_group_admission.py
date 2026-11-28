@@ -62,7 +62,6 @@ def test_discovery_preserves_files_and_memory_scope(bridge):
     directory.mkdir(parents=True)
     persona = directory / "persona.md"
     persona.write_text("invented custom persona", encoding="utf-8")
-    settings = bridge.EPISODIC_MEMORY_SETTINGS
 
     async def discover():
         await asyncio.gather(*(bridge.initialize_discovered_group(event()) for _ in range(3)))
@@ -72,7 +71,6 @@ def test_discovery_preserves_files_and_memory_scope(bridge):
     assert (directory / "knowledge.md").is_file()
     assert bridge.GROUP_LIST_FILE.read_text().splitlines().count("456") == 1
     assert bridge.ALLOWED_GROUP_IDS == {123, 456}
-    assert bridge.EPISODIC_MEMORY_SETTINGS is settings
 
 
 def test_registration_failure_does_not_block_admission(bridge, monkeypatch):

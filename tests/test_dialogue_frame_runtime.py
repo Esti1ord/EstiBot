@@ -283,31 +283,3 @@ def test_invalid_event_clears_a_stale_private_frame():
         trigger="at",
     ) is None
     assert "_conversation_frame" not in intent
-
-
-def test_proactive_entry_attempts_one_frame_before_queue_skip(monkeypatch):
-    bridge = load_bridge_module("bridge_under_test_dialogue_frame_proactive")
-    attempts = []
-    original_builder = bridge.dialogue_frame.build_conversation_frame
-
-    def observe(*args, **kwargs):
-        attempts.append((args, kwargs))
-        return original_builder(*args, **kwargs)
-
-    monkeypatch.setattr(bridge.dialogue_frame, "build_conversation_frame", observe)
-    monkeypatch.setattr(bridge, "proactive_queue_skip_reason", lambda *args, **kwargs: "stale")
-    monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
-    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *args, **kwargs: None)
-    event = direct_event(text="PRIVATE PROACTIVE")
-    intent = {
-        "event": event,
-        "proactive": {"score": 10.0, "reasons": ["burst"]},
-        "_perf_interaction_id": "d" * 20,
-    }
-
-    result = asyncio.run(bridge.process_proactive_reply_intent(123, intent))
-
-    assert len(attempts) == 1
-    assert intent["_conversation_frame"].route is bridge.dialogue_frame.DialogueRoute.PROACTIVE
-    assert intent["_conversation_frame"].current.text_without_mentions == "PRIVATE PROACTIVE"
-    assert result["ignored"] == "stale"

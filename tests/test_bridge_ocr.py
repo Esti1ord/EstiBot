@@ -96,15 +96,6 @@ def configure_bridge(bridge):
     bridge._recent_messages.clear()
     bridge._processed_event_keys.clear()
     bridge._processed_event_key_set.clear()
-    bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
-    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {}
-    bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 900.0
-    bridge._proactive_state_by_group.clear()
-    bridge._recent_activity_by_group.clear()
-    if hasattr(bridge, "_proactive_reply_times_by_group"):
-        bridge._proactive_reply_times_by_group.clear()
-    if hasattr(bridge, "_proactive_inflight_groups"):
-        bridge._proactive_inflight_groups.clear()
     bridge._reply_queue_by_group.clear()
     bridge._reply_workers_by_group.clear()
     if hasattr(bridge, "_send_locks_by_group"):

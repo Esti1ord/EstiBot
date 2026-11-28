@@ -141,17 +141,6 @@ _NATURALNESS_REASONS = frozenset({
 _NATURALNESS_ACTIONS = frozenset({"accept", "retry", "suppress", "unknown"})
 _NATURALNESS_STAGES = frozenset({"first", "retry", "proactive", "unknown"})
 _NATURALNESS_REPAIR_BUCKETS = frozenset({"none", "low", "moderate", "high", "unknown"})
-_BACKGROUND_FACT_CANDIDATE_STATUSES = frozenset({
-    "disabled", "filtered", "queued", "busy", "error", "unknown",
-})
-_BACKGROUND_FACT_LEARNING_STATUSES = frozenset({
-    "filtered", "stored", "empty", "duplicate", "rejected_secret",
-    "malformed", "provider_error", "storage_error", "timeout",
-    "cancelled", "error", "unknown",
-})
-_BACKGROUND_FACT_RETRIEVAL_STATUSES = frozenset({
-    "selected", "empty", "missing", "invalid", "error", "unknown",
-})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -390,51 +379,6 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
     safe_fields = dict(fields or {})
     stat_name = _sanitize_label_value(stat)
 
-    if stat_name == "background_fact_candidate":
-        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_CANDIDATE_STATUSES)
-        _registry.counter(
-            "background_fact_candidates_total",
-            "Background fact candidate admission outcomes.",
-            1,
-            status=status,
-        )
-        return
-
-    if stat_name == "background_fact_learning":
-        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_LEARNING_STATUSES)
-        _registry.counter(
-            "background_fact_learning_total",
-            "Asynchronous background fact learning batch outcomes.",
-            1,
-            status=status,
-        )
-        _registry.histogram(
-            "background_fact_learning_duration_seconds",
-            "Asynchronous background fact learning latency in seconds.",
-            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
-            status=status,
-        )
-        return
-
-    if stat_name == "background_fact_retrieval":
-        route = _enum_label(safe_fields.get("route"), frozenset({"direct", "proactive", "unknown"}))
-        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_RETRIEVAL_STATUSES)
-        _registry.counter(
-            "background_fact_retrieval_total",
-            "Local background fact retrieval outcomes.",
-            1,
-            route=route,
-            status=status,
-        )
-        _registry.histogram(
-            "background_fact_retrieval_duration_seconds",
-            "Local background fact retrieval latency in seconds.",
-            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
-            route=route,
-            status=status,
-        )
-        return
-
     if stat_name == "route_decision":
         route = _sanitize_label_value(safe_fields.get("route") or "unknown")
         result = _route_result(route, safe_fields)
@@ -448,7 +392,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         )
         return
 
-    if stat_name in {"direct_reply_result", "proactive_reply_result", "command_result"}:
+    if stat_name in {"direct_reply_result", "command_result"}:
         reply_type = _reply_type(stat_name, safe_fields)
         status = _reply_status(stat_name, safe_fields)
         _registry.counter(
@@ -478,13 +422,6 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         _observe_reply_stage(reply_type, status, "prompt_build", safe_fields.get("prompt_build_ms"))
         _observe_reply_stage(reply_type, status, "search", safe_fields.get("search_ms"))
         _observe_reply_stage(reply_type, status, "generation", safe_fields.get("generation_ms"))
-        if reply_type == "proactive" and status not in {"ok", "sent"}:
-            _registry.counter(
-                "proactive_skips_total",
-                "Proactive replies skipped or cancelled by status.",
-                1,
-                status=status,
-            )
         if reply_type == "direct" and status == "duplicate_suppressed":
             _registry.counter(
                 "direct_coalesced_total",
@@ -1150,10 +1087,8 @@ def _set_queue_gauges_from_fields(fields: dict[str, Any]) -> None:
     group_id = fields.get("group_id")
     if "direct_queue_size" in fields:
         record_queue_size(group_id, "direct", fields.get("direct_queue_size") or 0)
-    if "proactive_queue_size" in fields:
-        record_queue_size(group_id, "proactive", fields.get("proactive_queue_size") or 0)
-    if "queue_size" in fields and "direct_queue_size" not in fields and "proactive_queue_size" not in fields:
-        record_queue_size(group_id, fields.get("kind") or "unknown", fields.get("queue_size") or 0)
+    if "queue_size" in fields and "direct_queue_size" not in fields:
+        record_queue_size(group_id, fields.get("kind") or "direct", fields.get("queue_size") or 0)
 
 
 def _route_result(route: str, fields: dict[str, Any]) -> str:
@@ -1171,8 +1106,6 @@ def _route_result(route: str, fields: dict[str, Any]) -> str:
 def _reply_type(stat_name: str, fields: dict[str, Any]) -> str:
     if stat_name.startswith("direct"):
         return "direct"
-    if stat_name.startswith("proactive"):
-        return "proactive"
     return _sanitize_label_value(fields.get("command") or "command")
 
 
@@ -1183,7 +1116,7 @@ def _reply_status(stat_name: str, fields: dict[str, Any]) -> str:
         return "generation_failed"
     if fields.get("send_failed") or fields.get("error") == "send_failed":
         return "send_failed"
-    if fields.get("replied") or fields.get("sent") or fields.get("proactive_replied"):
+    if fields.get("replied") or fields.get("sent"):
         return "sent"
     if fields.get("skipped") or fields.get("ignored"):
         return _skip_status(fields)
@@ -1195,13 +1128,7 @@ def _reply_status(stat_name: str, fields: dict[str, Any]) -> str:
 def _skip_status(fields: dict[str, Any]) -> str:
     reason = _sanitize_label_value(fields.get("ignored") or fields.get("reason") or fields.get("blocked") or "skipped")
     known = {
-        "direct_pending",
         "stale",
-        "proactive_model_skipped",
-        "proactive_revalidated_blocked",
-        "proactive_revalidated_score_low",
-        "proactive_search_disabled",
-        "proactive_search_failed",
         "duplicate_suppressed",
         "skipped",
     }

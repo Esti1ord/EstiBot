@@ -10,6 +10,34 @@ import re
 
 from .reply_output import review_reply_format
 
+
+_PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.I)
+_BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{10,}\b", re.I)
+_SECRET_ASSIGNMENT_RE = re.compile(
+    r"(?:api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|cookie|session(?:id)?)\s*[:=]\s*['\"]?[A-Za-z0-9._~+/=-]{6,}",
+    re.I,
+)
+_CHINESE_SECRET_RE = re.compile(r"(?:密钥|口令|密码|验证码|访问令牌|登录态)\s*[：:=]?\s*[A-Za-z0-9._~+/=-]{4,}")
+_COMMON_TOKEN_RE = re.compile(
+    r"\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
+)
+
+
+def contains_authentication_secret(value: object) -> bool:
+    if type(value) is not str:
+        return False
+    return any(
+        pattern.search(value)
+        for pattern in (
+            _PRIVATE_KEY_RE,
+            _BEARER_RE,
+            _SECRET_ASSIGNMENT_RE,
+            _CHINESE_SECRET_RE,
+            _COMMON_TOKEN_RE,
+        )
+    )
+
+
 AI_PHRASES = [
     "作为一个AI，",
     "作为一个 AI，",

@@ -27,14 +27,6 @@ def schema(name: str, description: str, properties: dict, required=()) -> dict:
 
 
 TOOLS = [
-    schema("query_facts", "查询本群结构化事实和推论，按关键词、人物、谓词、有效日期组合；推论须核对依据，具体原话用 query_history。", {
-        "query": {"type": "string", "maxLength": 1200},
-        "subject": {"type": "string", "maxLength": 160, "description": "QQ 号码、上下文账号标签或事实返回的 subject.id；省略查所有人"},
-        "predicate": {"type": "string", "maxLength": 80},
-        "after": {"type": "string", "maxLength": 10},
-        "before": {"type": "string", "maxLength": 10},
-        "status": {"type": "string", "enum": ["active", "all"]},
-        "limit": {"type": "integer", "minimum": 1, "maximum": 64}}),
     schema("read_shared_message", "读取本轮目录中的分享/转发消息，包括嵌套聊天；按原作者和时间展示。offset 续读、find 本地定位；链接正文另用 read_url。", {
         "record": {"type": "integer", "minimum": 1, "description": "本轮分享/转发目录的 record 编号"},
         "offset": {"type": "integer", "minimum": 0},
@@ -53,17 +45,17 @@ TOOLS = [
         "source": {"type": "integer", "minimum": 1}, "offset": {"type": "integer", "minimum": 0},
         "find": {"type": "string", "maxLength": 200}}),
 ]
-for name, desc in (("recall_events", "查本群事件归纳，不替代原话"),
-                   ("search_history", "搜索本群全部可用本地归档；关键词、时间、原发言账号、被@账号、消息类型可组合，也可留空关键词浏览。返回片段和 message 编号；cursor 续页时只传 cursor。"),
+for name, desc in (("search_history", "搜索本群全部可用本地归档；关键词、时间、原发言账号、被@账号、消息类型可组合，也可留空关键词浏览。返回片段和 message 编号；cursor 续页时只传 cursor。"),
                    ("search_images", "查本群图片观察、配文与附近话题，不是确定事实")):
-    props = {"query": {"type": "string", "maxLength": 1200}}
-    if name != "recall_events":
-        props.update(days={"type": "integer", "minimum": 0, "maximum": 36500},
-                     speaker={"type": "string", "maxLength": 80, "description": "昵称、当前问题已提供的账号ID或账号标签；ID/标签按本群同一账号检索，可跨历史改名。"},
-                     after={"type": "string", "maxLength": 35 if name == "search_history" else 10,
-                            "description": "北京时间起始日期，含当天；search_history 也接受 ISO 日期时间。"},
-                     before={"type": "string", "maxLength": 35 if name == "search_history" else 10,
-                             "description": "北京时间结束日期，含当天；ISO 日期时间按具体时刻。"})
+    props = {
+        "query": {"type": "string", "maxLength": 1200},
+        "days": {"type": "integer", "minimum": 0, "maximum": 36500},
+        "speaker": {"type": "string", "maxLength": 80, "description": "昵称、当前问题已提供的账号ID或账号标签；ID/标签按本群同一账号检索，可跨历史改名。"},
+        "after": {"type": "string", "maxLength": 35 if name == "search_history" else 10,
+                  "description": "北京时间起始日期，含当天；search_history 也接受 ISO 日期时间。"},
+        "before": {"type": "string", "maxLength": 35 if name == "search_history" else 10,
+                   "description": "北京时间结束日期，含当天；ISO 日期时间按具体时刻。"},
+    }
     if name == "search_history":
         props.update(hours={"type": "integer", "minimum": 0, "maximum": 876000},
                      order={"type": "string", "enum": ["recent", "oldest"]},
@@ -90,10 +82,10 @@ TOOLS.append(schema("query_history", "按 search_history 返回的 message 编�
     "order": {"type": "string", "enum": ["recent", "oldest"]},
     "limit": {"type": "integer", "minimum": 1, "maximum": 50},
     "cursor": {"type": "string", "maxLength": 80}}))
-TOOLS.append(schema("read_episode", "读取本轮 recall_events 返回事件的原文，核对人物、过程和更正；较长结果按返回位置续读。", {
-    "episode": {"type": "string", "maxLength": 16},
-    "offset": {"type": "integer", "minimum": 0, "maximum": 49999},
-    "text_offset": {"type": "integer", "minimum": 0, "maximum": 12000}}, ("episode",)))
+TOOLS.append(schema("save_memory_note", "当群友明确要求记住某条本群长期备忘、约定或偏好时调用，写入本群持久笔记（不存密码/密钥/网址/长串数字ID）。普通聊天无需调用。", {
+    "note": {"type": "string", "maxLength": 600, "description": "要持久记住的简短备忘内容。"}}, ("note",)))
+TOOLS.append(schema("delete_memory_note", "当群友明确要求忘掉或删除某条本群持久笔记时调用，按笔记编号删除。", {
+    "note_id": {"type": "string", "maxLength": 96, "description": "本群持久笔记编号（如 manual:...）。"}}, ("note_id",)))
 TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引用或近期图片；按作者与聊天顺序选择，可一次查看多张核对具体问题。", {
     "images": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "maxItems": 12},
     "question": {"type": "string", "maxLength": 2000}}, ("images", "question")))
@@ -188,6 +180,8 @@ class Answer:
     completed: bool = False
 
 
+SEARCH_IMAGES_TOOL = next(t for t in TOOLS if t["function"]["name"] == "search_images")
+
 DEFAULT_TOKEN_BUDGET = 24576
 DEFAULT_CONTEXT_BUDGET = 100000
 
@@ -216,7 +210,6 @@ async def run(messages: list[dict], *, tools: list[dict],
               opt_out_enabled: bool = False,
               commit_opt_out: Callable[[int], None] | None = None,
               opportunity: bool = False,
-              name_mention_gate: Callable[[bool], bool] | None = None,
               custom_role: bool = False,
               voice_enabled: bool = False,
               arrivals: Callable[[int], str] | None = None,
@@ -232,7 +225,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         if targets is None or controller.targets != targets:
             return Answer(reason="controller_source_mismatch")
         if controller.fixed_decision is not None:
-            if opportunity or name_mention_gate is not None:
+            if opportunity:
                 return Answer(reason="controller_fixed_gate_conflict")
             if not controller.available():
                 return Answer(reason="controller_source_changed")
@@ -248,8 +241,6 @@ async def run(messages: list[dict], *, tools: list[dict],
     if opportunity and (targets is None or (understanding is None and controller is None)):
         return Answer(reason="speech_opportunity_prerequisite")
     opportunity = bool(opportunity and not (reply_required or targets and targets.reply_required))
-    if name_mention_gate is not None and not opportunity:
-        return Answer(reason="speech_name_prerequisite")
     session = [dict(m) for m in messages]
     if controller is not None and targets is not None:
         projected = conversation_view.directory_history(controller.view_sources, targets.people)
@@ -306,11 +297,6 @@ async def run(messages: list[dict], *, tools: list[dict],
         # Use the same frozen, fully visible history catalog shown to the model.
         understanding.visible_history = tuple(visible_history)
         session[0]["content"] += "\n\n" + (turn_understanding.OPPORTUNITY_POLICY if opportunity else turn_understanding.POLICY)
-    if name_mention_gate is not None and controller is None:
-        session[0]["content"] = (session[0]["content"]
-            .replace("本轮是抽中的普通消息", "本轮是名字提及候选")
-            .replace("本轮是抽中的普通群消息", "本轮是名字提及候选"))
-        session[0]["content"] += "\n\n" + turn_understanding.NAME_MENTION_POLICY
     if opt_out_enabled and controller is None:
         session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
     required_reminder = reply_actions.REQUIRED_REPLY
@@ -371,8 +357,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             add_participation_note({"role": "user", "content": reply_actions.REQUIRED_REPLY})
         elif opportunity:
             add_participation_note({"role": "user", "content":
-                "本轮是已获准判断的可选机会；可以先读资料再决定是否值得介入。"
-                + ("名字提及须在计划中如实给出 addressed_to_me，程序仍按原机会门禁处理。" if name_mention_gate else "")})
+                "本轮是已获准判断的可选机会；可以先读资料再决定是否值得介入。"})
         elif controller.allow_unaddressed:
             add_participation_note({"role": "user", "content":
                 ("本轮仅为名字提及候选，不是主动发言机会。作者在向你交流时回应，否则单独 skip_reply 保持沉默。"
@@ -514,7 +499,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             elif understanding_pending:
                 request_tools = [turn_understanding.schema()]
         if controller is not None:
-            addressed_required = not reply_required and (not opportunity or name_mention_gate is not None)
+            addressed_required = not reply_required and not opportunity
             request_tools = [*(tools if allow_tools else []), *controller.schemas(
                 required=reply_required, addressed_required=addressed_required)]
             # B never spends a hidden extra wrap-up round or resets its fuses.
@@ -801,9 +786,6 @@ async def run(messages: list[dict], *, tools: list[dict],
                                       delivery=reply_actions.Delivery("silence"))
                     selected, minutes = controller.choose(args, addressed_required=addressed_required,
                         invitation_required=not reply_required and not opportunity)
-                    if name_mention_gate is not None and not name_mention_gate(controller.addressed_to_me):
-                        return Answer(reason="speech_gate_opportunity", rounds=rounds, tool_calls=calls,
-                                      output_tokens=used, delivery=reply_actions.Delivery("silence"))
                     if minutes is not None and commit_opt_out is not None:
                         commit_opt_out(minutes)
                     delivery = selected
@@ -947,9 +929,6 @@ async def run(messages: list[dict], *, tools: list[dict],
                     reason = "understanding_context_budget"
                     break
                 emit("turn_understanding", round=step + 1, proposal=understanding.proposal)
-                if name_mention_gate is not None and not name_mention_gate(understanding.addressed_to_bot()):
-                    return Answer(reason="speech_gate_opportunity", rounds=rounds, tool_calls=calls,
-                                  output_tokens=used, delivery=reply_actions.Delivery("silence"))
                 if step == round_limit - 1:
                     # Reuse the same single wrap-up slot as delivery selection.
                     delivery_wrapup = True

@@ -1,4 +1,4 @@
-"""Result builders for queued direct/proactive reply processing."""
+"""Result builders for queued reply processing."""
 from __future__ import annotations
 
 from typing import Any
@@ -108,51 +108,3 @@ def direct_reply_generation_failed_result(*, trigger: str, reason: str, queue_re
     if response is not None:
         result["response"] = response
     return result
-
-
-def proactive_sent_result(proactive: dict[str, Any], *, queue_remaining: int) -> dict[str, Any]:
-    return {
-        "ok": True,
-        "proactive_replied": True,
-        "score": proactive.get("score"),
-        "reasons": proactive.get("reasons", []),
-        "queue_remaining": queue_remaining,
-    }
-
-
-def proactive_duplicate_result(proactive: dict[str, Any], *, queue_remaining: int) -> dict[str, Any]:
-    return {
-        "ok": True,
-        "proactive_replied": False,
-        "ignored": "duplicate_outbound",
-        "score": proactive.get("score"),
-        "reasons": proactive.get("reasons", []),
-        "queue_remaining": queue_remaining,
-    }
-
-
-def proactive_skipped_result(
-    proactive: dict[str, Any],
-    *,
-    queue_remaining: int,
-    reason: str = "proactive_model_skipped",
-    blocked: str = "",
-) -> dict[str, Any]:
-    result: dict[str, Any] = {
-        "ok": True,
-        "ignored": reason,
-        "score": proactive.get("score"),
-        "queue_remaining": queue_remaining,
-    }
-    if blocked:
-        result["blocked"] = blocked
-    return result
-
-
-def proactive_send_failed_result(response: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "ok": False,
-        "proactive_replied": False,
-        "error": "send_failed",
-        "response": response,
-    }

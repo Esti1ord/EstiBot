@@ -55,11 +55,9 @@ _SECTION_SUMMARIES = {
     "sender_profile": "提问者资料可作为弱线索；管理员视图不展示资料内容。",
     "mentioned_profiles": "被提及对象资料可作为弱线索；管理员视图不展示资料内容。",
     "related_profiles": "关键词相关群友资料可作为低权重线索；管理员视图不展示资料内容。",
+    "group_notes": "本群持久备忘笔记会进入上下文；管理员视图不展示笔记正文。",
     "style_examples": "内置回复风格样例与反例。",
     "persona": "基础人设与群聊提示词会进入上下文；管理员视图只展示组成，不展示内容。",
-    "decision_strategy": "主动发言判断策略和沉默条件。",
-    "trigger_reasons": "主动发言触发原因属于内部诊断；只展示结构和计数。",
-    "proactive_examples": "内置主动发言样例与反例。",
 }
 
 
@@ -258,102 +256,6 @@ def summarize_context(messages: Iterable[Mapping[str, Any]], summaries: Iterable
     }
 
 
-def _safe_reason_label(value: Any) -> str:
-    text = str(value or "").strip()
-    if not text:
-        return ""
-    if ":" in text:
-        prefix, detail = text.split(":", 1)
-        safe_prefix = re.sub(r"[^a-zA-Z0-9_.-]", "_", prefix)[:32] or "reason"
-        safe_detail = safe_display_value(detail, max_chars=32) or REDACTED
-        return f"{safe_prefix}:{safe_detail}"
-    return safe_display_value(text, max_chars=48) or REDACTED
-
-
-def _safe_reason_labels(reasons: Any, *, limit: int = 20) -> list[str]:
-    if isinstance(reasons, (str, bytes)):
-        values = [reasons]
-    else:
-        try:
-            values = list(reasons or [])
-        except TypeError:
-            values = []
-    labels: list[str] = []
-    for item in values[: max(0, int(limit or 20))]:
-        label = _safe_reason_label(item)
-        if label:
-            labels.append(label)
-    return labels
-
-
-def safe_proactive_state(
-    state: Mapping[str, Any],
-    *,
-    now: float,
-    scoring: Mapping[str, Any] | None = None,
-    activity: Mapping[str, Any] | None = None,
-    limits: Mapping[str, Any] | None = None,
-    score_model: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    scoring = scoring or {}
-    activity = activity or {}
-    limits = limits or {}
-    score_model = score_model or {}
-    sensitive_until = _safe_float(state.get("sensitive_until"), 0.0)
-    reasons = _safe_reason_labels(scoring.get("reasons"))
-    daily_remaining = limits.get("daily_remaining")
-    return {
-        "enabled": bool(score_model.get("enabled", True)),
-        "score": _round_float(scoring.get("score", state.get("score"))),
-        "current_window_score": _round_float(scoring.get("score", state.get("score"))),
-        "last_recorded_score": _round_float(state.get("score")),
-        "heat": _round_float(scoring.get("heat")),
-        "opening_score": _round_float(scoring.get("opening_score")),
-        "threshold": _round_float(scoring.get("threshold", score_model.get("threshold"))),
-        "threshold_source": safe_display_value(scoring.get("threshold_source") or score_model.get("threshold_source") or "default", max_chars=32),
-        "should_trigger": bool(scoring.get("should_trigger", False)),
-        "blocked": safe_display_value(scoring.get("blocked") or "", max_chars=48),
-        "direct_name_trigger": bool(scoring.get("direct_name_trigger", False)),
-        "reasons": reasons,
-        "reason_count": len(reasons),
-        "score_scale": "0-100",
-        "score_model": {
-            "mode": safe_display_value(score_model.get("mode") or "bounded_sliding_window", max_chars=48) or "bounded_sliding_window",
-            "scale": "0-100",
-            "scale_min": _round_float(score_model.get("scale_min"), default=0.0),
-            "scale_max": _round_float(score_model.get("scale_max"), default=100.0),
-            "window_seconds": _round_float(score_model.get("window_seconds")),
-            "threshold": _round_float(score_model.get("threshold", scoring.get("threshold"))),
-            "default_threshold": _round_float(score_model.get("default_threshold")),
-            "threshold_source": safe_display_value(score_model.get("threshold_source") or scoring.get("threshold_source") or "default", max_chars=32),
-            "legacy_accumulation": False,
-            "content_hidden": True,
-        },
-        "activity": {
-            "window_seconds": _round_float(activity.get("window_seconds")),
-            "message_count": _safe_int(activity.get("message_count")),
-            "speaker_count": _safe_int(activity.get("speaker_count")),
-            "dominant_speaker_share": _round_float(activity.get("dominant_speaker_share")),
-            "max_consecutive_same_speaker": _safe_int(activity.get("max_consecutive_same_speaker")),
-            "content_hidden": True,
-        },
-        "limits": {
-            "group_cooldown_seconds": _round_float(limits.get("group_cooldown_seconds")),
-            "group_cooldown_remaining_seconds": _safe_int(limits.get("group_cooldown_remaining_seconds")),
-            "daily_limit_per_group": _safe_int(limits.get("daily_limit_per_group")),
-            "daily_remaining": None if daily_remaining is None else _safe_int(daily_remaining),
-            "rate_limit_window_seconds": _round_float(limits.get("rate_limit_window_seconds")),
-            "rate_limit_max_replies": _safe_int(limits.get("rate_limit_max_replies")),
-            "rate_limit_recent_replies": _safe_int(limits.get("rate_limit_recent_replies")),
-            "rate_limit_reset_seconds": _safe_int(limits.get("rate_limit_reset_seconds")),
-            "sensitive_cooldown_remaining_seconds": _safe_int(limits.get("sensitive_cooldown_remaining_seconds")),
-        },
-        "daily_count": _safe_int(state.get("daily_count"), 0),
-        "sensitive_active": bool(sensitive_until and sensitive_until > now),
-        "content_hidden": True,
-    }
-
-
 def _request_for_kind(
     kind: str,
     *,
@@ -362,15 +264,6 @@ def _request_for_kind(
     direct_prompt_profile: str = "rich",
     direct_prompt_total_budget_chars: int | None = None,
 ) -> prompt_service.PromptRequest:
-    if kind == "proactive":
-        return prompt_service.build_proactive_prompt_request(
-            group_id=group_id,
-            date_context="hidden",
-            context_summaries="hidden",
-            recent_context="hidden",
-            persona="hidden",
-            reasons=["hidden"],
-        )
     return prompt_service.build_direct_prompt_request(
         group_id=group_id,
         date_context="hidden",
@@ -440,8 +333,6 @@ def _prompt_kind_overview(
         direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
     )
     renderer = prompt_service.normalize_prompt_renderer(prompt_renderer)
-    if renderer == "transcript_v1" and kind == "proactive":
-        renderer = "legacy"
     sections: list[dict[str, Any]] = []
     profile = request.profile
     if renderer == "transcript_v1":
@@ -531,16 +422,6 @@ def build_context_composition_overview(
         "content_hidden": True,
         "direct": _prompt_kind_overview(
             "direct",
-            group_id=group_id,
-            context_stats=context_stats,
-            max_prompt_chars=max_prompt_chars,
-            ocr_enabled=ocr_enabled,
-            direct_prompt_profile=direct_prompt_profile,
-            direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
-            prompt_renderer=prompt_renderer,
-        ),
-        "proactive": _prompt_kind_overview(
-            "proactive",
             group_id=group_id,
             context_stats=context_stats,
             max_prompt_chars=max_prompt_chars,

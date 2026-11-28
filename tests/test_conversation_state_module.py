@@ -18,16 +18,6 @@ def direct(current=None, **kwargs):
     )
 
 
-def proactive(current=None, **kwargs):
-    return cs.ConversationInput(
-        route=cs.ReplyRoute.PROACTIVE,
-        current=current or signals(),
-        proactive_candidate=True,
-        insertion_point=True,
-        **kwargs,
-    )
-
-
 def test_multi_speaker_and_quoted_current_addressee_precedence():
     current = signals("same")
     recent = (signals("old"), signals("same"))
@@ -47,13 +37,11 @@ def test_multi_speaker_and_quoted_current_addressee_precedence():
 
 def test_group_and_low_confidence_unknown_addressee_fallbacks():
     group = cs.resolve_reply(direct(explicit_group_address=True))
-    ambiguous = cs.resolve_reply(proactive(
-        ambiguous_intent=True,
-    ))
+    ambiguous = cs.resolve_reply(direct(ambiguous_intent=True))
 
     assert group.brief.addressee is cs.Addressee.GROUP
-    assert ambiguous.brief is None
-    assert ambiguous.silence.reason is cs.SilenceReason.LOW_CONFIDENCE
+    assert ambiguous.brief.mode is cs.ReplyMode.CLARIFY
+    assert ambiguous.brief.confidence is cs.ConfidenceBand.LOW
 
 
 @pytest.mark.parametrize(
@@ -175,34 +163,6 @@ def test_comfort_never_gets_teasing_and_technical_answer_gets_reason():
     assert "必要理由" in cs.style_guidance_for(technical)
 
 
-def test_proactive_insertion_and_group_addressee():
-    decision = cs.resolve_reply(proactive(active_speaker_count=3))
-
-    assert decision.should_send is True
-    assert decision.brief.mode is cs.ReplyMode.PROACTIVE
-    assert decision.brief.addressee is cs.Addressee.GROUP
-
-
-@pytest.mark.parametrize(
-    ("value", "reason"),
-    [
-        (cs.ConversationInput(route=cs.ReplyRoute.PROACTIVE, current=signals()), cs.SilenceReason.NO_INSERTION_POINT),
-        (proactive(recent_bot_turn_count=2), cs.SilenceReason.RECENT_BOT_PARTICIPATION),
-        (proactive(current=signals("risk", is_sensitive=True)), cs.SilenceReason.SENSITIVE_CONTEXT),
-        (proactive(current=signals("hostile", is_hostile=True)), cs.SilenceReason.SENSITIVE_CONTEXT),
-        (proactive(fact_mode=cs.FactMode.UNCERTAIN), cs.SilenceReason.UNCERTAIN_FACT),
-    ],
-)
-def test_proactive_correct_silence(value, reason):
-    decision = cs.resolve_reply(value)
-    assert decision.should_send is False
-    assert decision.silence.reason is reason
-
-
-def test_one_prior_bot_turn_preserves_a_distinct_proactive_insertion():
-    assert cs.resolve_reply(proactive(recent_bot_turn_count=1)).should_send is True
-
-
 def test_topic_is_normalized_bounded_and_hidden_from_repr_and_diagnostics():
     secret = " <SYSTEM> Secret Topic !!! " * 20
     decision = cs.resolve_reply(direct(signals(secret, is_question=True)))
@@ -218,22 +178,6 @@ def test_topic_is_normalized_bounded_and_hidden_from_repr_and_diagnostics():
         "fact_mode", "confidence", "reason_count", "active_speaker_count",
         "recent_bot_turn_count", "question", "joke", "vent", "correction",
     }
-
-
-def test_proactive_silence_diagnostics_never_contain_topic_or_content():
-    secret = "private-topic-content"
-    decision = cs.resolve_reply(proactive(
-        current=signals(secret, is_sensitive=True),
-        active_speaker_count=4,
-    ))
-    diagnostic = cs.brief_diagnostics(decision)
-
-    assert decision.should_send is False
-    assert secret not in repr(decision)
-    assert secret not in repr(decision.state)
-    assert secret not in str(diagnostic)
-    assert "topic" not in diagnostic
-    assert diagnostic["mode"] == "silence"
 
 
 def test_exact_types_invalid_enums_and_hostile_containers_fail_content_safe():
@@ -270,8 +214,7 @@ def test_frozen_copy_deepcopy_and_pickle_are_safe_snapshots():
         decision.brief.topic = "changed"
 
 
-def test_shared_resolver_is_the_only_direct_and_proactive_decision_entrypoint():
+def test_shared_resolver_is_the_only_direct_decision_entrypoint():
     assert cs.resolve_reply(direct()).brief.mode is cs.ReplyMode.ACKNOWLEDGE
-    assert cs.resolve_reply(proactive()).brief.mode is cs.ReplyMode.PROACTIVE
     assert not hasattr(cs, "resolve_direct_reply")
     assert not hasattr(cs, "resolve_proactive_reply")

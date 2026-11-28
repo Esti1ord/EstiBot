@@ -17,13 +17,13 @@ from . import image_diagnostics
 PURPOSES = frozenset({
     "direct_reply_agent", "subagent", "direct_reply",
     "atmosphere_observer",
-    "direct_reply_retry", "direct_reply_fallback", "proactive_reply",
-    "group_daily_report", "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",
-    "search_planning", "memory_planning", "vision_planning", "vision_ocr",
+    "direct_reply_retry", "direct_reply_fallback",
+    "group_daily_report", "context_summary",
+    "search_planning", "vision_planning", "vision_ocr",
     "vision_deep", "draw_prompt", "image_generation", "test_endpoint", "other",
 })
 SUCCESS_MODEL_PURPOSES = {
-    "text": ("direct_reply_agent", "direct_reply", "direct_reply_retry", "direct_reply_fallback", "proactive_reply"),
+    "text": ("direct_reply_agent", "direct_reply", "direct_reply_retry", "direct_reply_fallback"),
     "vision": ("vision_ocr", "vision_deep"),
     "image": ("image_generation",),
 }

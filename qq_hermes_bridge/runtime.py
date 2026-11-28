@@ -30,12 +30,12 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
-from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
+from qq_hermes_bridge import history_query, memory_tools, history_recovery
 from qq_hermes_bridge import model_congestion
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import voice_output, voice_private_smoke
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_gate, speech_exit_state
+from qq_hermes_bridge import turn_understanding, speech_exit_state
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -46,7 +46,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import scheduled_speech
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import glm_group_reply
 from qq_hermes_bridge import conversation_candidate, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
@@ -62,10 +62,8 @@ from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_
 from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers, group_wordcloud
 from qq_hermes_bridge import text_sending, action_tools
 from qq_hermes_bridge import loop_watchdog
-from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
-from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_reconciliation, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge import image_memory
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
@@ -114,16 +112,6 @@ def load_group_ids() -> set[int]:
 
 ALLOWED_GROUP_IDS = load_group_ids()
 GROUP_ALLOW_ALL = True  # Legacy environment switch is ignored; IDs are a registry.
-BACKGROUND_FACT_SETTINGS = background_facts_runtime.load_background_fact_settings(
-    {key: os.environ[key] for key in background_facts_runtime.ENV_KEYS if key in os.environ},
-    allowed_group_ids=ALLOWED_GROUP_IDS,
-)
-MEMORY_ORGANIZATION_POLICY = memory_organization.load_policy(
-    os.environ, learning_enabled=BACKGROUND_FACT_SETTINGS.learning_enabled)
-EPISODIC_MEMORY_SETTINGS = episodic_memory_runtime.load_episodic_memory_settings(
-    {key: os.environ[key] for key in episodic_memory_runtime.ENV_KEYS if key in os.environ},
-    allowed_group_ids=ALLOWED_GROUP_IDS,
-)
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
 BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
@@ -238,17 +226,7 @@ CONVERSATION_CANDIDATE_STAGE = conversation_candidate.parse_stage(os.getenv("CON
 CONVERSATION_VIEW_ALL_GROUPS = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ALL_GROUPS", "false"))
 CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
 CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
-SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
-_speech_experiment_groups_raw = os.getenv("SPEECH_EXPERIMENT_GROUP_IDS", "")
-SPEECH_EXPERIMENT_GROUP_IDS = (frozenset(gid for gid in config_utils.parse_group_ids(_speech_experiment_groups_raw)
-    if 0 < gid < group_registration.MAX_GROUP_ID) if _speech_experiment_groups_raw.strip() else None)
 SPEECH_EXIT_STATE = speech_exit_state.State()
-SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
-SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
-SPEECH_GATE_ENGAGE_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_ENGAGE_BY_GROUP", ""))
-SPEECH_GATE_SEND_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_SEND_BY_GROUP", ""))
-SPEECH_SEND_MAX_QUEUE_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_QUEUE_SECONDS"))
-SPEECH_SEND_MAX_ANCHOR_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_ANCHOR_SECONDS"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 SUBAGENT_ALL_GROUPS = config_utils.parse_bool(os.getenv("SUBAGENT_ALL_GROUPS", "false"))
@@ -423,17 +401,6 @@ ADMIN_OPERATION_MAX_TASKS = 8
 _admin_operation_tasks: set[asyncio.Task] = set()
 _MEMORY_SPEAKER_SECRET: bytes | None = None
 _MEMORY_SPEAKER_SECRET_LOCK = threading.Lock()
-_BACKGROUND_FACT_SERVICE: background_facts_service.BackgroundFactService | None = None
-_BACKGROUND_FACT_COORDINATOR: background_facts_service.BackgroundFactCoordinator | None = None
-_MEMORY_ORGANIZATION_COORDINATOR: memory_organization.MemoryOrganizationCoordinator | None = None
-_BACKGROUND_FACT_LOCK = threading.RLock()
-_EPISODIC_MEMORY_SERVICE: episodic_memory_service.EpisodicMemoryService | None = None
-_EPISODIC_MEMORY_COORDINATOR: episodic_memory_service.EpisodicMemoryCoordinator | None = None
-_EPISODIC_MEMORY_RECONCILIATION_SERVICE: episodic_memory_reconciliation.EpisodicMemoryReconciliationService | None = None
-_EPISODIC_MEMORY_RECONCILIATION_COORDINATOR: episodic_memory_reconciliation.EpisodicMemoryReconciliationCoordinator | None = None
-_EPISODIC_MEMORY_PROJECTION_SERVICE: episodic_memory_projection_service.EpisodicMemoryProjectionService | None = None
-_EPISODIC_MEMORY_PROJECTION_COORDINATOR: episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator | None = None
-_EPISODIC_MEMORY_LOCK = threading.RLock()
 REPLY_TRACE_STORE = reply_trace.Store(reply_trace.Config(
     enabled=os.getenv("REPLY_TRACE_ENABLED", "false").lower() in {"1", "true", "yes"},
     root=LOG_DIR / "reply_traces",
@@ -466,26 +433,25 @@ def parse_group_float_map(raw: str) -> dict[int, float]:
     return config_utils.parse_group_float_map(raw)
 
 
-PROACTIVE_ENABLED = os.getenv("PROACTIVE_ENABLED", "true").lower() in {"1", "true", "yes"}
-PROACTIVE_TRIGGER_THRESHOLD = float(os.getenv("PROACTIVE_TRIGGER_THRESHOLD", "70"))
-PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = parse_group_float_map(os.getenv("PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP", ""))
-PROACTIVE_GROUP_COOLDOWN_SECONDS = float(os.getenv("PROACTIVE_GROUP_COOLDOWN_SECONDS", "900"))
-PROACTIVE_DAILY_LIMIT_PER_GROUP = int(os.getenv("PROACTIVE_DAILY_LIMIT_PER_GROUP", "8"))
-PROACTIVE_RATE_LIMIT_WINDOW_SECONDS = float(os.getenv("PROACTIVE_RATE_LIMIT_WINDOW_SECONDS", "60"))
-PROACTIVE_RATE_LIMIT_MAX_REPLIES = int(os.getenv("PROACTIVE_RATE_LIMIT_MAX_REPLIES", "6"))
-PROACTIVE_CONTEXT_FOCUS_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_FOCUS_MESSAGES", "3"))
-PROACTIVE_CONTEXT_MEMORY_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_MEMORY_MESSAGES", "8"))
-PROACTIVE_BURST_WINDOW_SECONDS = float(os.getenv("PROACTIVE_BURST_WINDOW_SECONDS", "20"))
-PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
-    env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
+_raw_name_triggers = (
+    env_list("NAME_TRIGGERS", "")
+    if "NAME_TRIGGERS" in os.environ
+    else env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
 )
+PROACTIVE_NAME_TRIGGERS = matching.normalize_name_triggers(_raw_name_triggers)
+_INITIAL_NAME_TRIGGERS = PROACTIVE_NAME_TRIGGERS
+NAME_TRIGGERS = PROACTIVE_NAME_TRIGGERS
 # Extra names belong only to their configured group, including direct routing.
-PROACTIVE_NAME_TRIGGERS_BY_GROUP = {
-    gid: proactive.normalize_name_triggers(names.split("|"))
-    for gid, names in config_utils.parse_group_str_map(
-        os.getenv("PROACTIVE_NAME_TRIGGERS_BY_GROUP", "")
-    ).items()
+_raw_group_name_triggers = {
+    **config_utils.parse_group_str_map(os.getenv("PROACTIVE_NAME_TRIGGERS_BY_GROUP", "")),
+    **config_utils.parse_group_str_map(os.getenv("NAME_TRIGGERS_BY_GROUP", "")),
 }
+PROACTIVE_NAME_TRIGGERS_BY_GROUP = {
+    gid: matching.normalize_name_triggers(names.split("|"))
+    for gid, names in _raw_group_name_triggers.items()
+}
+_INITIAL_NAME_TRIGGERS_BY_GROUP = PROACTIVE_NAME_TRIGGERS_BY_GROUP
+NAME_TRIGGERS_BY_GROUP = PROACTIVE_NAME_TRIGGERS_BY_GROUP
 SPEAKER_IDENTITY_PROMPT_ENABLED = config_utils.parse_bool(
     os.getenv("SPEAKER_IDENTITY_PROMPT_ENABLED", "false")
 )
@@ -506,19 +472,7 @@ SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
         os.getenv("SPEAKER_IDENTITY_PROMPT_GROUP_IDS", "")
     ) if gid > 0
 )
-PROACTIVE_TOPIC_KEYWORDS = env_list("PROACTIVE_TOPIC_KEYWORDS", "精神状态,吃什么,南航,中大,联谊,实习,秋招,保研,考研,游戏,开黑")
-PROACTIVE_LIGHT_KEYWORDS = env_list("PROACTIVE_LIGHT_KEYWORDS", "笑死,绷不住,服了,寄,困,累,无聊")
-PROACTIVE_SCORE_NAME_TRIGGER = float(os.getenv("PROACTIVE_SCORE_NAME_TRIGGER", "10"))
-PROACTIVE_SCORE_TOPIC_KEYWORD = float(os.getenv("PROACTIVE_SCORE_TOPIC_KEYWORD", "4"))
-PROACTIVE_SCORE_LIGHT_KEYWORD = float(os.getenv("PROACTIVE_SCORE_LIGHT_KEYWORD", "2"))
-PROACTIVE_SCORE_QUESTION = float(os.getenv("PROACTIVE_SCORE_QUESTION", "2"))
-PROACTIVE_SCORE_OPEN_QUESTION = float(os.getenv("PROACTIVE_SCORE_OPEN_QUESTION", "4"))
-PROACTIVE_SENSITIVE_COOLDOWN_SECONDS = float(os.getenv("PROACTIVE_SENSITIVE_COOLDOWN_SECONDS", "1800"))
-PROACTIVE_NIGHT_START = os.getenv("PROACTIVE_NIGHT_START", "00:30")
-PROACTIVE_NIGHT_END = os.getenv("PROACTIVE_NIGHT_END", "08:30")
-PROACTIVE_NIGHT_SCORE_MULTIPLIER = float(os.getenv("PROACTIVE_NIGHT_SCORE_MULTIPLIER", "0.2"))
-PROACTIVE_SENSITIVE_KEYWORDS = env_list("PROACTIVE_SENSITIVE_KEYWORDS", "密码,验证码,账号,诈骗,开盒,身份证,裸照")
-PROACTIVE_QUEUE_MAX_AGE_SECONDS = float(os.getenv("PROACTIVE_QUEUE_MAX_AGE_SECONDS", "45"))
+_SENSITIVE_TOPIC_KEYWORDS = ("密码", "验证码", "账号", "诈骗", "开盒", "身份证", "裸照")
 REPLY_TEMPLATES = {
     "empty_reply": [
         "我看到了 不过暂时没想好怎么回",
@@ -545,15 +499,11 @@ _pending_replies = 0
 _recent_messages_by_group: dict[int, deque[dict[str, Any]]] = {}
 _context_summaries_by_group: dict[int, deque[context_store.ContextSummary]] = {}
 _context_observation_sequence = 0
-_proactive_state_by_group: dict[int, dict[str, Any]] = {}
-_recent_activity_by_group: dict[int, deque[dict[str, Any]]] = {}
 _processed_event_keys: deque[str] = deque(maxlen=500)
 _processed_event_key_set: set[str] = set()
-_proactive_inflight_groups: set[int] = set()
 # One owner per actual direct request, including compatibility callers outside
 # the queue worker. Values distinguish overlapping requests in the same group.
 _direct_reply_inflight_groups: dict[int, set[str]] = {}
-_proactive_reply_times_by_group: dict[int, deque[float]] = {}
 _reply_queue_by_group: dict[Any, deque[dict[str, Any]]] = {}
 _reply_locks_by_group: dict[int, asyncio.Lock] = {}
 _send_locks_by_group: dict[int, asyncio.Lock] = {}
@@ -790,15 +740,21 @@ def reply_message_for_event(event: dict[str, Any], message: str) -> str:
 
 
 def name_triggers_for_group(group_id: int | None) -> list[str]:
-    return proactive.normalize_name_triggers([
-        *PROACTIVE_NAME_TRIGGERS,
-        *PROACTIVE_NAME_TRIGGERS_BY_GROUP.get(group_id, ()),
+    base_triggers = NAME_TRIGGERS if NAME_TRIGGERS is not _INITIAL_NAME_TRIGGERS else PROACTIVE_NAME_TRIGGERS
+    group_map = (
+        NAME_TRIGGERS_BY_GROUP
+        if NAME_TRIGGERS_BY_GROUP is not _INITIAL_NAME_TRIGGERS_BY_GROUP
+        else PROACTIVE_NAME_TRIGGERS_BY_GROUP
+    )
+    return matching.normalize_name_triggers([
+        *base_triggers,
+        *group_map.get(group_id, ()),
     ])
 
 
 def is_name_mention(event: dict[str, Any]) -> bool:
     text = onebot.message_to_text(event.get("message"), include_at=False, include_rich=False)
-    return bool(proactive.first_name_trigger(text, name_triggers_for_group(group_id_from_event(event))))
+    return bool(matching.first_name_trigger(text, name_triggers_for_group(group_id_from_event(event))))
 
 
 def message_identity_from_event(event: dict[str, Any]) -> dict[str, str]:
@@ -1058,36 +1014,6 @@ def context_summaries_for_group(group_id: int) -> deque[context_store.ContextSum
     )
 
 
-def proactive_state_for_group(group_id: int) -> dict[str, Any]:
-    today = datetime.now(prompt_time.CHAT_TIMEZONE).strftime("%Y-%m-%d")
-    if group_id not in _proactive_state_by_group:
-        _proactive_state_by_group[group_id] = {
-            "score": 0.0,
-            "last_decay_at": 0.0,
-            "last_proactive_at": 0.0,
-            "daily_count": 0,
-            "daily_date": today,
-            "sensitive_until": 0.0,
-        }
-    state = _proactive_state_by_group[group_id]
-    if state.get("daily_date") != today:
-        state["daily_date"] = today
-        state["daily_count"] = 0
-    return state
-
-
-def recent_activity_for_group(group_id: int) -> deque[dict[str, Any]]:
-    if group_id not in _recent_activity_by_group:
-        _recent_activity_by_group[group_id] = deque(maxlen=80)
-    return _recent_activity_by_group[group_id]
-
-
-def proactive_reply_times_for_group(group_id: int) -> deque[float]:
-    if group_id not in _proactive_reply_times_by_group:
-        _proactive_reply_times_by_group[group_id] = deque(maxlen=max(1, PROACTIVE_RATE_LIMIT_MAX_REPLIES))
-    return _proactive_reply_times_by_group[group_id]
-
-
 def reply_lock_for_group(group_id: int) -> asyncio.Lock:
     if group_id not in _reply_locks_by_group:
         _reply_locks_by_group[group_id] = asyncio.Lock()
@@ -1119,14 +1045,13 @@ def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any
         intent.setdefault("_perf_event_received_at", _interaction_started_at.get(interaction_id, now))
     else:
         interaction_id = str(intent.get("_perf_interaction_id") or "")
-    previous = _reply_queue_by_group.get((group_id, "proactive" if intent.get("kind") == "proactive" else "direct"))
+    previous = _reply_queue_by_group.get((group_id, "direct"))
     previous_event = dict(previous[-1].get("event") or {}) if previous else {}
     queued = reply_queue.enqueue(
         group_id,
         intent,
         queues=_reply_queue_by_group,
         max_pending_replies=MAX_PENDING_REPLIES,
-        proactive_rate_limit_max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
         max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
         direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
         now=now,
@@ -1169,7 +1094,6 @@ def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any
         coalesce_window_ms=queued.get("coalesce_window_ms") or DIRECT_COALESCE_WINDOW_MS,
         event_to_enqueue_ms=runtime_elapsed_ms(intent.get("_perf_event_received_at")),
         direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-        proactive_queue_size=reply_queue_size_by_kind(group_id, "proactive"),
         worker_running=not reply_worker_idle(group_id),
     )
     return queued
@@ -1180,18 +1104,16 @@ def dequeue_reply_intent(group_id: int) -> dict[str, Any] | None:
         group_id,
         queues=_reply_queue_by_group,
         max_pending_replies=MAX_PENDING_REPLIES,
-        proactive_rate_limit_max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
         max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
     )
 
 
-def reply_queue_size_by_kind(group_id: int, kind: str) -> int:
+def reply_queue_size_by_kind(group_id: int, kind: str = "direct") -> int:
     return reply_queue.size_by_kind(
         group_id,
         kind,
         queues=_reply_queue_by_group,
         max_pending_replies=MAX_PENDING_REPLIES,
-        proactive_rate_limit_max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
         max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
     )
 
@@ -1201,7 +1123,6 @@ def reply_queue_size(group_id: int) -> int:
         group_id,
         queues=_reply_queue_by_group,
         max_pending_replies=MAX_PENDING_REPLIES,
-        proactive_rate_limit_max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
         max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
     )
 
@@ -1496,7 +1417,7 @@ def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> con
     return conversation_state.classify_turn_signals(
         clean,
         is_bot_turn=is_bot_turn,
-        is_sensitive=matching.contains_any_phrase(clean, PROACTIVE_SENSITIVE_KEYWORDS),
+        is_sensitive=matching.contains_any_phrase(clean, _SENSITIVE_TOPIC_KEYWORDS),
     )
 
 
@@ -1530,10 +1451,8 @@ def conversation_input_for_event(
     event: dict[str, Any],
     text: str,
     *,
-    route: conversation_state.ReplyRoute,
+    route: conversation_state.ReplyRoute = conversation_state.ReplyRoute.DIRECT,
     fact_mode: conversation_state.FactMode = conversation_state.FactMode.LOCAL_CONTEXT,
-    proactive_candidate: bool = False,
-    insertion_point: bool = False,
 ) -> conversation_state.ConversationInput:
     group_id = group_id_from_event(event)
     recent_items = list(recent_messages_for_group(group_id)) if group_id is not None else []
@@ -1594,8 +1513,6 @@ def conversation_input_for_event(
         explicit_group_address=matching.contains_any_phrase(text, ("大家", "你们", "群里")),
         ambiguous_intent=ambiguous,
         callback_signal=matching.contains_any_phrase(text, ("刚才", "上次", "之前", "还记得")),
-        proactive_candidate=proactive_candidate,
-        insertion_point=insertion_point,
         active_speaker_count=min(32, max(1, len(recent_people | ({str(current_user)} if current_user is not None else set())))),
         recent_bot_turn_count=min(16, recent_bot_count),
     )
@@ -1605,18 +1522,14 @@ def resolve_conversation_reply(
     event: dict[str, Any],
     text: str,
     *,
-    route: conversation_state.ReplyRoute,
+    route: conversation_state.ReplyRoute = conversation_state.ReplyRoute.DIRECT,
     fact_mode: conversation_state.FactMode = conversation_state.FactMode.LOCAL_CONTEXT,
-    proactive_candidate: bool = False,
-    insertion_point: bool = False,
 ) -> conversation_state.ReplyDecision:
     decision = conversation_state.resolve_reply(conversation_input_for_event(
         event,
         text,
         route=route,
         fact_mode=fact_mode,
-        proactive_candidate=proactive_candidate,
-        insertion_point=insertion_point,
     ))
     log({"type": "conversation_state", **conversation_state.brief_diagnostics(decision)})
     return decision
@@ -1838,10 +1751,9 @@ def atmosphere_snapshot(group_id):
 
 
 def reply_opportunity_active(event, intent):
-    if intent.get("_atmosphere_entry"):
-        return (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
+    return bool(intent.get("_atmosphere_entry")
+                and ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
                 and conversation_controller_active(event))
-    return speech_gate_active(event)
 
 
 def atmosphere_dispatch(group_id, event, trigger):
@@ -2030,574 +1942,42 @@ def _memory_speaker_secret() -> bytes:
         return _MEMORY_SPEAKER_SECRET
 
 
-def _background_fact_observer(fields: dict[str, object]) -> None:
+def memory_opaque_key(group_id: int, namespace: str, value: object) -> str:
+    secret = _memory_speaker_secret()
+    if len(secret) < 16:
+        raise RuntimeError("memory speaker key unavailable")
+    return speaker_identity.opaque_key(secret, group_id, namespace, value)
+
+
+def group_notes_for_prompt(group_id: int | None) -> str:
+    if not group_access_enabled(group_id):
+        return ""
     try:
-        emit_perf_stat("background_fact_learning", **fields)
-    except Exception:
-        return
-
-
-def background_fact_service_runtime() -> background_facts_service.BackgroundFactService:
-    """Create the fact service lazily so disabled test/runtime imports stay side-effect free."""
-    global _BACKGROUND_FACT_SERVICE
-    if _BACKGROUND_FACT_SERVICE is not None:
-        return _BACKGROUND_FACT_SERVICE
-    with _BACKGROUND_FACT_LOCK:
-        if _BACKGROUND_FACT_SERVICE is not None:
-            return _BACKGROUND_FACT_SERVICE
-        secret = _memory_speaker_secret()
-        if len(secret) < 16:
-            raise RuntimeError("background fact key unavailable")
-        policy = background_facts_service.BackgroundFactPolicy(
-            max_candidate_chars=BACKGROUND_FACT_SETTINGS.max_candidate_chars,
-            max_pending_global=BACKGROUND_FACT_SETTINGS.max_pending_global,
-            max_pending_per_group=BACKGROUND_FACT_SETTINGS.max_pending_per_group,
-            extraction_timeout_seconds=BACKGROUND_FACT_SETTINGS.extraction_timeout_seconds,
-            batch_window_seconds=BACKGROUND_FACT_SETTINGS.batch_window_seconds,
-            retrieval_max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
-            retrieval_max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
+        return admin_memory.render_group_notes_for_prompt(
+            group_id,
+            group_config_dir=GROUP_CONFIG_DIR,
+            max_chars=2000,
         )
-        extractor = background_facts_extractor.SemanticFactExtractor(
-            lambda prompt, group_id: generate_text_raw(
-                prompt,
-                group_id,
-                use_context=False,
-                purpose="background_fact_extraction",
-            )
-        )
-        _BACKGROUND_FACT_SERVICE = background_facts_service.BackgroundFactService(
-            GROUP_CONFIG_DIR,
-            extractor,
-            key_secret=secret,
-            policy=policy,
-        )
-        return _BACKGROUND_FACT_SERVICE
-
-
-def _memory_organization_generate(prompt: str, group_id: int) -> str:
-    config = auxiliary_text_http_config_for_group(group_id)
-    if config is None:
-        raise RuntimeError("memory model unavailable")
-    result = run_text_http_result(prompt, config=config, group_id=group_id,
-        purpose="memory_organization", timeout_s=MEMORY_ORGANIZATION_POLICY.timeout_seconds,
-        max_reply_chars=60_000, max_output_tokens=16_384, json_output=True)
-    if not result.get("ok") or not result.get("text"):
-        raise RuntimeError("memory model failed")
-    return result["text"]
-
-
-def start_memory_organization() -> None:
-    global _MEMORY_ORGANIZATION_COORDINATOR
-    if not (MEMORY_ORGANIZATION_POLICY.enabled and CHAT_ARCHIVE_CONFIG.enabled and "jsonl" in CHAT_ARCHIVE_CONFIG.formats):
-        return
-    if _MEMORY_ORGANIZATION_COORDINATOR is None:
-        episode_service = episodic_memory_service_runtime()
-        reader = memory_organization.MemoryOrganizationReader(background_fact_service_runtime(), CHAT_ARCHIVE_CONFIG,
-            excluded=lambda gid: episode_service.repository_for_group(gid).history_excluded_turn_keys(),
-            bot_id=BOT_QQ, history_keyer=episode_service.opaque_key)
-        _MEMORY_ORGANIZATION_COORDINATOR = memory_organization.MemoryOrganizationCoordinator(
-            reader, _memory_organization_generate, lambda: tuple(ALLOWED_GROUP_IDS), policy=MEMORY_ORGANIZATION_POLICY)
-    _MEMORY_ORGANIZATION_COORDINATOR.start()
-
-
-def background_fact_coordinator_runtime() -> background_facts_service.BackgroundFactCoordinator:
-    global _BACKGROUND_FACT_COORDINATOR
-    if _BACKGROUND_FACT_COORDINATOR is not None:
-        return _BACKGROUND_FACT_COORDINATOR
-    with _BACKGROUND_FACT_LOCK:
-        if _BACKGROUND_FACT_COORDINATOR is None:
-            _BACKGROUND_FACT_COORDINATOR = background_facts_service.BackgroundFactCoordinator(
-                background_fact_service_runtime(),
-                enabled=BACKGROUND_FACT_SETTINGS.learning_enabled,
-                allowed_group_ids=BACKGROUND_FACT_SETTINGS.allowed_group_ids,
-                all_groups=BACKGROUND_FACT_SETTINGS.all_groups,
-                observer=_background_fact_observer,
-            )
-        return _BACKGROUND_FACT_COORDINATOR
-
-
-def schedule_background_fact_learning(event: object, text: object) -> str:
-    """Queue one accepted non-command group turn without affecting its route result."""
-    def finish(status: str) -> str:
-        emit_perf_stat("background_fact_candidate", status=status)
-        return status
-
-    if type(event) is not dict or type(text) is not str:
-        return finish("filtered")
-    group_id = required_group_id_from_event(event)
-    if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
-        return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text) or fun_commands.parse_text(text) is not None):
-        return finish("filtered")
-    if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
-        return finish("filtered")
-    if background_facts_extractor.contains_authentication_secret(text):
-        return finish("filtered")
-    try:
-        service = background_fact_service_runtime()
-        candidate = service.candidate(
-            group_id=group_id,
-            turn_id=message_id_from_event(event) or runtime_interaction_id(event),
-            user_id=event.get("user_id"),
-            speaker_label=_sender_name(event),
-            text=text,
-            observed_at=(float(event["time"]) if type(event.get("time")) in {int, float} else time.time()),
-        )
-        status = background_fact_coordinator_runtime().schedule(candidate)
     except Exception:
-        status = "error"
-    return finish(status)
+        return ""
 
 
-def _episodic_memory_observer(fields: dict[str, object]) -> None:
-    try:
-        emit_perf_stat("episodic_memory_learning", **fields)
-    except Exception:
-        return
-
-
-
-def _episodic_projection_observer(fields: dict[str, object]) -> None:
-    try:
-        emit_perf_stat("episodic_memory_projection", **fields)
-    except Exception:
-        return
-
-
-def _episodic_reconciliation_observer(fields: dict[str, object]) -> None:
-    try:
-        emit_perf_stat("episodic_memory_reconciliation", **fields)
-    except Exception:
-        return
-
-
-def _episodic_projection_generate(
-    prompt: str,
-    group_id: int,
-) -> episodic_memory_projector.ProjectionProviderResult:
-    config = primary_text_http_config_for_group(group_id)
-    if config is None:
-        return episodic_memory_projector.ProjectionProviderResult("unavailable")
-    result = run_text_http_result(
-        prompt,
-        config=config,
-        group_id=group_id,
-        purpose="episodic_projection",
-        phase="primary",
-        timeout_s=max(
-            1,
-            int(EPISODIC_MEMORY_SETTINGS.projection_timeout_seconds),
-        ),
-        max_reply_chars=12_000,
+def direct_memory_tools_enabled(group_id: object) -> bool:
+    return bool(
+        group_access_enabled(group_id)
+        and CHAT_ARCHIVE_CONFIG.enabled
+        and "jsonl" in CHAT_ARCHIVE_CONFIG.formats
     )
-    if result.get("ok") and type(result.get("text")) is str:
-        return episodic_memory_projector.ProjectionProviderResult(
-            "ok",
-            str(result["text"]),
-        )
-    if result.get("reason") == "timeout":
-        return episodic_memory_projector.ProjectionProviderResult("timeout")
-    return episodic_memory_projector.ProjectionProviderResult("error")
 
 
-def episodic_memory_projection_service_runtime(
-) -> episodic_memory_projection_service.EpisodicMemoryProjectionService:
-    global _EPISODIC_MEMORY_PROJECTION_SERVICE
-    if _EPISODIC_MEMORY_PROJECTION_SERVICE is not None:
-        return _EPISODIC_MEMORY_PROJECTION_SERVICE
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_PROJECTION_SERVICE is not None:
-            return _EPISODIC_MEMORY_PROJECTION_SERVICE
-        settings = EPISODIC_MEMORY_SETTINGS
-        episodic = episodic_memory_service_runtime()
-        source_reader = episodic_memory_source_reader.EpisodicMemorySourceReader(
-            CHAT_ARCHIVE_CONFIG,
-            keyer=episodic.opaque_key,
-            max_source_turns=settings.projection_max_source_turns,
-            max_source_chars=settings.projection_max_source_chars,
-        )
-        projector = (
-            episodic_memory_outcome_projector.OutcomeAnchoredExtractiveEpisodeProjector()
-            if settings.outcome_projector_enabled
-            else episodic_memory_projector.SemanticEpisodeProjector(
-                _episodic_projection_generate,
-            )
-        )
-        policy = episodic_memory_projection_service.EpisodicProjectionPolicy(
-            max_pending_global=settings.projection_max_pending_global,
-            max_pending_per_group=settings.projection_max_pending_per_group,
-            max_candidates_per_scan=settings.projection_max_candidates_per_scan,
-            max_projections_per_scan=settings.projection_max_per_scan,
-        )
-        _EPISODIC_MEMORY_PROJECTION_SERVICE = (
-            episodic_memory_projection_service.EpisodicMemoryProjectionService(
-                episodic,
-                source_reader,
-                projector,
-                policy=policy,
-            )
-        )
-        return _EPISODIC_MEMORY_PROJECTION_SERVICE
-
-
-def episodic_memory_projection_coordinator_runtime(
-) -> episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator:
-    global _EPISODIC_MEMORY_PROJECTION_COORDINATOR
-    if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is not None:
-        return _EPISODIC_MEMORY_PROJECTION_COORDINATOR
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is None:
-            _EPISODIC_MEMORY_PROJECTION_COORDINATOR = (
-                episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator(
-                    episodic_memory_projection_service_runtime(),
-                    enabled=EPISODIC_MEMORY_SETTINGS.projection_enabled,
-                    allowed_group_ids=EPISODIC_MEMORY_SETTINGS.allowed_group_ids,
-                    all_groups=EPISODIC_MEMORY_SETTINGS.all_groups,
-                    observer=_episodic_projection_observer,
-                )
-            )
-        return _EPISODIC_MEMORY_PROJECTION_COORDINATOR
-
-
-def schedule_episodic_memory_projection(group_id: int) -> str:
-    status = "filtered"
-    try:
-        if not EPISODIC_MEMORY_SETTINGS.projection_active(group_id):
-            status = "disabled"
-        else:
-            status = episodic_memory_projection_coordinator_runtime().schedule(
-                group_id
-            )
-    except Exception:
-        status = "error"
-    emit_perf_stat("episodic_memory_projection_candidate", status=status)
-    return status
-
-
-def episodic_memory_reconciliation_service_runtime(
-) -> episodic_memory_reconciliation.EpisodicMemoryReconciliationService:
-    global _EPISODIC_MEMORY_RECONCILIATION_SERVICE
-    if _EPISODIC_MEMORY_RECONCILIATION_SERVICE is not None:
-        return _EPISODIC_MEMORY_RECONCILIATION_SERVICE
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_RECONCILIATION_SERVICE is None:
-            _EPISODIC_MEMORY_RECONCILIATION_SERVICE = (
-                episodic_memory_reconciliation.EpisodicMemoryReconciliationService(
-                    episodic_memory_service_runtime(),
-                    CHAT_ARCHIVE_CONFIG,
-                )
-            )
-        return _EPISODIC_MEMORY_RECONCILIATION_SERVICE
-
-
-def episodic_memory_reconciliation_coordinator_runtime(
-) -> episodic_memory_reconciliation.EpisodicMemoryReconciliationCoordinator:
-    global _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR
-    if _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR is not None:
-        return _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR is None:
-            _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR = (
-                episodic_memory_reconciliation.EpisodicMemoryReconciliationCoordinator(
-                    episodic_memory_reconciliation_service_runtime(),
-                    enabled=EPISODIC_MEMORY_SETTINGS.reconciliation_enabled,
-                    allowed_group_ids=EPISODIC_MEMORY_SETTINGS.allowed_group_ids,
-                    all_groups=EPISODIC_MEMORY_SETTINGS.all_groups,
-                    observer=_episodic_reconciliation_observer,
-                    projection_scheduler=(
-                        schedule_episodic_memory_projection
-                        if EPISODIC_MEMORY_SETTINGS.projection_enabled
-                        else None
-                    ),
-                )
-            )
-        return _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR
-
-
-def schedule_episodic_memory_reconciliation(group_id: int) -> str:
-    status = "filtered"
-    try:
-        archive_ready = bool(
-            CHAT_ARCHIVE_CONFIG.enabled
-            and "jsonl" in CHAT_ARCHIVE_CONFIG.formats
-        )
-        if (
-            not archive_ready
-            or not EPISODIC_MEMORY_SETTINGS.reconciliation_active(group_id)
-        ):
-            status = "disabled"
-        else:
-            status = episodic_memory_reconciliation_coordinator_runtime().schedule(
-                group_id
-            )
-    except Exception:
-        status = "error"
-    emit_perf_stat("episodic_memory_reconciliation_candidate", status=status)
-    return status
-
-
-def episodic_memory_service_runtime() -> episodic_memory_service.EpisodicMemoryService:
-    """Create episodic storage lazily; disabled imports create no group files."""
-    global _EPISODIC_MEMORY_SERVICE
-    if _EPISODIC_MEMORY_SERVICE is not None:
-        return _EPISODIC_MEMORY_SERVICE
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_SERVICE is not None:
-            return _EPISODIC_MEMORY_SERVICE
-        secret = _memory_speaker_secret()
-        if len(secret) < 16:
-            raise RuntimeError("episodic memory key unavailable")
-        settings = EPISODIC_MEMORY_SETTINGS
-        policy = episodic_memory_service.EpisodicMemoryPolicy(
-            max_candidate_chars=settings.max_candidate_chars,
-            max_pending_global=settings.max_pending_global,
-            max_pending_per_group=settings.max_pending_per_group,
-            max_batch_turns=settings.max_batch_turns,
-            max_batch_chars=settings.max_batch_chars,
-            batch_window_seconds=settings.batch_window_seconds,
-        )
-        _EPISODIC_MEMORY_SERVICE = episodic_memory_service.EpisodicMemoryService(
-            GROUP_CONFIG_DIR,
-            key_secret=secret,
-            policy=policy,
-        )
-        return _EPISODIC_MEMORY_SERVICE
-
-
-def episodic_memory_coordinator_runtime() -> episodic_memory_service.EpisodicMemoryCoordinator:
-    global _EPISODIC_MEMORY_COORDINATOR
-    if _EPISODIC_MEMORY_COORDINATOR is not None:
-        return _EPISODIC_MEMORY_COORDINATOR
-    with _EPISODIC_MEMORY_LOCK:
-        if _EPISODIC_MEMORY_COORDINATOR is None:
-            _EPISODIC_MEMORY_COORDINATOR = episodic_memory_service.EpisodicMemoryCoordinator(
-                episodic_memory_service_runtime(),
-                enabled=EPISODIC_MEMORY_SETTINGS.learning_enabled,
-                allowed_group_ids=EPISODIC_MEMORY_SETTINGS.allowed_group_ids,
-                    all_groups=EPISODIC_MEMORY_SETTINGS.all_groups,
-                observer=_episodic_memory_observer,
-                projection_scheduler=(
-                    schedule_episodic_memory_projection
-                    if EPISODIC_MEMORY_SETTINGS.projection_enabled
-                    else None
-                ),
-            )
-        return _EPISODIC_MEMORY_COORDINATOR
-
-
-def episodic_reply_target_id(event: object) -> str:
-    if type(event) is not dict:
-        return ""
-    anchors = {
-        reply_segment_message_id(segment.get("data") or {})
-        for segment in reply_segments(event)[:8]
-        if type(segment.get("data")) is dict
-    }
-    anchors.discard("")
-    return next(iter(anchors)) if len(anchors) == 1 else ""
-
-
-def episodic_segment_types(event: object) -> tuple[str, ...]:
-    if type(event) is not dict:
-        return ()
-    counts = runtime_stats.segment_type_counts(event.get("message"))
-    if type(counts) is not dict:
-        return ()
-    return tuple(
-        sorted(
-            key
-            for key in counts
-            if type(key) is str and key and len(key) <= 40
-        )
-    )[:16]
-
-
-def schedule_episodic_memory_learning(
-    event: object,
-    text: object,
-    source_record: object = None,
-) -> str:
-    """Queue accepted structural learning without changing the route result."""
-    def finish(status: str) -> str:
-        emit_perf_stat("episodic_memory_candidate", status=status)
-        return status
-
-    if type(event) is not dict or type(text) is not str:
-        return finish("filtered")
-    group_id = required_group_id_from_event(event)
-    if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
-        return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text) or fun_commands.parse_text(text) is not None):
-        return finish("filtered")
-    if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
-        return finish("filtered")
-    if background_facts_extractor.contains_authentication_secret(text):
-        return finish("filtered")
-    try:
-        service = episodic_memory_service_runtime()
-        archive_record = (
-            source_record
-            if type(source_record) is chat_archive.ArchiveRecord
-            and source_record.direction == "inbound"
-            and source_record.group_id == group_id
-            and type(source_record.user_id) is int
-            and bool(source_record.message_id)
-            else None
-        )
-        observed_at = (
-            datetime.fromisoformat(archive_record.ts).timestamp()
-            if archive_record is not None
-            else (
-                float(event["time"])
-                if type(event.get("time")) in {int, float}
-                else time.time()
-            )
-        )
-        candidate = service.candidate(
-            group_id=group_id,
-            turn_id=(
-                archive_record.message_id
-                if archive_record is not None
-                else message_id_from_event(event) or runtime_interaction_id(event)
-            ),
-            user_id=(
-                archive_record.user_id
-                if archive_record is not None
-                else event.get("user_id")
-            ),
-            speaker_label=(
-                archive_record.name
-                if archive_record is not None
-                else _sender_name(event)
-            ),
-            text=text,
-            observed_at=observed_at,
-            reply_target_id=episodic_reply_target_id(event),
-            segment_types=(
-                archive_record.segment_types
-                if archive_record is not None
-                else episodic_segment_types(event)
-            ),
-            source_text=(
-                archive_record.text
-                if archive_record is not None
-                else None
-            ),
-            source_segment_types=(
-                archive_record.segment_types
-                if archive_record is not None
-                else ()
-            ),
-        )
-        status = episodic_memory_coordinator_runtime().schedule(candidate)
-    except Exception:
-        status = "error"
-    return finish(status)
-
-
-def episodic_context_for_prompt(event: dict[str, Any], text: str) -> str:
-    """Direct-only local recall, enabled by the existing consumer switch."""
-    settings = EPISODIC_MEMORY_SETTINGS
-    group_id = required_group_id_from_event(event)
-    if not settings.prompt_enabled or not settings.permits(group_id):
-        return ""
-    frame = event.get("_conversation_frame")
-    if type(frame) is dialogue_frame.ConversationFrame:
-        if frame.current.group_id != group_id or frame.route is not dialogue_frame.DialogueRoute.DIRECT:
-            return ""
-        text = frame.prompt_user_text
-    recalled = event.get("_model_memory_context")
-    if type(recalled) is memory_tools.RecallContext:
-        return recalled.text if recalled.group_id == group_id else ""
-    if not episodic_recall.requested(text):
-        return ""
-    try:
-        repository = episodic_memory_service_runtime().repository_for_group(group_id)
-        return episodic_recall.retrieve_context(repository, text, now=time.time())
-    except Exception:
-        # A broken optional memory lookup must not turn a normal question into silence.
-        return episodic_recall.UNAVAILABLE
-
-
-def background_fact_context_for_prompt(
-    event: object,
-    current_text: object,
-    *,
-    route: str,
-    frame: object = None,
-) -> str:
-    """Retrieve background facts for the prompt when the prompt consumer is enabled."""
-    if type(event) is not dict or type(current_text) is not str:
-        return ""
-    group_id = required_group_id_from_event(event)
-    if not BACKGROUND_FACT_SETTINGS.prompt_active(group_id):
-        return ""
-    started = runtime_now()
-    try:
-        service = background_fact_service_runtime()
-        if type(frame) is dialogue_frame.ConversationFrame:
-            if frame.current.group_id != group_id:
-                raise ValueError("background frame group mismatch")
-            query = background_facts_adapters.query_from_conversation_frame(
-                frame,
-                opaque_key=service.opaque_key,
-                max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
-                max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
-            )
-        else:
-            participant_keys: list[str] = []
-            user_id = event.get("user_id")
-            if user_id not in (None, ""):
-                participant_keys.append(service.opaque_key(group_id, "speaker", user_id))
-            message = event.get("message")
-            if type(message) is list:
-                for segment in message[:32]:
-                    if type(segment) is not dict or segment.get("type") != "at":
-                        continue
-                    data = segment.get("data")
-                    mentioned = data.get("qq") if type(data) is dict else None
-                    if mentioned not in (None, "", "all", BOT_QQ):
-                        key = service.opaque_key(group_id, "speaker", mentioned)
-                        if key:
-                            participant_keys.append(key)
-            query = background_facts_contracts.BackgroundQuery(
-                group_id=group_id,
-                text=current_text[:background_facts_contracts.MAX_QUERY_CHARS],
-                participant_keys=tuple(dict.fromkeys(key for key in participant_keys if key)),
-                max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
-                max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
-            )
-        bundle = service.retrieve(query)
-        try:
-            excluded = episodic_memory_service_runtime().repository_for_group(group_id).history_excluded_turn_keys()
-            records = service.repository_for_group(group_id).query_assertions(
-                query=query.text, limit=query.max_facts, excluded=excluded, participant_keys=query.participant_keys)
-            structured = memory_assertions.render_context(records, max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars)
-        except Exception:
-            # New derived data must not prevent the legacy owner from replying.
-            structured = ""
-        emit_perf_stat(
-            "background_fact_retrieval",
-            route=route if route in {"direct", "proactive"} else "unknown",
-            status=bundle.status,
-            candidate_count=bundle.candidate_count,
-            selected_count=bundle.selected_count,
-            rendered_chars=bundle.rendered_chars,
-            consumed=True,
-            duration_ms=runtime_elapsed_ms(started),
-        )
-        remaining = BACKGROUND_FACT_SETTINGS.retrieval_max_chars - len(structured) - bool(structured)
-        legacy = background_facts_service.render_evidence_bundle(bundle, max_chars=remaining) if remaining >= 100 else ""
-        return "\n".join(part for part in (structured, legacy) if part)
-    except Exception:
-        emit_perf_stat(
-            "background_fact_retrieval",
-            route=route if route in {"direct", "proactive"} else "unknown",
-            status="error",
-            consumed=False,
-            duration_ms=runtime_elapsed_ms(started),
-        )
-        return ""
+def build_memory_tools_for_group(group_id: int) -> memory_tools.MemoryTools:
+    return memory_tools.MemoryTools(
+        CHAT_ARCHIVE_CONFIG,
+        group_id,
+        keyer=memory_opaque_key,
+        image_store=image_memory_store(group_id),
+        bot_id=BOT_QQ,
+    )
 
 
 def remember_message(event: dict[str, Any], text_override: str | None = None, *, text_without_ocr: str | None = None, ocr_text_nonpersistent: bool = False) -> dict[str, Any] | None:
@@ -2674,18 +2054,6 @@ def format_recent_context(group_id: int | None = None) -> str:
     )
 
 
-def format_proactive_recent_context(group_id: int | None = None) -> str:
-    """主动发言专用上下文：近几句高权重，旧消息衰减为背景，机器人旧回复不提供关键词。"""
-    return context_store.format_proactive_recent_context(
-        group_id,
-        target_group_id=TARGET_GROUP_ID,
-        focus_messages=PROACTIVE_CONTEXT_FOCUS_MESSAGES,
-        memory_messages=PROACTIVE_CONTEXT_MEMORY_MESSAGES,
-        recent_messages_for_group_fn=recent_messages_for_group,
-        legacy_recent_messages=_recent_messages,
-    )
-
-
 def is_jrrp_command(text: str) -> bool:
     """今日人品：仅当整条文本严格为 jrrp 时触发，聊天句子里的 jrrp 不触发。"""
     return jrrp.is_jrrp_command(text)
@@ -2745,143 +2113,6 @@ def build_context_command_reply(group_id: int | None) -> str:
         reply_prefix=REPLY_PREFIX,
         is_context_command_fn=is_context_command,
     )
-
-
-def parse_hhmm(value: str) -> tuple[int, int]:
-    return proactive.parse_hhmm(value)
-
-
-def is_night_time(now: float | None = None) -> bool:
-    return proactive.is_night_time(
-        now,
-        night_start=PROACTIVE_NIGHT_START,
-        night_end=PROACTIVE_NIGHT_END,
-    )
-
-
-def proactive_current_activity(group_id: int, now: float | None = None) -> list[dict[str, Any]]:
-    return proactive.prune_recent_activity(
-        recent_activity_for_group(group_id),
-        now=time.time() if now is None else now,
-        window_seconds=PROACTIVE_BURST_WINDOW_SECONDS,
-    )
-
-
-def proactive_add_recent_activity(group_id: int, event: dict[str, Any], text: str, now: float) -> list[dict[str, Any]]:
-    return proactive.add_recent_activity(
-        recent_activity_for_group(group_id),
-        event=event,
-        text=text,
-        now=now,
-        burst_window_seconds=PROACTIVE_BURST_WINDOW_SECONDS,
-    )
-
-
-def proactive_message_score(text: str, group_id: int | None = None) -> tuple[float, list[str]]:
-    return proactive.message_score(
-        text,
-        name_triggers=name_triggers_for_group(group_id),
-        topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
-        light_keywords=PROACTIVE_LIGHT_KEYWORDS,
-        score_name_trigger=PROACTIVE_SCORE_NAME_TRIGGER,
-        score_topic_keyword=PROACTIVE_SCORE_TOPIC_KEYWORD,
-        score_light_keyword=PROACTIVE_SCORE_LIGHT_KEYWORD,
-        score_question=PROACTIVE_SCORE_QUESTION,
-        score_open_question=PROACTIVE_SCORE_OPEN_QUESTION,
-    )
-
-
-def can_send_proactive_now(group_id: int, now: float | None = None) -> str:
-    return proactive.can_send_now(
-        proactive_reply_times_for_group(group_id),
-        now=time.time() if now is None else now,
-        window_seconds=PROACTIVE_RATE_LIMIT_WINDOW_SECONDS,
-        max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
-    )
-
-
-def proactive_block_reason(state: dict[str, Any], now: float, group_id: int | None = None) -> str:
-    rate_block = can_send_proactive_now(group_id, now) if group_id is not None else ""
-    return proactive.block_reason(
-        state,
-        now=now,
-        rate_block=rate_block,
-        group_cooldown_seconds=PROACTIVE_GROUP_COOLDOWN_SECONDS,
-        daily_limit=PROACTIVE_DAILY_LIMIT_PER_GROUP,
-    )
-
-
-def update_proactive_score(event: dict[str, Any], now: float | None = None, group_id: int | None = None) -> dict[str, Any]:
-    now = time.time() if now is None else now
-    if group_id is None:
-        group_id = group_id_from_event(event)
-        group_allowed = is_allowed_group(event)
-    else:
-        group_allowed = group_access_enabled(group_id)
-    if not PROACTIVE_ENABLED or group_id is None or not group_allowed or is_at_me(event):
-        return {"score": 0.0, "should_trigger": False, "reasons": [], "blocked": "disabled_or_ineligible"}
-    text = message_to_text(event.get("message"))
-    state = proactive_state_for_group(group_id)
-    if matching.contains_any_phrase(text, PROACTIVE_SENSITIVE_KEYWORDS):
-        state["score"] = 0.0
-        state["sensitive_until"] = now + PROACTIVE_SENSITIVE_COOLDOWN_SECONDS
-        return {"score": state["score"], "should_trigger": False, "reasons": ["sensitive"], "blocked": "sensitive"}
-
-    activity = proactive_add_recent_activity(group_id, event, text, now)
-    _legacy_add, reasons = proactive_message_score(text, group_id)
-    return proactive.update_score_core(
-        state,
-        activity=activity,
-        reasons=reasons,
-        now=now,
-        blocked=proactive_block_reason(state, now, group_id),
-        night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
-        is_night=is_night_time(now),
-        threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
-        topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
-        light_keywords=PROACTIVE_LIGHT_KEYWORDS,
-    )
-
-
-def proactive_revalidation_reasons(reasons: list[Any] | None) -> list[str]:
-    recomputed_prefixes = ("heat:", "opening:", "signal:", "penalty:")
-    out: list[str] = []
-    for reason in reasons or []:
-        text = str(reason)
-        if text == "night_scaled" or text.startswith(recomputed_prefixes):
-            continue
-        out.append(text)
-    return out
-
-
-def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], now: float | None = None) -> dict[str, Any]:
-    now = time.time() if now is None else now
-    state = proactive_state_for_group(group_id)
-    blocked = proactive_block_reason(state, now, group_id)
-    return proactive.update_score_core(
-        state,
-        activity=proactive_current_activity(group_id, now),
-        reasons=proactive_revalidation_reasons(proactive_data.get("reasons")),
-        now=now,
-        blocked=blocked,
-        night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
-        is_night=is_night_time(now),
-        threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
-        topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
-        light_keywords=PROACTIVE_LIGHT_KEYWORDS,
-    )
-
-
-def mark_proactive_replied(group_id: int, now: float | None = None) -> None:
-    proactive.mark_replied(
-        proactive_state_for_group(group_id),
-        proactive_reply_times_for_group(group_id),
-        now=time.time() if now is None else now,
-    )
-
-
-def mark_proactive_skipped(group_id: int) -> None:
-    proactive.mark_skipped(proactive_state_for_group(group_id))
 
 
 def event_dedupe_key(event: dict[str, Any]) -> str:
@@ -3026,11 +2257,8 @@ def account_roster_for_event(event: dict[str, Any]) -> speaker_identity.GroupAcc
     if not group_id or event.get("message_type") == "private":
         return speaker_identity.GroupAccounts(0, self_id)
     keyer = None
-    if EPISODIC_MEMORY_SETTINGS.prompt_enabled and EPISODIC_MEMORY_SETTINGS.permits(group_id):
-        try:
-            keyer = episodic_memory_service_runtime().opaque_key
-        except Exception:
-            pass
+    if direct_memory_tools_enabled(group_id) or (IMAGE_MEMORY_ENABLED and group_access_enabled(group_id)):
+        keyer = memory_opaque_key
     accounts = speaker_identity.GroupAccounts(group_id, self_id, keyer=keyer)
     for item in list(recent_messages_for_group(group_id))[-100:]:
         accounts.observe(item.get("user_id"), str(item.get("name") or ""))
@@ -3060,15 +2288,9 @@ def direct_reply_actions_active(event: dict[str, Any]) -> bool:
                 and event.get("message_type") != "private" and group_id_from_event(event, default=None))
 
 
-def speech_scope_permits(group_id: int | None) -> bool:
-    # None preserves earlier global switch semantics. A supplied but invalid
-    # list is empty (no groups), never an accidental global experiment.
-    return SPEECH_EXPERIMENT_GROUP_IDS is None or group_id in SPEECH_EXPERIMENT_GROUP_IDS
-
-
-def speech_gate_active(event: dict[str, Any]) -> bool:
-    return bool(SPEECH_GATE_ENABLED and speech_scope_permits(group_id_from_event(event, default=None))
-                and direct_reply_actions_active(event))
+def speech_opt_out_active(event: dict[str, Any]) -> bool:
+    return bool(ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
+                and conversation_controller_active(event) and direct_reply_actions_active(event))
 
 
 def speech_group_hash(group_id: int) -> str:
@@ -3084,7 +2306,7 @@ def record_speech_opt_out(group_id: int, kind: str) -> None:
 
 
 def speech_opt_out_blocks(event: dict[str, Any], *, own_until: float | None = None) -> bool:
-    if not speech_gate_active(event) or is_at_me(event):
+    if not speech_opt_out_active(event) or is_at_me(event):
         return False
     group_id = group_id_from_event(event)
     if not SPEECH_EXIT_STATE.active(speech_group_hash(group_id), now=time.time(), own_until=own_until):
@@ -3094,18 +2316,9 @@ def speech_opt_out_blocks(event: dict[str, Any], *, own_until: float | None = No
 
 
 def resume_speech_on_at(event: dict[str, Any]) -> None:
-    if (speech_gate_active(event) and is_at_me(event)
+    if (speech_opt_out_active(event) and is_at_me(event)
             and str(event.get("user_id") or "") != str(event.get("self_id") or BOT_QQ)):
         SPEECH_EXIT_STATE.clear(speech_group_hash(group_id_from_event(event)), now=time.time())
-
-
-def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> None:
-    fields = {"group_hash": runtime_stats.safe_hash(group_id, salt=RUNTIME_STATS_USER_HASH_SALT),
-              "kind": decision.kind, "passed": int(decision.enter), "p": decision.p, "seed": decision.seed}
-    name = "speech_gate_" + decision.kind + "_pass"
-    increment_runtime_counter(name if decision.enter else "speech_gate_" + decision.kind + "_silent")
-    runtime_stat(name, **fields)
-    log({"type": name, **fields})
 
 
 def reply_action_targets_for_event(event: dict[str, Any], text: str = "") -> reply_actions.Targets:
@@ -3264,12 +2477,6 @@ def build_prompt(
         fact_mode=fact_mode,
     )
     reply_brief = reply_decision.brief
-    background_context = background_fact_context_for_prompt(
-        event,
-        clipped,
-        route="direct",
-        frame=event.get("_conversation_frame"),
-    )
     snapshot = event.get("_reply_context_snapshot")
     snapshot_messages = reply_context_messages(event) if snapshot is not None else None
     frozen_recent = (context_store.format_recent_context(group_id, target_group_id=TARGET_GROUP_ID,
@@ -3297,8 +2504,7 @@ def build_prompt(
             else conversation_state.style_guidance_for(reply_brief)
         ),
         media_context=media_context,
-        background_context=background_context,
-        episodic_context=episodic_context_for_prompt(event, clipped),
+        group_notes_context=group_notes_for_prompt(group_id),
         external_search_context=external_search_context,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
@@ -3398,41 +2604,6 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     return result
 
 
-async def orchestrate_direct_memory(group_id: int, user_text: str) -> memory_tools.RecallContext | None:
-    settings = EPISODIC_MEMORY_SETTINGS
-    if not settings.prompt_enabled or not settings.model_recall_enabled or not settings.permits(group_id):
-        return None
-    async def decide(prompt: str, timeout: float) -> str:
-        config = direct_text_http_config_for_group(group_id)
-        if config is None:
-            return ""
-        result = await asyncio.to_thread(
-            run_text_http_result, prompt, config=config, group_id=group_id,
-            purpose="memory_planning", timeout_s=max(1, int(timeout)), max_reply_chars=600,
-        )
-        return str(result.get("text") or "") if result.get("ok") else ""
-
-    tool_owner = None
-    async def execute(action: dict) -> str:
-        nonlocal tool_owner
-        if tool_owner is None:
-            service = episodic_memory_service_runtime()
-            tool_owner = memory_tools.MemoryTools(
-                service.repository_for_group(group_id),
-                episodic_memory_source_reader.EpisodicMemorySourceReader(
-                    CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key,
-                ),
-                image_store=image_memory_store(group_id),
-            )
-        return await asyncio.to_thread(tool_owner.execute, action)
-
-    try:
-        text = await memory_tools.recall(user_text, decide=decide, execute=execute)
-    except Exception:
-        text = episodic_recall.UNAVAILABLE
-    return memory_tools.RecallContext(group_id, text)
-
-
 def image_memory_store(group_id: int) -> image_memory.ImageMemory | None:
     if not IMAGE_MEMORY_ENABLED or type(group_id) is not int or group_id <= 0:
         return None
@@ -3458,7 +2629,6 @@ def _image_memory_sources(event: dict, refs: list[media.MediaRef]) -> dict[int, 
     gid = group_id_from_event(event)
     if not IMAGE_MEMORY_ENABLED or event.get("message_type") != "group" or gid is None:
         return {}
-    service = episodic_memory_service_runtime()
     own = {media_ref_identity(r) for r in media.extract_media_refs(event.get("message"), max_refs=OCR_MAX_IMAGES_PER_MESSAGE)}
     quoted = []
     for segment in reply_segments(event):
@@ -3482,7 +2652,7 @@ def _image_memory_sources(event: dict, refs: list[media.MediaRef]) -> dict[int, 
                 isinstance(candidate, media.MediaRef) and media_ref_identity(candidate) == identity
                 for candidate in candidates)), None)
         if mid:
-            sources[ref.index] = service.opaque_key(gid, "turn", mid)
+            sources[ref.index] = memory_opaque_key(gid, "turn", mid)
     return sources
 
 
@@ -3747,104 +2917,16 @@ def search_result_has_usable_evidence(search_result: dict[str, Any]) -> bool:
     )
 
 
-def build_proactive_prompt(
-    event: dict[str, Any],
-    reasons: list[str],
-    external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
-) -> str:
-    live_renderer = PROMPT_RENDERER
-    live_reply_strategy = REPLY_STRATEGY
-    group_id = group_id_from_event(event)
-    fact_mode = event.get("_conversation_fact_mode")
-    if type(fact_mode) is not conversation_state.FactMode:
-        fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
-    reply_decision = event.get("_conversation_reply_decision")
-    if (
-        live_reply_strategy == "reply_brief"
-        and type(reply_decision) is not conversation_state.ReplyDecision
-    ):
-        reply_decision = resolve_conversation_reply(
-            event,
-            message_to_text(event.get("message"), include_at=False),
-            route=conversation_state.ReplyRoute.PROACTIVE,
-            fact_mode=fact_mode,
-            proactive_candidate=bool(reasons),
-            insertion_point=bool(reasons),
-        )
-    if type(reply_decision) is not conversation_state.ReplyDecision:
-        reply_decision = None
-    proactive_text = message_to_text(event.get("message"), include_at=False)
-    background_context = background_fact_context_for_prompt(
-        event,
-        proactive_text,
-        route="proactive",
-        frame=event.get("_conversation_frame"),
-    )
-    effective_brief = reply_decision.brief if reply_decision is not None else None
-    prompt_kwargs = dict(
-        group_id=group_id,
-        date_context=current_date_context(),
-        context_summaries=format_context_summaries(group_id),
-        recent_context=format_proactive_recent_context(group_id),
-        persona=normal_chat_persona_bundle_for_prompt(group_id),
-        reasons=reasons,
-        external_search_context=external_search_context,
-        background_context=background_context,
-        reply_brief=effective_brief,
-        reply_strategy=live_reply_strategy,
-    )
-    focus_context = dialogue_focus_context_for_prompt(event, route=dialogue_frame.DialogueRoute.PROACTIVE)
-    if focus_context is not None:
-        prompt_kwargs["dialogue_focus_context"] = focus_context
-    discipline_context = response_discipline_context_for_prompt(event)
-    if discipline_context is not None:
-        prompt_kwargs["response_discipline_context"] = discipline_context
-    identity_context = speaker_identity_context_for_prompt(group_id)
-    if identity_context is not None:
-        prompt_kwargs["speaker_identity_context"] = identity_context
-    if live_renderer == "social_v2":
-        rendered = prompt_service.build_rendered_proactive_social_v2(**prompt_kwargs)
-    elif live_renderer == "envelope":
-        rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
-    else:
-        rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
-    log_prompt_render("proactive", group_id, rendered)
-    if not NATURALNESS_GUARD_ENABLED:
-        if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
-        return rendered.text
-    if effective_brief is None:
-        return ""
-    naturalness_context = naturalness_context_for_reply(
-        route="proactive",
-        brief=effective_brief,
-        group_id=group_id,
-        current_text=message_to_text(event.get("message"), include_at=False),
-        serious_clamp=False,
-    )
-    if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-        return attach_naturalness_context(
-            rendered.compatibility_text,
-            messages=rendered.messages,
-            context=naturalness_context,
-        )
-    return attach_naturalness_context(rendered.text, context=naturalness_context)
-
-
 def ocr_enabled_for_route(route: str) -> bool:
     if not OCR_ENABLED:
         return False
     mode = str(OCR_TRIGGER_MODE or "direct_only").strip().lower()
     if mode in {"none", "off", "disabled"}:
         return False
-    if mode in {"all", "all_allowed_messages"}:
-        return route in {"direct", "context", "proactive"}
-    if mode in {"direct_and_context", "context_and_direct"}:
+    if mode in {"all", "all_allowed_messages", "direct_and_context", "context_and_direct"}:
         return route in {"direct", "context"}
     if mode == "context_only":
         return route == "context"
-    if mode == "direct_and_proactive":
-        return route in {"direct", "proactive"}
     return route == "direct"
 
 
@@ -6147,10 +5229,6 @@ def direct_max_output_chars() -> int:
     return max(0, DIRECT_MAX_OUTPUT_CHARS)
 
 
-def _proactive_output_should_suppress(output: str) -> bool:
-    return model_output.proactive_output_should_suppress(output)
-
-
 def _strip_reply_prefix(text: str) -> str:
     clean = str(text or "")
     if REPLY_PREFIX and clean.startswith(REPLY_PREFIX):
@@ -6227,89 +5305,6 @@ def attach_naturalness_context(
     view_sources: tuple[conversation_view.SourceRecord, ...] = (),
 ) -> generation_service.StructuredPromptText:
     return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context, public_records, visible_history, source_text, view_refs, view_sources)
-
-
-def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: str) -> bool:
-    return model_output.proactive_output_repeats_recent_bot_wording(
-        output,
-        recent_bot_reply_texts_for_group(group_id),
-    )
-
-
-def proactive_reply_has_no_contribution(
-    event: dict[str, Any], reply: str,
-) -> bool:
-    if DIALOGUE_VALUE_GUARD_ENABLED is not True:
-        return False
-    if speaker_identity_context_for_prompt(group_id_from_event(event)) is None:
-        return False
-    current_text = message_to_text(event.get("message"), include_at=False)[:300]
-    response_requested = (
-        should_trigger_direct_reply(event)
-        or conversation_state.classify_turn_signals(current_text).is_question
-        or bool(_NATURALNESS_REPEAT_REQUEST_RE.search(current_text))
-        or any(term in current_text for term in ("回应一下", "说句话", "收到请", "报个到", "有人在", "赞同", "认同", "同意", "听到了", "听得见"))
-    )
-    return model_output.proactive_output_has_no_contribution(reply, response_requested=response_requested)
-
-
-def run_proactive_reply(
-    event: dict[str, Any],
-    reasons: list[str],
-    external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
-) -> str:
-    group_id = group_id_from_event(event)
-    fact_mode = event.get("_conversation_fact_mode")
-    if type(fact_mode) is not conversation_state.FactMode:
-        fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
-    prompt_event = dict(event)
-    if REPLY_STRATEGY == "reply_brief":
-        decision = resolve_conversation_reply(
-            event,
-            message_to_text(event.get("message"), include_at=False),
-            route=conversation_state.ReplyRoute.PROACTIVE,
-            fact_mode=fact_mode,
-            proactive_candidate=bool(reasons),
-            insertion_point=bool(reasons),
-        )
-        if not decision.should_send:
-            return ""
-        prompt_event["_conversation_reply_decision"] = decision
-    prompt = build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context)
-    raw = generate_text_raw(
-        prompt,
-        group_id=group_id,
-        use_context=False,
-        purpose="proactive_reply",
-    )
-    raw = review_generated_reply(raw)
-    naturalness_context = (
-        naturalness_context_from_prompt(prompt, expected_route="proactive")
-        if NATURALNESS_GUARD_ENABLED
-        else None
-    )
-    if naturalness_context is not None:
-        assessment = assess_naturalness_safely(raw, naturalness_context)
-        if assessment is None:
-            increment_runtime_counter("naturalness_proactive_suppressed")
-            event["_proactive_safety_failure"] = True
-            return ""
-        record_naturalness_guard(assessment, stage="proactive")
-        if not assessment.acceptable:
-            increment_runtime_counter("naturalness_proactive_suppressed")
-            event["_proactive_safety_failure"] = True
-            return ""
-    # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
-    if _proactive_output_should_suppress(raw):
-        return ""
-    reply = finalize_reply(raw)
-    if proactive_reply_has_no_contribution(event, reply):
-        log({"type": "proactive_no_contribution_suppressed"})
-        return ""
-    if _proactive_output_repeats_recent_bot_wording(group_id, reply):
-        log({"type": "proactive_repeated_bot_wording_suppressed", "group_id": group_id, "reply_len": len(reply or "")})
-        return ""
-    return reply
 
 
 def _model_provider_key(model: str | None, provider: str | None, base_url: str | None = None, api_key_env: str | None = None) -> tuple[str, str, str, str]:
@@ -7550,7 +6545,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_opt_out"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -7625,8 +6620,7 @@ async def generate_direct_agent_reply(
     turn = search_v2_contracts.SearchTurn(question, "direct", datetime.now(ZoneInfo("Asia/Shanghai")))
     research = answer_tools.PublicResearch(question, turn, search_runtime=WEB_SEARCH_RUNTIME,
         group_id=group_id, previous_records=getattr(prompt, "public_records", ()))
-    settings = EPISODIC_MEMORY_SETTINGS
-    memory_enabled = settings.prompt_enabled and settings.model_recall_enabled and settings.permits(group_id)
+    memory_enabled = direct_memory_tools_enabled(group_id)
     images_enabled = ((OCR_MODEL_REVIEW_ENABLED or direct_reply_actions_active(event)) and OCR_INCLUDE_IN_PROMPT and ocr_enabled_for_route("direct")
                       and event.get("message_type") != "private" and group_id_from_event(event) == group_id
                       and (direct_reply_actions_active(event) or deep_vision_provider() is not None))
@@ -7634,7 +6628,8 @@ async def generate_direct_agent_reply(
     shared_accounts = account_roster_for_event(event)
     initial_snapshot = queued_intent.get("_reply_context_snapshot")
     understanding_epoch = _reply_trace_epochs.get(group_id, 0)
-    opt_out_started_at = time.time() if speech_gate_active(event) else None
+    opt_out_active = speech_opt_out_active(event)
+    opt_out_started_at = time.time() if opt_out_active else None
     arrival_records = list(initial_snapshot.messages) if type(initial_snapshot) is reply_actions.ContextSnapshot else list(recent_messages_for_group(group_id))
     arrival_reader = chat_arrivals.Reader(group_id, shared_accounts, arrival_records, reply_actions.message_id(event))
     targets = None
@@ -7721,9 +6716,13 @@ async def generate_direct_agent_reply(
         available=lambda mid: recent_message_by_id(group_id, mid) is not None)
     await shared_owner.prepare_inline()
     action_entry = not queued_intent.get("_speech_opportunity") or bool(queued_intent.get("_atmosphere_entry"))
+    notes_enabled = bool(is_allowed_group(event) and group_id_from_event(event, default=None) == group_id
+                         and action_entry and not event.get("_speak_command"))
     tools = answer_tools.enabled_tools(web=WEB_SEARCH_CONFIG.enabled, memory=memory_enabled,
                                       images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
-                                      image_memory=IMAGE_MEMORY_ENABLED, saved_evidence=bool(research.previous),
+                                      image_memory=bool(IMAGE_MEMORY_ENABLED and group_access_enabled(group_id)),
+                                      notes=notes_enabled,
+                                      saved_evidence=bool(research.previous),
                                       draw=DRAW_ENABLED and is_allowed_group(event)
                                       and group_id_from_event(event, default=None) == group_id
                                       and action_entry and not event.get("_speak_command"),
@@ -7760,6 +6759,25 @@ async def generate_direct_agent_reply(
             return await action_tools.submit_media(event, args, name=name, epoch=understanding_epoch,
                 outputs=action_outputs, submit=submit_draw_tool if name == "draw" else submit_speak_tool,
                 send_notice=send_action_tool_result)
+        if name in {"save_memory_note", "delete_memory_note"}:
+            if (not notes_enabled or queued_intent.get("_trigger_recalled")
+                    or not sender_access_permitted(event) or not is_allowed_group(event)
+                    or group_id_from_event(event, default=None) != group_id
+                    or _reply_trace_epochs.get(group_id, 0) != understanding_epoch):
+                return '{"status":"unavailable"}'
+            if name == "save_memory_note":
+                return await asyncio.to_thread(
+                    admin_memory.save_group_note,
+                    group_id,
+                    args.get("note"),
+                    group_config_dir=GROUP_CONFIG_DIR,
+                )
+            return await asyncio.to_thread(
+                admin_memory.delete_group_note,
+                group_id,
+                args.get("note_id"),
+                group_config_dir=GROUP_CONFIG_DIR,
+            )
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
             return calculator.calculate(args.get("expression"))
@@ -7767,17 +6785,14 @@ async def generate_direct_agent_reply(
             return await research.execute(name, args, timeout)
         if name == "read_shared_message":
             return await shared_owner.execute(args, timeout)
-        if name in {"recall_events", "read_episode", "search_history", "query_history", "query_facts", "search_images"}:
-            if name != "search_images" and not (EPISODIC_MEMORY_SETTINGS.prompt_enabled and EPISODIC_MEMORY_SETTINGS.model_recall_enabled
-                    and EPISODIC_MEMORY_SETTINGS.permits(group_id)):
+        if name in {"search_history", "query_history", "search_images"}:
+            if name == "search_images":
+                if not (IMAGE_MEMORY_ENABLED and group_access_enabled(group_id)):
+                    return "本群图片记忆读取未启用。"
+            elif not direct_memory_tools_enabled(group_id):
                 return "本群记忆读取未启用。"
             if owner is None:
-                service = episodic_memory_service_runtime()
-                owner = memory_tools.MemoryTools(service.repository_for_group(group_id),
-                    episodic_memory_source_reader.EpisodicMemorySourceReader(CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key),
-                    image_store=image_memory_store(group_id), bot_id=BOT_QQ,
-                    fact_repository=background_fact_service_runtime().repository_for_group(group_id),
-                    fact_keyer=background_fact_service_runtime().opaque_key)
+                owner = build_memory_tools_for_group(group_id)
             return await asyncio.to_thread(owner.execute, {"action": name, **args})
         if name == "open_images":
             image_start = time.monotonic()
@@ -7802,10 +6817,12 @@ async def generate_direct_agent_reply(
             selected = [refs[i - 1] for i in ids]
             sources = image_memory_sources(image_event, selected)
             if IMAGE_MEMORY_ENABLED:
-                service = episodic_memory_service_runtime()
-                for i in ids:
-                    if i <= len(image_directory) and image_directory[i - 1].message_id:
-                        sources[i - 1] = service.opaque_key(group_id, "turn", image_directory[i - 1].message_id)
+                try:
+                    for i in ids:
+                        if i <= len(image_directory) and image_directory[i - 1].message_id:
+                            sources[i - 1] = memory_opaque_key(group_id, "turn", image_directory[i - 1].message_id)
+                except Exception:
+                    pass
             # Reuse any initial/cache result already available; no duplicate basic OCR.
             primary_policy = ocr_recognition_policy_key(build_ocr_provider())
             initial = [cached_ocr_reference_result(ref, policy_key=primary_policy, route="direct") for ref in selected]
@@ -8008,13 +7025,15 @@ async def generate_direct_agent_reply(
                          for i in range(len(image_directory), len(refs)))
     recent_observations = ""
     if image_directory and IMAGE_MEMORY_ENABLED:
-        service = episodic_memory_service_runtime()
         image_keys: dict[str, list[int]] = {}
-        for i, item in enumerate(image_directory):
-            if item.message_id:
-                image_keys.setdefault(service.opaque_key(group_id, "turn", item.message_id), []).append(i + 1)
+        try:
+            for i, item in enumerate(image_directory):
+                if item.message_id:
+                    image_keys.setdefault(memory_opaque_key(group_id, "turn", item.message_id), []).append(i + 1)
+        except Exception:
+            image_keys = {}
         store = image_memory_store(group_id)
-        if store is not None:
+        if store is not None and image_keys:
             try:
                 observations = await asyncio.to_thread(store.candidates, eligible=image_keys, limit=8)
                 rows = ["图片" + ",".join(str(i) for k in keys for i in image_keys[k])
@@ -8038,35 +7057,16 @@ async def generate_direct_agent_reply(
     understanding_state = (turn_understanding.Understanding(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
             and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
-        if not speak_request and (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_gate_active(event)) and targets is not None else None)
-    name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
-    name_opportunity_decision: speech_gate.GateDecision | None = None
+        if not speak_request and DIRECT_TURN_UNDERSTANDING_ENABLED and targets is not None else None)
     own_opt_out_until: float | None = None
     def commit_opt_out(minutes: int) -> None:
         nonlocal own_opt_out_until
-        if not speech_gate_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
+        if not speech_opt_out_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
             return
         own_opt_out_until = SPEECH_EXIT_STATE.set(speech_group_hash(group_id), minutes,
             now=time.time(), since=opt_out_started_at)
         if own_opt_out_until is not None:
             record_speech_opt_out(group_id, "set")
-
-    def admit_name_mention(addressed_to_bot: bool) -> bool:
-        nonlocal name_opportunity_decision
-        if not speech_gate_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
-            return False
-        if addressed_to_bot:
-            return True
-        # Incidental names use the ordinary lottery after interpretation. Reuse
-        # the same draw if a later read revises understanding within this turn.
-        if name_opportunity_decision is None:
-            try:
-                name_opportunity_decision = speech_gate.opportunity_gate(group_id, event,
-                    engage_by_group=SPEECH_GATE_ENGAGE_BY_GROUP, default_p=SPEECH_GATE_ENGAGE_DEFAULT)
-            except ValueError:
-                return False
-            record_speech_gate(group_id, name_opportunity_decision)
-        return name_opportunity_decision.enter
     controller_state = None
     candidate_stage = ""
     if not speak_request and conversation_controller_active(event) and targets is not None and getattr(prompt, "view_refs", ()):
@@ -8078,11 +7078,8 @@ async def generate_direct_agent_reply(
             name_entry=is_name_mention(event) or queued_intent.get("_atmosphere_entry") == "ambient",
             view_refs=getattr(prompt, "view_refs", ()),
             view_sources=view_sources,
-            opt_out_enabled=speech_gate_active(event),
-            send_time_remaining=lambda: (min(
-                SPEECH_SEND_MAX_QUEUE_SECONDS - max(0, runtime_now() - queued_intent.get("_perf_enqueued_at", runtime_now())),
-                SPEECH_SEND_MAX_ANCHOR_SECONDS - max(0, time.time() - (prompt_time.message_timestamp(event.get("time")) or time.time())))
-                if queued_intent.get("_speech_opportunity") and not queued_intent.get("_atmosphere_entry") else None),
+            opt_out_enabled=speech_opt_out_active(event),
+            send_time_remaining=lambda: None,
             available=lambda: (conversation_controller_active(event)
                 and CONVERSATION_CANDIDATE_STAGE == candidate_stage
                 and group_id_from_event(event, default=None) == group_id
@@ -8132,15 +7129,12 @@ async def generate_direct_agent_reply(
             if name == "read_shared_message":
                 return bool(shared_records) and all(not record.parent_id or recent_message_by_id(group_id, record.parent_id) is not None
                     for record in shared_records)
-            return (EPISODIC_MEMORY_SETTINGS.prompt_enabled and EPISODIC_MEMORY_SETTINGS.model_recall_enabled
-                    and EPISODIC_MEMORY_SETTINGS.permits(group_id))
+            if name == "search_images":
+                return bool(IMAGE_MEMORY_ENABLED and group_access_enabled(group_id))
+            return direct_memory_tools_enabled(group_id)
 
         def worker_memory():
-            service = episodic_memory_service_runtime()
-            facts = background_fact_service_runtime()
-            return memory_tools.MemoryTools(service.repository_for_group(group_id),
-                episodic_memory_source_reader.EpisodicMemorySourceReader(CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key),
-                bot_id=BOT_QQ, fact_repository=facts.repository_for_group(group_id), fact_keyer=facts.opaque_key)
+            return build_memory_tools_for_group(group_id)
 
         def worker_shared():
             # Text-only: do not mutate the parent's image directory or account roster.
@@ -8150,16 +7144,15 @@ async def generate_direct_agent_reply(
                 available=lambda mid: worker_available() and recent_message_by_id(group_id, mid) is not None)
 
         def worker_factory(task, names):
-            # Selected memory summaries also depend on the stores, even when
-            # the worker only analyzes supplied material without memory tools.
             leases = []
-            if memory_enabled:
-                leases.append(lambda: (EPISODIC_MEMORY_SETTINGS.prompt_enabled
-                    and EPISODIC_MEMORY_SETTINGS.model_recall_enabled
-                    and EPISODIC_MEMORY_SETTINGS.permits(group_id)))
-                for repository in (episodic_memory_service_runtime().repository_for_group(group_id),
-                                   background_fact_service_runtime().repository_for_group(group_id)):
-                    leases.append(source_lifetime.watch(repository.database_path))
+            initial_image_memory = bool(IMAGE_MEMORY_ENABLED and group_access_enabled(group_id))
+            if memory_enabled or initial_image_memory:
+                if memory_enabled:
+                    leases.append(lambda: direct_memory_tools_enabled(group_id))
+                if initial_image_memory:
+                    leases.append(lambda: bool(IMAGE_MEMORY_ENABLED and group_access_enabled(group_id)))
+                for db_path in build_memory_tools_for_group(group_id).database_paths:
+                    leases.append(source_lifetime.watch(db_path))
             return subagent_tools.session(task=task, names=names, turn=turn, group_id=group_id,
                 search_runtime=WEB_SEARCH_RUNTIME, memory_factory=worker_memory,
                 shared_factory=worker_shared, permitted=worker_permitted, context_leases=leases)
@@ -8190,7 +7183,7 @@ async def generate_direct_agent_reply(
             written_reason = last_reason
             if (voice_output_active(event) and not result.delivery.reply_id and not result.delivery.mention_ids
                     and not result.truncated and spoken
-                    and not background_facts_extractor.contains_authentication_secret(spoken) and accept(spoken)):
+                    and not text_utils.contains_authentication_secret(spoken) and accept(spoken)):
                 result = replace(result, text=spoken)
             else:
                 last_reason = written_reason
@@ -8201,9 +7194,7 @@ async def generate_direct_agent_reply(
                 **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
                 **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
                 **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
-                **({"_subagent_available": delegation.valid} if delegation is not None else {}),
-                **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
-                    and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {})}, search_result
+                **({"_subagent_available": delegation.valid} if delegation is not None else {})}, search_result
 
     text_turn = queued_intent.get("_text_turn")
     if isinstance(text_turn, text_sending.TextTurn) and action_outputs is not None:
@@ -8242,11 +7233,10 @@ async def generate_direct_agent_reply(
         participation_required=targets is not None and not speak_request,
         opportunity=queued_intent.get("_speech_opportunity") is True,
         understanding=understanding_state,
-        name_mention_gate=admit_name_mention if name_candidate else None,
         controller=controller_state,
-        opt_out_enabled=speech_gate_active(event),
+        opt_out_enabled=opt_out_active,
         **({"voice_enabled": True} if voice_output_active(event) else {}),
-        commit_opt_out=commit_opt_out if speech_gate_active(event) or (controller_state is not None and controller_state.opt_out_enabled) else None,
+        commit_opt_out=commit_opt_out if opt_out_active or (controller_state is not None and controller_state.opt_out_enabled) else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
@@ -8278,8 +7268,7 @@ async def generate_direct_agent_reply(
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": result.reason}, search_result
     if silent:
-        return {"ok": True, "generation_failed": False, "reply": "", "action": "silence", "delivery": result.delivery,
-                **({"reason": result.reason} if name_candidate and result.reason == "speech_gate_opportunity" else {})}, search_result
+        return {"ok": True, "generation_failed": False, "reply": "", "action": "silence", "delivery": result.delivery}, search_result
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
     return await package_answer(result)
@@ -8315,7 +7304,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     controller_source_guard = conversation_controller_active(event) and group_id_from_event(event) == group_id
     if opportunity and (not reply_opportunity_active(event, queued_intent) or group_id_from_event(event) != group_id):
         return {"ok": True, "replied": False, "ignored": "speech_opportunity_disabled"}
-    if opportunity and speech_opt_out_blocks(event):
+    if (opportunity or queued_intent.get("_atmosphere_entry")) and speech_opt_out_blocks(event):
         return {"ok": True, "replied": False, "ignored": "speech_opt_out"}
     # An older queued task may have committed after the @ arrived. Resume again
     # when its own required turn starts, before accepting any new decision.
@@ -8406,7 +7395,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             perf["trace_validation_status"] = "ok"
             perf["trace_send_status"] = "skipped"
             result = {"ok": True, "replied": False,
-                      "ignored": "speech_gate_opportunity" if generated.get("reason") == "speech_gate_opportunity" else "direct_model_silent",
+                      "ignored": "direct_model_silent",
                       "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
             log({"type": "direct_reply_action", "action": "silence"})
             record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
@@ -8496,9 +7485,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             increment_runtime_counter("voice_output_" + voice_status)
             emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(voice_start),
                            output_len=len(reply), reason=voice_status, ok=voice_audio is not None)
-        send_decision: speech_gate.GateDecision | None = None
         def speech_send_check() -> str:
-            nonlocal send_decision
             if text_turn is not None and (not text_turn.available() or text_turn.closed):
                 return "text_source_changed"
             if not sender_access_permitted(event):
@@ -8524,39 +7511,12 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                     return "speech_opportunity_unavailable"
                 if not reply_opportunity_active(event, queued_intent):
                     return "speech_opportunity_disabled"
-            if speech_gate_active(event) and not queued_intent.get("_atmosphere_entry") and not generation_failed:
-                # Called under the group send lock, after rate waiting. Reuse the
-                # same decision on rejected-quote fallback; never redraw to win.
-                if send_decision is None:
-                    try:
-                        send_decision = speech_gate.send_gate(group_id, event,
-                            send_by_group=SPEECH_GATE_SEND_BY_GROUP, default_p=SPEECH_GATE_SEND_DEFAULT,
-                            obligation=is_at_me(event) or (queued_intent.get("_speech_name_mention") is True
-                                and generated.get("_speech_name_addressed") is True))
-                    except ValueError:
-                        return "speech_gate_send_invalid"
-                    record_speech_gate(group_id, send_decision)
-                if not send_decision.enter:
-                    return "speech_gate_send"
-            if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
+            if (opportunity or queued_intent.get("_atmosphere_entry")) and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
                 return "speech_opt_out"
-            if opportunity and not is_at_me(event) and not queued_intent.get("_atmosphere_entry"):
-                anchor = reply_actions.message_id(event)
-                reason = speech_gate.stale_reason(enqueued_at=queued_intent.get("_perf_enqueued_at"), now=runtime_now(),
-                    anchor_time=prompt_time.message_timestamp(event.get("time")), wall_now=time.time(),
-                    anchor_present=bool(anchor) and not queued_intent.get("_trigger_recalled") and any(reply_actions.message_id(row) == anchor
-                        for row in recent_messages_for_group(group_id)),
-                    queue_seconds=SPEECH_SEND_MAX_QUEUE_SECONDS, anchor_seconds=SPEECH_SEND_MAX_ANCHOR_SECONDS)
-                if reason:
-                    increment_runtime_counter("speech_stale_drop_" + reason)
-                    fields = {"group_hash": speech_group_hash(group_id), "reason": reason, "count": 1}
-                    runtime_stat("speech_stale_drop", **fields)
-                    log({"type": "speech_stale_drop", **fields})
-                    return "speech_stale_drop"
             if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
                 return "speech_opportunity_source_changed"
             return ""
-        send_options = {"before_send": speech_send_check} if text_turn is not None or voice_requested or view_source_guard or opportunity or (speech_gate_active(event) and not generation_failed) else {}
+        send_options = {"before_send": speech_send_check} if text_turn is not None or voice_requested or view_source_guard or opportunity or speech_opt_out_active(event) else {}
         if text_turn is not None:
             if text_turn.duplicate(reply):
                 return {"ok": True, "replied": False, "ignored": "duplicate_text"}
@@ -8771,13 +7731,10 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if use_answer_agent and not inherited_search_subject:
             search_user_text = full_search_question
         if use_answer_agent:
-            search_result, memory_result = {}, None
+            search_result = {}
         else:
-            # Legacy rollback path: independent planners.
-            search_result, memory_result = await asyncio.gather(
-                orchestrate_direct_search(group_id, search_user_text),
-                orchestrate_direct_memory(group_id, prompt_user_text),
-            )
+            # Legacy rollback path: independent search planner.
+            search_result = await orchestrate_direct_search(group_id, search_user_text)
         if not inherited_search_subject and not model_actions:
             if WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent:
                 WEB_SEARCH_RUNTIME.remember_subject(
@@ -8800,8 +7757,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         prompt_event = dict(event)
         if queued_intent.get("_reply_context_snapshot") is not None:
             prompt_event["_reply_context_snapshot"] = queued_intent["_reply_context_snapshot"]
-        if memory_result is not None:
-            prompt_event["_model_memory_context"] = memory_result
         if type(conversation_frame) is dialogue_frame.ConversationFrame:
             prompt_event["_conversation_frame"] = conversation_frame
         prompt_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
@@ -8886,362 +7841,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     return await deliver_generated(generated, search_result)
 
 
-def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proactive_data: dict[str, Any], *, result: dict[str, Any], output_len: int, suppressed_duplicate: bool, duration_start: float, perf: dict[str, Any] | None = None) -> None:
-    perf = perf or {}
-    interaction_id = str(perf.get("interaction_id") or "")
-    if result.get("proactive_replied"):
-        increment_runtime_counter("proactive_replies_sent")
-    elif result.get("ignored") in {"proactive_model_skipped", "proactive_revalidated_blocked", "proactive_revalidated_score_low", "proactive_search_disabled", "proactive_search_failed", "direct_pending", "stale", "duplicate_outbound"}:
-        increment_runtime_counter("proactive_skipped")
-    if suppressed_duplicate:
-        pass
-    emit_perf_stat(
-        "proactive_reply_result",
-        interaction_id=interaction_id,
-        group_id=group_id,
-        ok=bool(result.get("ok")),
-        sent=bool(result.get("proactive_replied")),
-        skipped=bool(result.get("ignored")),
-        ignored=result.get("ignored") or "",
-        blocked=result.get("blocked") or "",
-        suppressed_duplicate=suppressed_duplicate,
-        output_len=output_len,
-        score=proactive_data.get("score"),
-        reasons=proactive_data.get("reasons", []),
-        queue_remaining=result.get("queue_remaining", reply_queue_size(group_id)),
-        queue_wait_ms=perf.get("queue_wait_ms", 0),
-        search_ms=perf.get("search_ms", 0),
-        generation_ms=perf.get("generation_ms", 0),
-        e2e_ms=perf.get("e2e_ms", 0),
-        duration_ms=runtime_stats.duration_ms(duration_start),
-    )
-    if result.get("proactive_replied"):
-        trace_outcome = dialogue_turn_trace.TurnOutcome.REPLIED
-        trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
-    elif result.get("ignored") == "proactive_model_skipped":
-        trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
-        trace_outcome_status = dialogue_turn_trace.TurnStatus.SUPPRESSED
-    elif result.get("ignored"):
-        trace_outcome = dialogue_turn_trace.TurnOutcome.SUPPRESSED
-        trace_outcome_status = dialogue_turn_trace.TurnStatus.SUPPRESSED
-    else:
-        trace_outcome = dialogue_turn_trace.TurnOutcome.FAILED
-        trace_outcome_status = dialogue_turn_trace.TurnStatus.FAILED
-    emit_dialogue_turn_trace(
-        interaction_id=interaction_id,
-        route=dialogue_turn_trace.TurnRoute.PROACTIVE,
-        perf=perf,
-        outcome=trace_outcome,
-        outcome_status=trace_outcome_status,
-    )
-
-
-def complete_proactive_skip(
-    group_id: int,
-    event: dict[str, Any],
-    proactive_data: dict[str, Any],
-    *,
-    result_reason: str = "proactive_model_skipped",
-    analysis_reason: str = "",
-    blocked: str = "",
-    phase: str = "",
-    output_len: int = 0,
-    duration_start: float,
-    perf: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    mark_proactive_skipped(group_id)
-    log_payload: dict[str, Any] = {
-        "type": "proactive_skipped",
-        "group_id": group_id,
-        "score": proactive_data.get("score"),
-        "reasons": proactive_data.get("reasons", []),
-        "direct_name_trigger": proactive_data.get("direct_name_trigger", False),
-    }
-    if blocked:
-        log_payload["blocked"] = blocked
-    if phase:
-        log_payload["phase"] = phase
-    log(log_payload)
-
-    result = reply_processing.proactive_skipped_result(
-        proactive_data,
-        queue_remaining=reply_queue_size(group_id),
-        reason=result_reason,
-        blocked=blocked,
-    )
-    record_proactive_runtime_result(
-        group_id,
-        event,
-        proactive_data,
-        result=result,
-        output_len=output_len,
-        suppressed_duplicate=False,
-        duration_start=duration_start,
-        perf=perf,
-    )
-    return result
-
-
-def proactive_intent_age_seconds(queued_intent: dict[str, Any], *, now: float | None = None) -> float:
-    enqueued_at = queued_intent.get("_perf_enqueued_at")
-    if enqueued_at is None:
-        return 0.0
-    current = runtime_now() if now is None else now
-    try:
-        return max(0.0, float(current) - float(enqueued_at))
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def proactive_queue_skip_reason(group_id: int, queued_intent: dict[str, Any], *, now: float | None = None) -> str:
-    if reply_queue_size_by_kind(group_id, "direct") > 0:
-        return "direct_pending"
-    max_age = max(0.0, float(PROACTIVE_QUEUE_MAX_AGE_SECONDS or 0.0))
-    if max_age > 0 and proactive_intent_age_seconds(queued_intent, now=now) > max_age:
-        return "stale"
-    return ""
-
-
-async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
-    event = queued_intent.get("event") or {}
-    proactive = queued_intent.get("proactive") or {}
-    start = runtime_now()
-    interaction_id = str(queued_intent.get("_perf_interaction_id") or runtime_interaction_id(event))
-    queue_wait_ms = int(queued_intent.get("_perf_queue_wait_ms") or runtime_elapsed_ms(queued_intent.get("_perf_enqueued_at")))
-    event_received_at = queued_intent.get("_perf_event_received_at")
-    generation_ms = 0
-    search_ms = 0
-    conversation_frame = build_runtime_conversation_frame(
-        queued_intent,
-        route=dialogue_frame.DialogueRoute.PROACTIVE,
-        trigger="proactive",
-    )
-    perf: dict[str, Any] = {
-        "interaction_id": interaction_id,
-        "queue_wait_ms": queue_wait_ms,
-        "event_received_at": event_received_at,
-        "trace_queue_status": "ok",
-        "trace_context_status": "not_reached",
-        "trace_retrieval_status": "not_reached",
-        "trace_planning_status": "not_reached",
-        "trace_generation_status": "not_reached",
-        "trace_validation_status": "not_reached",
-        "trace_send_status": "not_reached",
-        "trace_context_ms": 0,
-        "trace_validation_ms": 0,
-        "trace_send_ms": 0,
-    }
-    perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-    queue_skip_reason = proactive_queue_skip_reason(group_id, queued_intent)
-    if queue_skip_reason:
-        perf["trace_queue_status"] = "suppressed"
-        return complete_proactive_skip(
-            group_id,
-            event,
-            proactive,
-            result_reason=queue_skip_reason,
-            analysis_reason=queue_skip_reason,
-            phase="queue_policy",
-            duration_start=start,
-            perf=perf,
-        )
-    revalidated = revalidate_proactive_score(group_id, proactive, time.time())
-    perf["trace_context_status"] = "ok"
-    revalidate_block = str(revalidated.get("blocked") or "")
-    if revalidate_block:
-        perf["trace_planning_status"] = "suppressed"
-        return complete_proactive_skip(
-            group_id,
-            event,
-            revalidated,
-            result_reason="proactive_revalidated_blocked",
-            analysis_reason="dequeue_revalidate",
-            blocked=revalidate_block,
-            phase="dequeue_revalidate",
-            duration_start=start,
-            perf=perf,
-        )
-    if not revalidated.get("should_trigger"):
-        perf["trace_planning_status"] = "suppressed"
-        return complete_proactive_skip(
-            group_id,
-            event,
-            revalidated,
-            result_reason="proactive_revalidated_score_low",
-            analysis_reason="dequeue_revalidate",
-            phase="dequeue_revalidate",
-            duration_start=start,
-            perf=perf,
-        )
-    perf["trace_planning_status"] = "ok"
-    proactive = revalidated
-    proactive_user_text = message_to_text(event.get("message"), include_at=False)
-    try:
-        search_result = await orchestrate_search(
-            group_id,
-            proactive_user_text,
-            route="proactive",
-        )
-    except Exception:
-        emit_escaped_dialogue_turn_trace(
-            interaction_id=interaction_id,
-            route=dialogue_turn_trace.TurnRoute.PROACTIVE,
-            perf=perf,
-            failed_stage=dialogue_turn_trace.TurnStage.RETRIEVAL,
-        )
-        raise
-    search_ms = int(search_result.get("duration_ms") or 0)
-    perf["search_ms"] = search_ms
-    search_status = str(search_result.get("status") or "unknown")
-    perf["trace_retrieval_status"] = (
-        "ok" if search_status == "ok"
-        else "skipped" if search_status == "not_required"
-        else "failed"
-    )
-    search_decision = search_result.get("decision")
-    search_assessment = search_result.get("assessment")
-    evidence_status = str(getattr(search_assessment, "status", "") or "")
-    required_evidence_unusable = evidence_status in {"insufficient", "conflicting"}
-    if getattr(search_decision, "action", "answer") == "search" and (
-        search_result.get("status") != "ok" or required_evidence_unusable
-    ):
-        search_status = str(search_result.get("status") or "failed")
-        blocked_status = search_status if search_status != "ok" else evidence_status
-        if search_status == "ok" and required_evidence_unusable:
-            perf["trace_retrieval_status"] = "suppressed"
-        return complete_proactive_skip(
-            group_id,
-            event,
-            proactive,
-            result_reason="proactive_search_disabled" if search_status == "disabled" else "proactive_search_failed",
-            analysis_reason="evidence_unusable" if required_evidence_unusable else "search_unavailable",
-            blocked=blocked_status,
-            phase="search",
-            duration_start=start,
-            perf=perf,
-        )
-    generation_start = runtime_now()
-    generation_event = dict(event)
-    if type(conversation_frame) is dialogue_frame.ConversationFrame:
-        generation_event["_conversation_frame"] = conversation_frame
-    generation_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
-    try:
-        reply = await asyncio.to_thread(
-            run_proactive_reply,
-            generation_event,
-            proactive.get("reasons", []),
-            str(search_result.get("context") or ""),
-        )
-    except Exception:
-        try:
-            perf["generation_ms"] = runtime_elapsed_ms(generation_start)
-            perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-        except Exception:
-            pass
-        emit_escaped_dialogue_turn_trace(
-            interaction_id=interaction_id,
-            route=dialogue_turn_trace.TurnRoute.PROACTIVE,
-            perf=perf,
-            failed_stage=dialogue_turn_trace.TurnStage.GENERATION,
-        )
-        raise
-    generation_ms = runtime_elapsed_ms(generation_start)
-    perf["trace_generation_status"] = "ok"
-    safety_failure = bool(generation_event.pop("_proactive_safety_failure", False))
-    perf["generation_ms"] = generation_ms
-    perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-    if reply:
-        perf["trace_validation_status"] = "ok"
-        search_backed = search_result_has_usable_evidence(search_result)
-        visible_prefix, _, visible_body_budget = search_reply_visible_envelope(
-            event,
-            route="proactive",
-            total_max_chars=MAX_REPLY_CHARS,
-        )
-        reply = naturalize_search_backed_reply(
-            reply,
-            user_text=proactive_user_text,
-            search_result=search_result,
-            route="proactive",
-            max_chars=visible_body_budget,
-        )
-    else:
-        if safety_failure:
-            perf["trace_validation_status"] = "suppressed"
-        else:
-            perf["trace_generation_status"] = "suppressed"
-        search_backed = False
-        visible_prefix = ""
-    if reply:
-        reply = plain_text_reply(reply)
-    if reply:
-        if search_backed:
-            reply = visible_prefix + reply
-        elif REPLY_PREFIX:
-            reply = REPLY_PREFIX + reply
-        send_start = runtime_now()
-        try:
-            data, suppressed = await send_group_msg_rate_limited(
-                group_id,
-                reply,
-                once=True,
-            )
-        except Exception:
-            try:
-                perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
-                perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-            except Exception:
-                pass
-            emit_escaped_dialogue_turn_trace(
-                interaction_id=interaction_id,
-                route=dialogue_turn_trace.TurnRoute.PROACTIVE,
-                perf=perf,
-                failed_stage=dialogue_turn_trace.TurnStage.SEND,
-            )
-            raise
-        perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
-        perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-        if suppressed:
-            perf["trace_send_status"] = "suppressed"
-            mark_proactive_skipped(group_id)
-            log({"type": "proactive_duplicate_outbound_suppressed", "group_id": group_id, "score": proactive.get("score"), "reasons": proactive.get("reasons", [])})
-            result = reply_processing.proactive_duplicate_result(
-                proactive,
-                queue_remaining=reply_queue_size(group_id),
-            )
-            record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=True, duration_start=start, perf=perf)
-            return result
-        if not send_group_msg_succeeded(data):
-            perf["trace_send_status"] = "failed"
-            log({
-                "type": "proactive_send_failed",
-                "group_id": group_id,
-                "error": data.get("error") if isinstance(data, dict) else "",
-                "status_code": data.get("status_code") if isinstance(data, dict) else None,
-                "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
-            })
-            result = reply_processing.proactive_send_failed_result(data)
-            record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
-            return result
-        perf["trace_send_status"] = "ok"
-        remember_bot_reply(group_id, reply, event.get("self_id"))
-        mark_proactive_replied(group_id)
-        log({"type": "proactive_reply_sent", "group_id": group_id, "score": proactive.get("score"), "reasons": proactive.get("reasons", []), "direct_name_trigger": proactive.get("direct_name_trigger", False), "queue_remaining": reply_queue_size(group_id)})
-        result = reply_processing.proactive_sent_result(
-            proactive,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
-        return result
-    return complete_proactive_skip(
-        group_id,
-        event,
-        proactive,
-        duration_start=start,
-        perf=perf,
-    )
-
-
 async def wait_direct_coalesce_window(group_id: int) -> None:
     window_ms = max(0, int(DIRECT_COALESCE_WINDOW_MS or 0))
     if window_ms <= 0:
@@ -9273,13 +7872,9 @@ async def process_one_reply_intent(group_id: int) -> dict[str, Any]:
             coalesce_window_ms=int(queued_intent.get("_coalesced_window_ms") or 0),
             queue_wait_ms=queue_wait_ms,
             direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-            proactive_queue_size=reply_queue_size_by_kind(group_id, "proactive"),
         )
         if kind == "direct":
             return await process_direct_reply_intent(group_id, queued_intent)
-
-        if kind == "proactive":
-            return await process_proactive_reply_intent(group_id, queued_intent)
 
         return {"ok": True, "ignored": "unknown_reply_intent", "kind": kind}
 
@@ -9299,7 +7894,7 @@ async def drain_reply_queue(group_id: int) -> None:
     processed_count = 0
     error_count = 0
     log({"type": "reply_worker_started", "group_id": group_id})
-    emit_perf_stat("reply_worker_started", group_id=group_id, direct_queue_size=reply_queue_size_by_kind(group_id, "direct"), proactive_queue_size=reply_queue_size_by_kind(group_id, "proactive"))
+    emit_perf_stat("reply_worker_started", group_id=group_id, direct_queue_size=reply_queue_size_by_kind(group_id, "direct"))
     try:
         while True:
             result = await process_one_reply_intent(group_id)
@@ -9335,7 +7930,6 @@ async def drain_reply_queue(group_id: int) -> None:
             error_count=error_count,
             queue_remaining=queue_remaining,
             direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-            proactive_queue_size=reply_queue_size_by_kind(group_id, "proactive"),
         )
         if queue_remaining > 0 and reply_worker_idle(group_id):
             ensure_reply_worker(group_id)
@@ -9467,7 +8061,6 @@ async def app_lifespan(app: FastAPI):
     global _scheduled_speech
     availability_task = None
     availability_recorder = None
-    projection_recovery_task = None
     context_recovery = context_watchdog.ContextWatchdog(_prompt_build_work)
     watchdog = loop_watchdog.LoopWatchdog(loop_watchdog.timeout_from_value(
         os.getenv("EVENT_LOOP_WATCHDOG_SECONDS", "120"),
@@ -9490,16 +8083,6 @@ async def app_lifespan(app: FastAPI):
         availability_task = asyncio.create_task(checkpoint_availability())
     try:
         await warm_local_ocr_runtime()
-        if EPISODIC_MEMORY_SETTINGS.reconciliation_enabled:
-            for group_id in sorted(ALLOWED_GROUP_IDS if EPISODIC_MEMORY_SETTINGS.all_groups else EPISODIC_MEMORY_SETTINGS.allowed_group_ids):
-                schedule_episodic_memory_reconciliation(group_id)
-        if EPISODIC_MEMORY_SETTINGS.projection_enabled:
-            projection_recovery_task = asyncio.create_task(
-                episodic_memory_projection_coordinator_runtime().recover_groups(
-                    sorted(ALLOWED_GROUP_IDS)
-                )
-            )
-        start_memory_organization()
         watchdog.start()
         context_recovery.start()
         if SCHEDULED_SPEECH_ENABLED:
@@ -9518,32 +8101,11 @@ async def app_lifespan(app: FastAPI):
         await SPEAK_QUEUE.close()
         await DRAW_FLIGHT.close()
         await FUN_JOBS.close()
-        if projection_recovery_task is not None:
-            projection_recovery_task.cancel()
-            await asyncio.gather(projection_recovery_task, return_exceptions=True)
         ONEBOT_REVERSE_WS.on_status = None
         if availability_task is not None:
             availability_task.cancel()
             await asyncio.gather(availability_task, return_exceptions=True)
             await asyncio.to_thread(availability_recorder.stop)
-        if _MEMORY_ORGANIZATION_COORDINATOR is not None:
-            await _MEMORY_ORGANIZATION_COORDINATOR.shutdown(timeout_seconds=5)
-        if _BACKGROUND_FACT_COORDINATOR is not None:
-            await _BACKGROUND_FACT_COORDINATOR.shutdown(
-                timeout_seconds=BACKGROUND_FACT_SETTINGS.shutdown_timeout_seconds,
-            )
-        if _EPISODIC_MEMORY_COORDINATOR is not None:
-            await _EPISODIC_MEMORY_COORDINATOR.shutdown(
-                timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
-            )
-        if _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR is not None:
-            await _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR.shutdown(
-                timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
-            )
-        if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is not None:
-            await _EPISODIC_MEMORY_PROJECTION_COORDINATOR.shutdown(
-                timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
-            )
         await wait_ocr_semantic_tasks()
         if _admin_operation_tasks:
             done, pending = await asyncio.wait(tuple(_admin_operation_tasks), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
@@ -9605,8 +8167,7 @@ def _reject_duplicate_admin_fields(pairs):
 async def content_safe_admin_body_guard(req: Request, call_next):
     path = str(getattr(getattr(req, "url", None), "path", "") or "")
     guarded = (
-        path.startswith("/admin/background-facts")
-        or path == "/admin/persona"
+        path == "/admin/persona"
         or path.startswith("/admin/persona/")
         or path == "/admin/groups"
     )
@@ -9647,7 +8208,6 @@ runtime_stat(
     prometheus_enabled=PROMETHEUS_ENABLED,
     prometheus_group_id_label_enabled=PROMETHEUS_INCLUDE_GROUP_ID_LABEL,
     context_persist_enabled=CONTEXT_PERSIST_ENABLED,
-    proactive_enabled=PROACTIVE_ENABLED,
     direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
 )
 
@@ -9742,9 +8302,8 @@ async def _run_phase9_operation(group_id: int, callback, *, on_complete=None) ->
         return "error", None
 
 
-def _admin_reply_queue_size_raw(group_id: int, kind: str) -> int:
-    queue_kind = "proactive" if kind == "proactive" else "direct"
-    queue = _reply_queue_by_group.get((group_id, queue_kind))
+def _admin_reply_queue_size_raw(group_id: int) -> int:
+    queue = _reply_queue_by_group.get((group_id, "direct"))
     return len(queue or ())
 
 
@@ -9754,9 +8313,6 @@ def _admin_group_ids(selected_group_id: int | None = None) -> list[int]:
         ids.add(selected_group_id)
     ids.update(key for key in _recent_messages_by_group.keys() if isinstance(key, int))
     ids.update(key for key in _context_summaries_by_group.keys() if isinstance(key, int))
-    ids.update(key for key in _proactive_state_by_group.keys() if isinstance(key, int))
-    ids.update(key for key in _recent_activity_by_group.keys() if isinstance(key, int))
-    ids.update(key for key in _proactive_reply_times_by_group.keys() if isinstance(key, int))
     ids.update(key for key in PRIMARY_MODEL_BY_GROUP.keys() if isinstance(key, int))
     ids.update(key for key in PRIMARY_MODEL_PROVIDER_BY_GROUP.keys() if isinstance(key, int))
     for key in _reply_queue_by_group.keys():
@@ -9773,134 +8329,8 @@ def _admin_context_stats_for_group(group_id: int) -> dict[str, Any]:
     return admin_view.summarize_context(messages, summaries)
 
 
-def _admin_float(value: Any, default: float = 0.0) -> float:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return default
-    if number != number or number in (float("inf"), float("-inf")):
-        return default
-    return number
-
-
-def _admin_int(value: Any, default: int = 0) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def _admin_proactive_threshold_for_group(group_id: int) -> tuple[float, str]:
-    if group_id in PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP:
-        return _admin_float(PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id), PROACTIVE_TRIGGER_THRESHOLD), "group_override"
-    return _admin_float(PROACTIVE_TRIGGER_THRESHOLD, 70.0), "default"
-
-
-def _admin_proactive_rate_status(group_id: int, now: float) -> dict[str, Any]:
-    cutoff = now - PROACTIVE_RATE_LIMIT_WINDOW_SECONDS
-    recent: list[float] = []
-    for ts in list(_proactive_reply_times_by_group.get(group_id) or ()):  # copy only; admin reads should not requeue anything
-        value = _admin_float(ts, -1.0)
-        if value > cutoff:
-            recent.append(value)
-    recent.sort()
-    blocked = len(recent) >= PROACTIVE_RATE_LIMIT_MAX_REPLIES
-    reset_seconds = 0
-    if blocked and recent:
-        reset_seconds = max(0, int(round(PROACTIVE_RATE_LIMIT_WINDOW_SECONDS - (now - recent[0]))))
-    return {
-        "window_seconds": PROACTIVE_RATE_LIMIT_WINDOW_SECONDS,
-        "max_replies": PROACTIVE_RATE_LIMIT_MAX_REPLIES,
-        "recent_replies": len(recent),
-        "blocked": blocked,
-        "reset_seconds": reset_seconds,
-    }
-
-
-def _admin_proactive_state_for_group(group_id: int, now: float) -> dict[str, Any]:
-    activity = proactive_current_activity(group_id, now)
-    activity_summary = proactive.activity_window_summary(activity)
-    activity_summary["window_seconds"] = PROACTIVE_BURST_WINDOW_SECONDS
-    heat, heat_reasons = proactive.activity_heat_score(activity)
-    current_text = str(activity[-1].get("text") or "") if activity else ""
-    opening, opening_reasons = proactive.natural_opening_score(
-        current_text,
-        activity,
-        topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
-        light_keywords=PROACTIVE_LIGHT_KEYWORDS,
-    )
-    score = max(0.0, min(100.0, heat + opening))
-    reasons = [*heat_reasons, *opening_reasons]
-    if is_night_time(now):
-        score = max(0.0, min(100.0, score * PROACTIVE_NIGHT_SCORE_MULTIPLIER))
-        reasons.append("night_scaled")
-
-    state = _proactive_state_by_group.get(group_id, {})
-    threshold, threshold_source = _admin_proactive_threshold_for_group(group_id)
-    rate_status = _admin_proactive_rate_status(group_id, now)
-    daily_count = _admin_int(state.get("daily_count"), 0)
-    daily_remaining = None if PROACTIVE_DAILY_LIMIT_PER_GROUP <= 0 else max(0, PROACTIVE_DAILY_LIMIT_PER_GROUP - daily_count)
-    sensitive_until = _admin_float(state.get("sensitive_until"), 0.0)
-    sensitive_remaining = max(0, int(round(sensitive_until - now))) if sensitive_until else 0
-    last_proactive_at = _admin_float(state.get("last_proactive_at"), 0.0)
-    cooldown_remaining = 0
-    if last_proactive_at:
-        cooldown_remaining = max(0, int(round(PROACTIVE_GROUP_COOLDOWN_SECONDS - (now - last_proactive_at))))
-
-    blocked = ""
-    if not PROACTIVE_ENABLED or not group_access_enabled(group_id):
-        blocked = "disabled_or_ineligible"
-    elif rate_status.get("blocked"):
-        blocked = "rate_limit"
-    elif PROACTIVE_DAILY_LIMIT_PER_GROUP > 0 and daily_count >= PROACTIVE_DAILY_LIMIT_PER_GROUP:
-        blocked = "daily_limit"
-    elif sensitive_remaining > 0:
-        blocked = "sensitive_cooldown"
-    elif cooldown_remaining > 0:
-        blocked = "group_cooldown"
-
-    return admin_view.safe_proactive_state(
-        state,
-        now=now,
-        scoring={
-            "score": score,
-            "heat": heat,
-            "opening_score": opening,
-            "threshold": threshold,
-            "threshold_source": threshold_source,
-            "should_trigger": bool(not blocked and score >= threshold),
-            "blocked": blocked,
-            "direct_name_trigger": any(str(reason).startswith("name:") for reason in reasons),
-            "reasons": reasons,
-        },
-        activity=activity_summary,
-        limits={
-            "group_cooldown_seconds": PROACTIVE_GROUP_COOLDOWN_SECONDS,
-            "group_cooldown_remaining_seconds": cooldown_remaining,
-            "daily_limit_per_group": PROACTIVE_DAILY_LIMIT_PER_GROUP,
-            "daily_remaining": daily_remaining,
-            "rate_limit_window_seconds": rate_status.get("window_seconds"),
-            "rate_limit_max_replies": rate_status.get("max_replies"),
-            "rate_limit_recent_replies": rate_status.get("recent_replies"),
-            "rate_limit_reset_seconds": rate_status.get("reset_seconds"),
-            "sensitive_cooldown_remaining_seconds": sensitive_remaining,
-        },
-        score_model={
-            "enabled": PROACTIVE_ENABLED,
-            "mode": "bounded_sliding_window",
-            "scale_min": 0.0,
-            "scale_max": 100.0,
-            "window_seconds": PROACTIVE_BURST_WINDOW_SECONDS,
-            "threshold": threshold,
-            "default_threshold": PROACTIVE_TRIGGER_THRESHOLD,
-            "threshold_source": threshold_source,
-        },
-    )
-
-
-def _admin_group_state(group_id: int, now: float) -> dict[str, Any]:
-    direct_queue_size = _admin_reply_queue_size_raw(group_id, "direct")
-    proactive_queue_size = _admin_reply_queue_size_raw(group_id, "proactive")
+def _admin_group_state(group_id: int) -> dict[str, Any]:
+    direct_queue_size = _admin_reply_queue_size_raw(group_id)
     worker = _reply_workers_by_group.get(group_id)
     return {
         "group_id": group_id,
@@ -9913,20 +8343,13 @@ def _admin_group_state(group_id: int, now: float) -> dict[str, Any]:
         "model_override": group_id in PRIMARY_MODEL_BY_GROUP,
         "provider_override": group_id in PRIMARY_MODEL_PROVIDER_BY_GROUP,
         "context": _admin_context_stats_for_group(group_id),
-        "background_facts": _admin_background_fact_summary_for_group(group_id),
         "queues": {
             "direct": direct_queue_size,
-            "proactive": proactive_queue_size,
-            "total": direct_queue_size + proactive_queue_size,
+            "total": direct_queue_size,
         },
         "worker_running": bool(worker is not None and not worker.done()),
         "direct_inflight": group_id in _direct_reply_inflight_groups,
-        "proactive_inflight": group_id in _proactive_inflight_groups,
-        "proactive": {
-            **_admin_proactive_state_for_group(group_id, now),
-            "queue_size": proactive_queue_size,
-            "inflight": group_id in _proactive_inflight_groups,
-        },
+        "atmosphere_threshold": atmosphere_threshold(group_id),
     }
 
 
@@ -9949,41 +8372,6 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
         }
 
 
-def _admin_background_fact_summary_for_group(group_id: int) -> dict[str, Any]:
-    diagnostics = background_facts_repository.BackgroundFactRepository(
-        GROUP_CONFIG_DIR / str(group_id)
-    ).diagnostics()
-    coordinator = (
-        _BACKGROUND_FACT_COORDINATOR.health()
-        if _BACKGROUND_FACT_COORDINATOR is not None
-        else {
-            "enabled": BACKGROUND_FACT_SETTINGS.learning_enabled,
-            "allowlist_count": len(BACKGROUND_FACT_SETTINGS.allowed_group_ids),
-            "pending_count": 0,
-            "active_group_count": 0,
-            "counters": {},
-        }
-    )
-    return {
-        **BACKGROUND_FACT_SETTINGS.safe_summary(),
-        "learning_active": BACKGROUND_FACT_SETTINGS.learning_active(group_id),
-        "prompt_active": BACKGROUND_FACT_SETTINGS.prompt_active(group_id),
-        "store_status": diagnostics.status,
-        "schema_version": diagnostics.schema_version,
-        "fact_count": diagnostics.fact_count,
-        "observation_count": diagnostics.observation_count,
-        "eligible_count": diagnostics.eligible_count,
-        "contradicted_count": diagnostics.contradicted_count,
-        "disabled_count": diagnostics.disabled_count,
-        "deleted_count": diagnostics.deleted_count,
-        "tombstone_count": diagnostics.tombstone_count,
-        "queue": coordinator,
-        "content_hidden": True,
-        "identifiers_hidden": True,
-        "storage_path_hidden": True,
-    }
-
-
 def _admin_naturalness_guard_summary() -> dict[str, Any]:
     reasons = {item.value for item in model_output.NaturalnessReason}
     actions = {item.value for item in model_output.NaturalnessAction}
@@ -9997,7 +8385,6 @@ def _admin_naturalness_guard_summary() -> dict[str, Any]:
         "retry_count": max(0, int(_runtime_counters.get("naturalness_retry", 0))),
         "retry_success_count": max(0, int(_runtime_counters.get("naturalness_retry_success", 0))),
         "retry_failure_count": max(0, int(_runtime_counters.get("naturalness_retry_failure", 0))),
-        "proactive_suppressed_count": max(0, int(_runtime_counters.get("naturalness_proactive_suppressed", 0))),
         "guard_error_count": max(0, int(_runtime_counters.get("naturalness_guard_error", 0))),
         "repair_rate_bucket": _naturalness_repair_rate_bucket(),
         "content_hidden": True,
@@ -10062,13 +8449,11 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     selected_event = {"message_type": "group", "group_id": selected_group_id}
     controller_eligible = conversation_controller_active(selected_event)
-    gate_eligible = speech_gate_active(selected_event)
-    understanding_eligible = bool((DIRECT_TURN_UNDERSTANDING_ENABLED or gate_eligible)
+    understanding_eligible = bool(DIRECT_TURN_UNDERSTANDING_ENABLED
                                  and direct_reply_actions_active(selected_event))
     legacy_active = not controller_eligible
     now = time.time()
-    group_states = [_admin_group_state(gid, now) for gid in _admin_group_ids(selected_group_id)]
-    selected_proactive = next((group.get("proactive") for group in group_states if group.get("group_id") == selected_group_id), _admin_proactive_state_for_group(selected_group_id, now))
+    group_states = [_admin_group_state(gid) for gid in _admin_group_ids(selected_group_id)]
     selected_context_stats = _admin_context_stats_for_group(selected_group_id)
     primary_model = admin_view.safe_model_provider_details(PRIMARY_MODEL, PRIMARY_MODEL_PROVIDER)
     selected_model = admin_view.safe_model_provider_details(
@@ -10127,10 +8512,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "ok": True,
         "generated_at": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
         "reply_trace": REPLY_TRACE_STORE.summary(),
-        "memory_organization": _MEMORY_ORGANIZATION_COORDINATOR.health() if _MEMORY_ORGANIZATION_COORDINATOR else {
-            "enabled": MEMORY_ORGANIZATION_POLICY.enabled, "running": False, "active": False,
-            "schedule": f"{MEMORY_ORGANIZATION_POLICY.hour:02d}:{MEMORY_ORGANIZATION_POLICY.minute:02d}",
-            "timezone": "Asia/Shanghai", "counts": {}},
         "connection": {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()},
         "draw": draw_status(),
         "fun_commands": fun_status(),
@@ -10155,14 +8536,13 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,
             "prometheus_enabled": PROMETHEUS_ENABLED,
-            "proactive_enabled": PROACTIVE_ENABLED,
+            "atmosphere_enabled": bool(ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled),
             "scheduled_speech_enabled": SCHEDULED_SPEECH_ENABLED,
             "ocr_enabled": OCR_ENABLED,
             "pending": {
                 "queue_total": queue_total,
                 "active_worker_count": active_worker_count,
                 "direct_inflight_count": len(_direct_reply_inflight_groups),
-                "proactive_inflight_count": len(_proactive_inflight_groups),
                 "scheduled_inflight_count": _scheduled_speech.inflight if _scheduled_speech else 0,
             },
             "counters": runtime_counters,
@@ -10199,12 +8579,11 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "group_provider_override_count": len(PRIMARY_MODEL_PROVIDER_BY_GROUP),
         },
         "memory": {
-            **EPISODIC_MEMORY_SETTINGS.safe_summary(),
-            "facts": BACKGROUND_FACT_SETTINGS.safe_summary(),
-            "fact_learning": _BACKGROUND_FACT_COORDINATOR.health() if _BACKGROUND_FACT_COORDINATOR else None,
-            "learning": _EPISODIC_MEMORY_COORDINATOR.health() if _EPISODIC_MEMORY_COORDINATOR else None,
-            "reconciliation": _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR.health() if _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR else None,
-            "projection": _EPISODIC_MEMORY_PROJECTION_COORDINATOR.health() if _EPISODIC_MEMORY_PROJECTION_COORDINATOR else None,
+            "archive_enabled": CHAT_ARCHIVE_CONFIG.enabled,
+            "archive_formats": sorted(CHAT_ARCHIVE_CONFIG.formats),
+            "history_tools_enabled": direct_memory_tools_enabled(selected_group_id),
+            "image_memory_enabled": IMAGE_MEMORY_ENABLED,
+            "explicit_notes_enabled": True,
         },
         "text_send_tool": {"enabled": TEXT_SEND_TOOL_ENABLED,
                            "selected_group_enabled": TEXT_SEND_TOOL_ENABLED and group_access_enabled(selected_group_id),
@@ -10230,7 +8609,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "active_means": "preferred_path_not_request_execution",
             "actual_owner_stat": "answer_owner", "view_budget_fallback": controller_eligible},
         "atmosphere_observer": (atmosphere_runtime().status(selected_group_id) if ATMOSPHERE_SETTINGS.enabled
-            else {"enabled": False, "mode": "observe_only"}),
+            else {"enabled": False, "mode": "observe_only", "threshold": atmosphere_threshold(selected_group_id)}),
         "conversation_controller": {"enabled": CONVERSATION_CONTROLLER_ENABLED,
             "candidate_stage": CONVERSATION_CANDIDATE_STAGE,
             "context_budget_chars": CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS,
@@ -10242,26 +8621,12 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                               "budget_fallback": True, "auxiliary_model": False,
                               "all_groups": CONVERSATION_VIEW_ALL_GROUPS,
                               "scope_group_count": len(ALLOWED_GROUP_IDS) if CONVERSATION_VIEW_ALL_GROUPS else int(CONVERSATION_VIEW_TEST_GROUP_ID is not None)},
-        "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
-                        "active": bool(SPEECH_GATE_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
-                        "scoped": SPEECH_EXPERIMENT_GROUP_IDS is not None,
-                        "scope_group_count": len(SPEECH_EXPERIMENT_GROUP_IDS or ()),
-                        "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
-                        "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0))),
-                        "send_pass": max(0, int(_runtime_counters.get("speech_gate_send_pass", 0))),
-                        "send_silent": max(0, int(_runtime_counters.get("speech_gate_send_silent", 0))),
-                        "send_max_queue_seconds": SPEECH_SEND_MAX_QUEUE_SECONDS,
-                        "send_max_anchor_seconds": SPEECH_SEND_MAX_ANCHOR_SECONDS,
-                        "stale_queue_drops": max(0, int(_runtime_counters.get("speech_stale_drop_queue_age", 0))),
-                        "stale_anchor_drops": max(0, int(_runtime_counters.get("speech_stale_drop_anchor_stale", 0))),
-                        "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
-                        "send_default": SPEECH_GATE_SEND_DEFAULT},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
                                   "active": bool(DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                   "states": ["speak", "silence"], "model_selects_delivery": True,
                                   "protocol": "plain_body_optional_controls", "forced_json": False,
                                   "context_snapshot": True, "native_message_segments": True,
-                                  "separate_classifier": False, "proactive_scope_expanded": False},
+                                  "separate_classifier": False},
         "reply_format": {"mode": "plain_text", "local_conversion": True,
                          "additional_model_calls": False},
         "web_search": WEB_SEARCH_RUNTIME.admin_status(),
@@ -10365,18 +8730,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "context_summarize_enabled": CONTEXT_SUMMARIZE_ENABLED,
             "max_reply_chars": MAX_REPLY_CHARS,
         },
-        "proactive": {
-            "enabled": PROACTIVE_ENABLED,
-            "selected_group_id": selected_group_id,
-            "selected_group": selected_proactive,
-            "score_model": selected_proactive.get("score_model", {}),
-            "limits": selected_proactive.get("limits", {}),
-            "content_hidden": True,
-        },
         "groups": group_states,
         "reply_errors": reply_errors,
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
-        "background_facts": _admin_background_fact_summary_for_group(selected_group_id),
         "naturalness_guard": _admin_naturalness_guard_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
@@ -10572,15 +8928,11 @@ async def admin_history_recover(req: Request, payload: AdminHistoryRecoveryReque
         raise HTTPException(status_code=409, detail="recovery_busy")
     _history_recovery_groups.add(group_id)
     try:
-        service = episodic_memory_service_runtime()
-        repo = service.repository_for_group(group_id)
-        def excluded(mid):
-            return service.opaque_key(group_id, "turn", mid) in repo.history_excluded_turn_keys()
         async def call(action, params):
             return await ONEBOT_REVERSE_WS.call(action, params, timeout=15)
         result = await history_recovery.recover(CHAT_ARCHIVE_SERVICE, call,
             group_id=group_id, bot_id=BOT_QQ, after=payload.after, before=payload.before,
-            max_pages=payload.max_pages, excluded=excluded)
+            max_pages=payload.max_pages, excluded=lambda _mid: False)
         return {"ok": True, **result}
     finally:
         _history_recovery_groups.discard(group_id)
@@ -10596,181 +8948,15 @@ class AdminPersonaResetRequest(_StrictAdminModel):
     group_id: int
 
 
-class AdminBackgroundFactActionRequest(_StrictAdminModel):
-    group_id: int
-    fact_key: str = Field(pattern=r"^[0-9a-f]{64}$", min_length=64, max_length=64)
-    action: Literal["enable", "disable", "delete"]
-
-
-class AdminBackgroundSubjectDeleteRequest(_StrictAdminModel):
-    group_id: int
-    subject_key: str = Field(pattern=r"^[0-9a-f]{40}$", min_length=40, max_length=40)
-
-
-class AdminBackgroundGroupRequest(_StrictAdminModel):
-    group_id: int
-
-
 for _phase9_model in (
-    AdminPersonaReplaceRequest, AdminPersonaResetRequest,
-    AdminBackgroundFactActionRequest,
-    AdminBackgroundSubjectDeleteRequest, AdminBackgroundGroupRequest,
+    AdminPersonaReplaceRequest,
+    AdminPersonaResetRequest,
 ):
     _phase9_model.model_rebuild(_types_namespace=globals())
 
 
 def _admin_memory_group_id(group_id: int | None) -> int:
     return admin_memory.group_id_or_default(group_id, target_group_id=TARGET_GROUP_ID)
-
-
-def _background_fact_admin_repository(group_id: int) -> background_facts_repository.BackgroundFactRepository:
-    _phase9_group_id(group_id)
-    if _BACKGROUND_FACT_SERVICE is not None:
-        return _BACKGROUND_FACT_SERVICE.repository_for_group(group_id)
-    return background_facts_repository.BackgroundFactRepository(GROUP_CONFIG_DIR / str(group_id))
-
-
-@app.get("/admin/background-facts")
-async def admin_background_facts_list(
-    req: Request,
-    group_id: int,
-    lifecycle: str | None = None,
-    limit: int = 100,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(group_id)
-    if not repository.database_path.is_file():
-        return {"ok": True, "facts": [], "summary": _admin_background_fact_summary_for_group(group_id)}
-    selected_lifecycle = None
-    if lifecycle is not None:
-        try:
-            selected_lifecycle = background_facts_contracts.FactLifecycle(lifecycle)
-        except ValueError:
-            raise HTTPException(status_code=422, detail="invalid_admin_request") from None
-    try:
-        facts = await asyncio.wait_for(
-            asyncio.to_thread(repository.list_private, lifecycle=selected_lifecycle, limit=limit),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-        assertions = await asyncio.wait_for(
-            asyncio.to_thread(repository.query_assertions, include_inactive=True, limit=limit),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": True, "facts": facts, "assertions": assertions, "summary": _admin_background_fact_summary_for_group(group_id)}
-
-
-@app.post("/admin/background-facts/action")
-async def admin_background_fact_action(
-    req: Request,
-    payload: AdminBackgroundFactActionRequest,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(payload.group_id)
-    try:
-        if payload.action == "delete":
-            status = await asyncio.wait_for(
-                asyncio.to_thread(repository.delete_fact, payload.fact_key),
-                timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-            )
-        else:
-            status = await asyncio.wait_for(
-                asyncio.to_thread(repository.set_enabled, payload.fact_key, payload.action == "enable"),
-                timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-            )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": status in {"enabled", "disabled", "deleted"}, "status": status, "content_hidden": True}
-
-
-@app.post("/admin/background-facts/delete-subject")
-async def admin_background_subject_delete(
-    req: Request,
-    payload: AdminBackgroundSubjectDeleteRequest,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(payload.group_id)
-    try:
-        count = await asyncio.wait_for(
-            asyncio.to_thread(repository.delete_subject, payload.subject_key),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": True, "deleted_count": count, "content_hidden": True}
-
-
-@app.post("/admin/background-facts/rebuild-index")
-async def admin_background_rebuild_index(
-    req: Request,
-    payload: AdminBackgroundGroupRequest,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(payload.group_id)
-    try:
-        count = await asyncio.wait_for(
-            asyncio.to_thread(repository.rebuild_index),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": True, "indexed_count": count, "content_hidden": True}
-
-
-@app.get("/admin/background-facts/export")
-async def admin_background_facts_export(req: Request, group_id: int) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(group_id)
-    if not repository.database_path.is_file():
-        raise HTTPException(status_code=404, detail="background_fact_store_missing")
-    try:
-        content = await asyncio.wait_for(
-            asyncio.to_thread(repository.export_private),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": True, "private": True, "data": content}
-
-
-@app.post("/admin/background-facts/backup")
-async def admin_background_facts_backup(
-    req: Request,
-    payload: AdminBackgroundGroupRequest,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(payload.group_id)
-    try:
-        await asyncio.wait_for(
-            asyncio.to_thread(
-                repository.backup_to,
-                GROUP_CONFIG_DIR / str(payload.group_id) / "background_facts.backup.sqlite3",
-            ),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except ValueError:
-        raise HTTPException(status_code=409, detail="background_fact_backup_exists") from None
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": True, "content_hidden": True, "path_hidden": True}
-
-
-@app.post("/admin/background-facts/reset")
-async def admin_background_facts_reset(
-    req: Request,
-    payload: AdminBackgroundGroupRequest,
-) -> dict[str, Any]:
-    require_admin_access(req)
-    repository = _background_fact_admin_repository(payload.group_id)
-    try:
-        status = await asyncio.wait_for(
-            asyncio.to_thread(repository.reset),
-            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
-        )
-    except Exception:
-        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
-    return {"ok": status in {"reset", "missing"}, "status": status, "content_hidden": True}
 
 
 def _raise_admin_memory_error(exc: Exception) -> None:
@@ -10973,21 +9159,15 @@ async def fun_failed(job, reason):
 
 
 def prepare_daily_report(job, day, cutoff):
-    service = episodic_memory_service_runtime()
-    repo = service.repository_for_group(job.group_id)
-    job.guards.append(source_lifetime.watch(repo.database_path))
     owner = history_query.HistoryTools(CHAT_ARCHIVE_SERVICE, job.group_id,
-        keyer=service.opaque_key, excluded=repo.history_excluded_turn_keys, bot_id=BOT_QQ,
+        keyer=memory_opaque_key, bot_id=BOT_QQ,
         source_observer=lambda path: job.guards.append(source_lifetime.file_watch(path)))
     return owner.daily_snapshot(day, cutoff=cutoff)
 
 
 def prepare_wordcloud(job, cutoff, blocked):
-    service = episodic_memory_service_runtime()
-    repo = service.repository_for_group(job.group_id)
-    job.guards.append(source_lifetime.watch(repo.database_path))
     owner = history_query.HistoryTools(CHAT_ARCHIVE_SERVICE, job.group_id,
-        keyer=service.opaque_key, excluded=repo.history_excluded_turn_keys, bot_id=BOT_QQ,
+        keyer=memory_opaque_key, bot_id=BOT_QQ,
         source_observer=lambda path: job.guards.append(source_lifetime.file_watch(path)))
     since, until, label = group_wordcloud.period_bounds(job.content, cutoff)
     snapshot = owner.wordcloud_snapshot(since, until, blocked=blocked,
@@ -11162,18 +9342,12 @@ async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
         context = await work.run("draw", snapshot, timeout=max(.001, deadline - time.monotonic()))
         if not draw_request_available(job):
             raise image_generation.GenerationError("source_changed")
-        settings = EPISODIC_MEMORY_SETTINGS
-        memory_enabled = settings.prompt_enabled and settings.model_recall_enabled and settings.permits(job.group_id)
+        memory_enabled = direct_memory_tools_enabled(job.group_id)
         async def lookup(name: str, args: dict, remaining: float) -> str:
             if not draw_request_available(job):
                 raise image_generation.GenerationError("source_changed")
             def read():
-                service = episodic_memory_service_runtime()
-                facts = background_fact_service_runtime() if name == "query_facts" else None
-                owner = memory_tools.MemoryTools(service.repository_for_group(job.group_id),
-                    episodic_memory_source_reader.EpisodicMemorySourceReader(CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key),
-                    bot_id=BOT_QQ, fact_repository=facts.repository_for_group(job.group_id) if facts else None,
-                    fact_keyer=facts.opaque_key if facts else None)
+                owner = build_memory_tools_for_group(job.group_id)
                 return owner.execute({**args, "action": name})
             try:
                 return await work.run("draw", read, timeout=remaining)
@@ -11228,7 +9402,7 @@ async def execute_draw_request(job: draw_command.Request) -> None:
             emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="ack_timeout")
         if not draw_request_available(job):
             return
-        if background_facts_extractor.contains_authentication_secret(content or ""):
+        if text_utils.contains_authentication_secret(content or ""):
             await draw_notice(job.event, "描述里似乎含有密钥，请去掉后再试。", epoch=job.epoch)
             return
         try:
@@ -11241,7 +9415,7 @@ async def execute_draw_request(job: draw_command.Request) -> None:
             return
         if not draw_request_available(job):
             return
-        if background_facts_extractor.contains_authentication_secret(prompt):
+        if text_utils.contains_authentication_secret(prompt):
             await draw_request_failed(job, "unsafe_prompt")
             return
         job.image_prompt = prompt
@@ -11401,13 +9575,13 @@ async def process_speak_request(job: speak_command.Request) -> None:
     spoken = voice_output.script_text(script)
     if (not voice_output.parse_script(voice_output.script_payload(script))
             or not spoken or (job.script is None and generated.get("reply") != spoken)
-            or background_facts_extractor.contains_authentication_secret(spoken)):
+            or text_utils.contains_authentication_secret(spoken)):
         await speak_request_failed(job, "script_changed")
         return
     translation = (voice_output.parse_translation(delivery.voice_translation)
                    if voice_output.needs_translation(script) else "")
     if (voice_output.needs_translation(script) and (not translation
-            or background_facts_extractor.contains_authentication_secret(translation)
+            or text_utils.contains_authentication_secret(translation)
             or not model_output.output_safe_when_guard_unavailable(translation))):
         await speak_request_failed(job, "translation_invalid")
         return
@@ -11486,7 +9660,7 @@ def submit_speak_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
     translation = (voice_output.parse_translation(args.get("translation"))
                    if voice_output.needs_translation(script) else "")
     if (not script or (voice_output.needs_translation(script) and not translation)
-            or any(background_facts_extractor.contains_authentication_secret(value)
+            or any(text_utils.contains_authentication_secret(value)
                    or not model_output.output_safe_when_guard_unavailable(value)
                    for value in (args["text"], translation) if value)):
         return '{"status":"invalid_arguments","message":"需要中文或日文口播；日文需完整中文译文。"}'
@@ -11700,25 +9874,12 @@ async def execute_command_action(group_id: int | None, event: dict[str, Any], co
     return result
 
 
-def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]:
-    route_group_id = group_id if group_id is not None else group_id_from_event(event)
-    production_result = update_proactive_score(event, group_id=route_group_id)
-    return handlers.proactive_action_for_non_direct_reply(
-        event,
-        proactive=production_result,
-        group_id=route_group_id,
-        enqueue_reply_intent_fn=enqueue_reply_intent,
-        log_fn=log,
-    )
-
-
 def select_direct_route_action(
     event: dict[str, Any],
     user_text: str,
     media_context: str = "",
     *,
     group_id: int | None = None,
-    speech_opportunity: bool = False,
     ocr_task: asyncio.Task | None = None,
     base_context_text: str = "",
     message_identity: dict[str, str] | None = None,
@@ -11729,7 +9890,6 @@ def select_direct_route_action(
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
-        speech_opportunity=speech_opportunity,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS and not event.get("_atmosphere_entry"),
         should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
             message_to_text(event.get("message"), include_at=False)
@@ -11828,7 +9988,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         recalled_id = str(event.get("message_id") or "")
         if recalled_group is not None and recalled_id:
             # Purge this group's transient observations on any source recall.
-            SPEECH_EXIT_STATE.clear(speech_group_hash(recalled_group))
+            if ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled:
+                SPEECH_EXIT_STATE.clear(speech_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             if _atmosphere_observer is not None:
                 _atmosphere_observer.invalidate(recalled_group)
@@ -11897,22 +10058,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     trace_reply_event(event, "received", message_id=message_id_from_event(event),
         user_id=event.get("user_id"), self_id=event.get("self_id"),
         text=message_to_text(event.get("message")), segments=event.get("message"))
-    episodic_source_record = None
-    if (
-        archive_status == "stored"
-        and CHAT_ARCHIVE_CONFIG.enabled
-        and "jsonl" in CHAT_ARCHIVE_CONFIG.formats
-        and type(event.get("time")) in {int, float}
-    ):
-        try:
-            episodic_source_record = chat_archive.inbound_record(
-                event,
-                bot_id=BOT_QQ,
-                max_text_chars=CHAT_ARCHIVE_CONFIG.max_text_chars,
-                now_fn=lambda: datetime.now().astimezone(),
-            )
-        except Exception:
-            episodic_source_record = None
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     # Explicit command exceptions coexist with their model-owned tools.
     if is_jrrp_command(user_text) or stat_command.is_stat_command(user_text):
@@ -11928,18 +10073,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         trace_reply_event(event, "completed", status="command", result=result)
         maybe_log_runtime_summary()
         return result
-    if archive_status not in {"error", "invalid"}:
-        schedule_background_fact_learning(
-            event,
-            message_to_text(event.get("message"), include_at=False),
-        )
-        schedule_episodic_memory_learning(
-            event,
-            message_to_text(event.get("message"), include_at=False),
-            episodic_source_record,
-        )
-        if archive_status == "stored":
-            schedule_episodic_memory_reconciliation(group_id)
 
     quote_status = await reply_resolution.hydrate_quotes(
         event, cached=recent_message_by_id, fetch=fetch_quoted_message,
@@ -11963,48 +10096,14 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         result = atmosphere_runtime().notify(group_id, event, trigger=trigger)
         maybe_log_runtime_summary()
         return result
-    speech_opportunity = False
-    if speech_gate_active(event) and str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
-        remember_message_and_schedule_context_ocr(event)
-        return {"ok": True, "ignored": "speech_gate_self"}
-    if speech_gate_active(event) and speech_opt_out_blocks(event):
-        remember_message_and_schedule_context_ocr(event)
-        return {"ok": True, "ignored": "speech_opt_out"}
-    if speech_gate_active(event) and not is_at_me(event) and is_name_mention(event):
-        # Name matching admits semantic review, never manufactures an @ or
-        # addressed_to value. Incidental mentions draw after understanding.
-        speech_opportunity = True
-        direct_trigger = True
-    elif speech_gate_active(event) and not is_at_me(event):
-        try:
-            decision = speech_gate.opportunity_gate(group_id, event,
-                engage_by_group=SPEECH_GATE_ENGAGE_BY_GROUP, default_p=SPEECH_GATE_ENGAGE_DEFAULT)
-        except ValueError:
-            decision = None
-        if decision is not None:
-            record_speech_gate(group_id, decision)
-        if decision is None or not decision.enter:
-            remember_message_and_schedule_context_ocr(event)
-            return {"ok": True, "ignored": "speech_gate_opportunity"}
-        speech_opportunity = True
-        direct_trigger = True
     if not direct_trigger:
         remember_message_and_schedule_context_ocr(event)
-        action = select_proactive_route_action(event, group_id)
-        proactive_score = action.get("proactive_score") or (action.get("intent") or {}).get("proactive", {}).get("score")
-        proactive_payload = (action.get("intent") or {}).get("proactive") or {}
-        if action.get("kind") == "process_reply_intent":
-            increment_runtime_counter("proactive_triggers")
-            runtime_route_decision("proactive", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), score=proactive_payload.get("score"), reasons=proactive_payload.get("reasons", []), blocked=proactive_payload.get("blocked", ""), queued=True, duration_ms=runtime_elapsed_ms(request_start))
-            result = await execute_route_action(action)
-            maybe_log_runtime_summary()
-            return result
         increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "not_at_me"), blocked=action.get("blocked", ""), score=proactive_score, duration_ms=runtime_elapsed_ms(request_start))
+        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason="not_at_me", duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
-        return action
+        return {"ok": True, "ignored": "not_at_me"}
 
-    user_text = (message_to_text(event.get("message")) or "（非文本消息）") if speech_opportunity else message_to_text(event.get("message"))
+    user_text = message_to_text(event.get("message"))
     base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
     remember_message(event, base_context_text)
@@ -12017,7 +10116,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         user_text,
         "（当前消息没有图片识别结果）",
         group_id=group_id,
-        speech_opportunity=speech_opportunity,
         ocr_task=ocr_task,
         base_context_text=base_context_text,
         message_identity=message_identity,

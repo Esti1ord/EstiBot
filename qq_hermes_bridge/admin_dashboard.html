@@ -236,8 +236,7 @@ function showApiRefreshFailure() {
 }
 const availabilityNames = {online:'在线',offline:'掉线',unknown:'未监测 / 待确认'};
 const availabilityReasons = {connected:'QQ 在线，消息连接正常',ws_disconnected:'消息连接断开',qq_offline:'QQ 心跳报告未登录',heartbeat_timeout:'QQ 心跳超时',awaiting_status:'连接已建立，等待 QQ 状态确认',monitoring_gap:'进程中断或休眠，状态未监测',bridge_stopped:'后台已停止',transport_disabled:'未启用消息连接监测'};
-const purposeNames = {direct_reply_agent:'回答与工具查询',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',background_fact_extraction:'后台记忆提取',context_summary:'上下文摘要',episodic_projection:'历史记忆整理',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',memory_planning:'历史查询规划',vision_planning:'识图规划',proactive_reply:'主动回复',test_endpoint:'接口测试',other:'其他'};
-purposeNames.memory_organization = '每日事实与推论';
+const purposeNames = {direct_reply_agent:'回答与工具查询',subagent:'内部子任务',atmosphere_observer:'群聊气氛观察',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',context_summary:'上下文摘要',group_daily_report:'群聊日报',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',vision_planning:'识图规划',draw_prompt:'绘图提示润色',image_generation:'图片生成',test_endpoint:'接口测试',other:'其他'};
 function el(tag,text,cls) { const n=document.createElement(tag); if(text!==undefined) n.textContent=String(text); if(cls) n.className=cls; return n; }
 function clear(n) { n.replaceChildren(); }
 function cell(row,text,cls) { const n=el('td',text,cls); row.appendChild(n); return n; }
@@ -263,9 +262,9 @@ function renderState(s) {
   $('connection-status').textContent=online?'在线':conn.enabled===false?'未监测':conn.enabled===true?conn.connected?awaiting?'待确认':'未在线':'未连接':'未知';
   $('connection-status').className=`card-value ${online?'ok':conn.enabled===true?'bad':'muted'}`;
   $('connection-note').textContent=online?'QQ 已登录，消息连接正常':awaiting?'消息连接已建立，等待 QQ 心跳':conn.enabled===true?'检查 NapCat 登录与消息连接':'等待可用的连接状态';
-  const sent=number(c.direct_replies_sent)+number(c.proactive_replies_sent)+number(c.command_success), errors=s.reply_errors||{};
+  const sent=number(c.direct_replies_sent)+number(c.command_success), errors=s.reply_errors||{};
   $('reply-success').textContent=fmt(sent); $('reply-note').textContent=`本次启动以来 · ${fmt(errors.total)} 次累计错误`;
-  const active=number(pending.direct_inflight_count)+number(pending.proactive_inflight_count), queued=number(pending.queue_total);
+  const active=number(pending.direct_inflight_count), queued=number(pending.queue_total);
   $('queue-total').textContent=active?`${active} 个回复`:'空闲'; $('queue-note').textContent=queued?`${queued} 条消息排队中`:'没有等待处理的消息';
   const groups=(s.groups||[]).filter(g=>g.allowed), ids=groups.map(g=>Number(g.group_id));
   const next=ids.includes(Number(selectedGroupId))?Number(selectedGroupId):Number(s.selected_group_id);
@@ -282,13 +281,13 @@ function renderState(s) {
   if(number(errors.total)>0) issues.push(`本次运行累计 ${fmt(errors.total)} 次错误：${(errors.reasons||[]).filter(v=>number(v.count)>0).map(v=>`${v.label} ${fmt(v.count)}`).join('，')||'请查看回复记录'}。`);
   clear($('diagnostics')); issues.forEach(v=>$('diagnostics').appendChild(el('li',v))); $('diagnostics-section').classList.toggle('hidden',!issues.length);
   clear($('tools-status'));
-  [['联网搜索',s.web_search?.enabled],['图片识别',s.ocr?.enabled],['历史查询',s.memory?.model_recall_enabled]].forEach(([name,on])=>$('tools-status').appendChild(el('span',`${name} ${on?'已开启':'未开启'}`,`tag ${on?'ok':''}`)));
+  [['联网搜索',s.web_search?.enabled],['图片识别',s.ocr?.enabled],['历史归档',s.memory?.archive_enabled],['气氛插话',Boolean(s.atmosphere?.enabled&&s.atmosphere?.send_enabled)]].forEach(([name,on])=>$('tools-status').appendChild(el('span',`${name} ${on?'已开启':'未开启'}`,`tag ${on?'ok':''}`)));
   clear($('system-facts')); fact($('system-facts'),'当前群模型',model.model||'未配置'); fact($('system-facts'),'备用模型',routes.fallback?.enabled?routes.fallback.model||'未配置':'未开启');
   fact($('system-facts'),'回复定稿','主模型直接定稿');
   fact($('system-facts'),'回复记录',s.reply_trace?.enabled?'已开启':'未开启'); fact($('system-facts'),'已记录群聊',`${groups.length} 个`);
-  if(r.proactive_enabled) fact($('system-facts'),'主动发言','已开启');
+  if(s.atmosphere?.enabled&&s.atmosphere?.send_enabled) fact($('system-facts'),'气氛插话','已开启');
   clear($('group-rows'));
-  groups.forEach(g=>{const row=el('tr'),a=(g.direct_inflight?1:0)+(g.proactive_inflight?1:0),q=number(g.queues?.total);cell(row,g.group_id);cell(row,fmt(g.context?.recent_message_count),'num');cell(row,a?`生成 ${a} 条${q?` · 排队 ${q} 条`:''}`:q?`排队 ${q} 条`:'空闲');const b=el('button',Number(g.group_id)===selectedGroupId?'正在查看':'查看记录','link');b.type='button';b.setAttribute('aria-current',String(Number(g.group_id)===selectedGroupId));b.addEventListener('click',()=>{selectGroup(g.group_id);$('records-heading').scrollIntoView({behavior:'smooth'});});cell(row).appendChild(b);$('group-rows').appendChild(row);});
+  groups.forEach(g=>{const row=el('tr'),a=(g.direct_inflight?1:0),q=number(g.queues?.total);cell(row,g.group_id);cell(row,fmt(g.context?.recent_message_count),'num');cell(row,a?`生成 ${a} 条${q?` · 排队 ${q} 条`:''}`:q?`排队 ${q} 条`:'空闲');const b=el('button',Number(g.group_id)===selectedGroupId?'正在查看':'查看记录','link');b.type='button';b.setAttribute('aria-current',String(Number(g.group_id)===selectedGroupId));b.addEventListener('click',()=>{selectGroup(g.group_id);$('records-heading').scrollIntoView({behavior:'smooth'});});cell(row).appendChild(b);$('group-rows').appendChild(row);});
   if(!groups.length) emptyTable($('group-rows'),'暂无群聊记录',4);
 }
 async function loadState() {

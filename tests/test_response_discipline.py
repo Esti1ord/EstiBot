@@ -20,18 +20,16 @@ def test_evidence_and_realization_switches_are_independent(evidence, realization
     assert (response_discipline.REALIZATION_RULE in rules) is realization
 
 
-@pytest.mark.parametrize("route", ["direct", "proactive"])
 @pytest.mark.parametrize("renderer", ["legacy", "envelope", "social_v2"])
-def test_evidence_rule_is_shared_trusted_and_absent_when_disabled(route, renderer):
-    kwargs = dict(group_id=101, date_context="", context_summaries="", recent_context="成员声称某结论", persona="")
-    if route == "direct":
-        kwargs.update(reply_context="", reply_to_bot_note="", nick="成员", user_id=2,
-                      mentioned_labels="", user_text="这个说法对吗？", person_profile="", mentioned_profiles="",
-                      related_profiles="", max_prompt_chars=3500, style_hint="简短")
-        factory = prompt_service.build_direct_prompt_request
-    else:
-        kwargs.update(reasons=[])
-        factory = prompt_service.build_proactive_prompt_request
+def test_evidence_rule_is_shared_trusted_and_absent_when_disabled(renderer):
+    kwargs = dict(
+        group_id=101, date_context="", context_summaries="", recent_context="成员声称某结论",
+        reply_context="", reply_to_bot_note="", nick="成员", user_id=2,
+        mentioned_labels="", user_text="这个说法对吗？", persona="",
+        person_profile="", mentioned_profiles="", related_profiles="",
+        max_prompt_chars=3500, style_hint="简短",
+    )
+    factory = prompt_service.build_direct_prompt_request
     render = {
         "legacy": lambda r: prompt_service.render_prompt(r).text,
         "envelope": lambda r: prompt_service.render_prompt_envelope(prompt_service.build_prompt_envelope(r)).compatibility_text,
@@ -44,7 +42,7 @@ def test_evidence_rule_is_shared_trusted_and_absent_when_disabled(route, rendere
     result = render(request)
     assert result.count(response_discipline.EVIDENCE_RULE) == 1
     assert "成员声称某结论" in result
-    assert result.count("<SILENT>") == (route == "proactive")
+    assert result.count("<SILENT>") == 0
     if renderer == "social_v2":
         envelope = prompt_service.build_social_prompt_envelope(request)
         assert next(p for p in envelope.parts if p.key == "response_discipline").trust == "trusted"

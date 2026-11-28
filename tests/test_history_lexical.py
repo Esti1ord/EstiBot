@@ -15,7 +15,7 @@ from test_history_query import NOW, add, run, setup
     'abcde', '不存在', '"甲 采购"',
 ])
 def test_index_equals_scan_including_unicode_boolean_and_literal_syntax(tmp_path, monkeypatch, query):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     for i, text in enumerate(['采购计划 new keyboard', '明天采购', 'Straße 🙂🚀 a_b%',
                               '键 盘 OR', 'ab bc cd de', 'abcde', '鼠标', '甲']):
         add(archive, text, mid=i+1, when=NOW-100+i)
@@ -31,7 +31,7 @@ def test_index_equals_scan_including_unicode_boolean_and_literal_syntax(tmp_path
 
 
 def test_pending_initial_build_and_incremental_updates_never_hide_matches(tmp_path, monkeypatch):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '旧的采购')
     refresh = history_lexical.refresh
     monkeypatch.setattr(history_lexical, 'refresh', lambda *a, **kw: 0)
@@ -51,14 +51,14 @@ def test_pending_initial_build_and_incremental_updates_never_hide_matches(tmp_pa
 
 def test_unsupported_sqlite_preserves_scan(tmp_path, monkeypatch):
     monkeypatch.setattr(history_lexical.sqlite3, 'sqlite_version_info', (3, 42, 0))
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '采购计划')
     assert len(run(tool, query='采购')['results']) == 1
     assert not tool._history.index.lexical_available
 
 
 def test_source_and_supplement_changes_remove_old_terms(tmp_path):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '前文。'*5000+'原来北门')
     assert len(run(tool, query='北门')['results']) == 1
     details = next(archive.config.root.glob('101/*/*.details'))
@@ -79,7 +79,7 @@ def test_source_and_supplement_changes_remove_old_terms(tmp_path):
 
 
 def test_revocation_exclusion_and_foreign_group_apply_after_candidates(tmp_path):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '采购计划')
     add(archive, '采购秘密', group=202)
     assert len(run(tool, query='采购')['results']) == 1
@@ -94,7 +94,7 @@ def test_revocation_exclusion_and_foreign_group_apply_after_candidates(tmp_path)
 
 
 def test_forward_nodes_indexed_even_when_displayed_body_differs(tmp_path):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, segments=[{'type':'forward','data':{'content':[
         {'type':'node','data':{'user_id':44,'nickname':'内部作者','time':NOW-100,'content':'特殊北门'}},
         {'type':'node','data':{'user_id':55,'nickname':'另一作者','time':NOW-90,'content':'特殊南门'}}]}}])
@@ -108,7 +108,7 @@ def test_forward_nodes_indexed_even_when_displayed_body_differs(tmp_path):
 
 
 def test_existing_v2_migration_and_rollback_writes_are_detected(tmp_path, monkeypatch):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '旧采购')
     install = history_lexical.install
     monkeypatch.setattr(history_lexical, 'install', lambda c: False)
@@ -128,7 +128,7 @@ def test_existing_v2_migration_and_rollback_writes_are_detected(tmp_path, monkey
 
 
 def test_bounded_index_catchup_resumes_after_restart(tmp_path):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     for i in range(5):
         add(archive, '采购计划', mid=i+1)
     index = history_query.HistoryIndex(archive.config, 101)
@@ -153,7 +153,7 @@ def test_missing_fts_extension_rolls_back_optional_schema(tmp_path, monkeypatch)
 
 
 def test_readiness_and_results_share_snapshot_with_other_writers(tmp_path):
-    archive, _, _, tool = setup(tmp_path)
+    archive, _, tool = setup(tmp_path)
     add(archive, '采购计划')
     run(tool)
     index = tool._history.index

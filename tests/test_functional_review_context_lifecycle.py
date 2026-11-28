@@ -1,51 +1,9 @@
-"""Synthetic regressions for review M8 and request-owned pending cleanup."""
+"""Synthetic regressions for request-owned pending cleanup."""
 import asyncio
-from collections import deque
 
 import pytest
 
 from test_direct_reply_inflight import load_bridge_module, configure_bridge, make_at_event
-from qq_hermes_bridge import background_facts_adapters as adapters, background_facts_runtime
-
-
-@pytest.mark.parametrize('length', [1200, 1201, 12000])
-@pytest.mark.parametrize('route', ['direct', 'proactive', 'fallback'])
-def test_long_query_still_retrieves_and_renders(monkeypatch, length, route):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    group = 975688631
-    source = make_at_event(text='原始消息')
-    selected = '咖啡 ' + '甲' * (length - 3)
-    other = '不应替代快照'
-    frame = bridge.build_runtime_conversation_frame(
-        {'event': source}, route=bridge.dialogue_frame.DialogueRoute(
-            'direct' if route == 'fallback' else route), trigger='at',
-        current_user_text=selected if route == 'proactive' else other,
-        prompt_user_text=selected if route == 'direct' else other)
-    assert frame is not None
-    captured = []
-
-    class Service:
-        def opaque_key(self, *_args):
-            return 'speaker'
-
-        def retrieve(self, query):
-            captured.append(query)
-            return adapters.adapt_existing_background(
-                adapters.ExistingBackgroundInputs(group, knowledge='咖啡 无糖'),
-                query, key_secret=b'only-synthetic-key-123456').bundle
-
-    monkeypatch.setattr(bridge, 'background_fact_service_runtime', Service)
-    monkeypatch.setattr(bridge, 'BACKGROUND_FACT_SETTINGS', background_facts_runtime.load_background_fact_settings(
-        {'BACKGROUND_FACT_PROMPT_ENABLED': 'true'}, allowed_group_ids={group}))
-    rendered = bridge.background_fact_context_for_prompt(
-        source, selected if route == 'fallback' else other,
-        route='direct' if route == 'fallback' else route,
-        frame=None if route == 'fallback' else frame)
-    assert '咖啡 无糖' in rendered
-    assert len(captured) == 1
-    assert captured[0].text == selected[:1200]
-    assert captured[0].group_id == group
 
 
 def test_pending_owner_removal_survives_new_turns_dual_caches_and_eviction():

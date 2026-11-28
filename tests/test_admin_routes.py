@@ -70,13 +70,7 @@ def test_admin_html_endpoint_renders_local_page():
     assert "/admin/memory/add" in route_paths
     assert "/admin/memory/delete" in route_paths
     assert "/admin/memory/strengthen" in route_paths
-    assert "/admin/background-facts" in route_paths
-    assert "/admin/background-facts/action" in route_paths
-    assert "/admin/background-facts/delete-subject" in route_paths
-    assert "/admin/background-facts/rebuild-index" in route_paths
-    assert "/admin/background-facts/export" in route_paths
-    assert "/admin/background-facts/backup" in route_paths
-    assert "/admin/background-facts/reset" in route_paths
+    assert "/admin/background-facts" not in route_paths
     assert response.media_type == "text/html"
     assert "Esti · 运行后台" in body
     assert "QQ 连接" in body
@@ -187,140 +181,6 @@ def test_load_group_ids_allows_explicitly_disabled_target(tmp_path, monkeypatch)
     bridge.GROUP_LIST_FILE = tmp_path / "missing-groups.txt"
 
     assert bridge.load_group_ids() == set()
-
-
-def test_background_fact_admin_routes_are_authenticated_and_cover_lifecycle(tmp_path):
-    bridge = load_bridge_module()
-    group_id = 123456789
-    bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
-    bridge.ALLOWED_GROUP_IDS = {group_id}
-    bridge._BACKGROUND_FACT_SERVICE = None
-    bridge._BACKGROUND_FACT_COORDINATOR = None
-    remote = FakeRequest(host="203.0.113.10")
-
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(bridge.admin_background_facts_list(remote, group_id))
-    assert exc.value.status_code == 403
-
-    missing = asyncio.run(bridge.admin_background_facts_list(FakeRequest(), group_id))
-    assert missing["ok"] is True
-    assert missing["facts"] == []
-    assert missing["summary"]["store_status"] == "missing"
-
-    repository = bridge.background_facts_repository.BackgroundFactRepository(
-        bridge.GROUP_CONFIG_DIR / str(group_id)
-    )
-    observation = bridge.background_facts_contracts.FactObservation(
-        observation_key="observation-one",
-        subject_key="subject-one",
-        subject_text="小甲",
-        predicate="喜欢",
-        object_text="无糖咖啡",
-        kind=bridge.background_facts_contracts.FactKind.PREFERENCE,
-        polarity=bridge.background_facts_contracts.ClaimPolarity.SUPPORTS,
-        speaker_key="subject-one",
-        source_turn_key="turn-one",
-        observed_at=1_800_000_000.0,
-        extractor_confidence=0.9,
-        certainty=bridge.background_facts_contracts.ExtractionCertainty.EXPLICIT,
-        self_claim=True,
-        correction=False,
-        extractor_version="test-v1",
-    )
-    stored = repository.store_observation(observation)
-    listed = asyncio.run(bridge.admin_background_facts_list(FakeRequest(), group_id))
-    assert listed["ok"] is True
-    assert len(listed["facts"]) == 1
-    assert listed["summary"]["eligible_count"] == 1
-
-    disabled = asyncio.run(bridge.admin_background_fact_action(
-        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
-            group_id=group_id, fact_key=stored.fact_key, action="disable",
-        ),
-    ))
-    assert disabled == {"ok": True, "status": "disabled", "content_hidden": True}
-    enabled = asyncio.run(bridge.admin_background_fact_action(
-        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
-            group_id=group_id, fact_key=stored.fact_key, action="enable",
-        ),
-    ))
-    assert enabled["status"] == "enabled"
-
-    rebuilt = asyncio.run(bridge.admin_background_rebuild_index(
-        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
-    ))
-    assert rebuilt["ok"] is True
-    assert rebuilt["indexed_count"] == 1
-    exported = asyncio.run(bridge.admin_background_facts_export(FakeRequest(), group_id))
-    assert exported["ok"] is True and exported["private"] is True
-    assert exported["data"]["schema_version"] == 2
-
-    backed_up = asyncio.run(bridge.admin_background_facts_backup(
-        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
-    ))
-    assert backed_up == {"ok": True, "content_hidden": True, "path_hidden": True}
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(bridge.admin_background_facts_backup(
-            FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
-        ))
-    assert exc.value.status_code == 409
-
-    deleted_fact = asyncio.run(bridge.admin_background_fact_action(
-        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
-            group_id=group_id, fact_key=stored.fact_key, action="delete",
-        ),
-    ))
-    assert deleted_fact == {"ok": True, "status": "deleted", "content_hidden": True}
-    assert (
-        repository.get_fact(stored.fact_key).lifecycle
-        is bridge.background_facts_contracts.FactLifecycle.DELETED
-    )
-
-    subject_observation = bridge.background_facts_contracts.FactObservation(
-        observation_key="observation-two",
-        subject_key="a" * 40,
-        subject_text="小乙",
-        predicate="负责",
-        object_text="发布流程",
-        kind=bridge.background_facts_contracts.FactKind.PERSON_ATTRIBUTE,
-        polarity=bridge.background_facts_contracts.ClaimPolarity.SUPPORTS,
-        speaker_key="a" * 40,
-        source_turn_key="turn-two",
-        observed_at=1_800_000_100.0,
-        extractor_confidence=0.9,
-        certainty=bridge.background_facts_contracts.ExtractionCertainty.EXPLICIT,
-        self_claim=True,
-        correction=False,
-        extractor_version="test-v1",
-    )
-    subject_fact = repository.store_observation(subject_observation)
-    deleted = asyncio.run(bridge.admin_background_subject_delete(
-        FakeRequest(), bridge.AdminBackgroundSubjectDeleteRequest(
-            group_id=group_id, subject_key="a" * 40,
-        ),
-    ))
-    assert deleted == {"ok": True, "deleted_count": 1, "content_hidden": True}
-    assert (
-        repository.get_fact(subject_fact.fact_key).lifecycle
-        is bridge.background_facts_contracts.FactLifecycle.DELETED
-    )
-    reset = asyncio.run(bridge.admin_background_facts_reset(
-        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
-    ))
-    assert reset["ok"] is True
-    assert reset["status"] == "reset"
-
-
-def test_background_fact_admin_models_are_strict():
-    bridge = load_bridge_module()
-    with pytest.raises(ValidationError):
-        bridge.AdminBackgroundGroupRequest(group_id="123")
-    with pytest.raises(ValidationError):
-        bridge.AdminBackgroundGroupRequest(group_id=123, extra=True)
-    with pytest.raises(ValidationError):
-        bridge.AdminBackgroundFactActionRequest(
-            group_id=123, fact_key="not-a-key", action="delete",
-        )
 
 
 def test_admin_group_registration_rejects_duplicate_remote_and_invalid_payload(tmp_path):
@@ -519,20 +379,6 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         "model_errors": 11,
         "unrelated_errors": 100,
     })
-    bridge.PROACTIVE_ENABLED = True
-    bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
-    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {group_id: 82.0}
-    bridge.PROACTIVE_BURST_WINDOW_SECONDS = 20.0
-    bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 30.0
-    bridge.PROACTIVE_DAILY_LIMIT_PER_GROUP = 8
-    bridge.PROACTIVE_RATE_LIMIT_WINDOW_SECONDS = 60.0
-    bridge.PROACTIVE_RATE_LIMIT_MAX_REPLIES = 6
-    now = bridge.time.time()
-    bridge._recent_activity_by_group[group_id] = deque([
-        {"ts": now - 9, "user_id": 1, "text": "00年成都男，可以找到有深圳房子的本地人吗"},
-        {"ts": now - 5, "user_id": 2, "text": "00港大男，可以找到六段实习吗"},
-        {"ts": now - 1, "user_id": 3, "text": "00江西男，可以找到0彩礼小仙女吗"},
-    ])
 
     state = asyncio.run(bridge.admin_state(FakeRequest(), group_id))
 
@@ -590,23 +436,9 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["ocr"]["status"]["context_task_count"] == 1
     assert "cache_entries" in state["ocr"]["status"]
     assert state["runtime"]["counters"]["unrelated_errors"] == 100
-    assert state["proactive"]["enabled"] is True
-    assert state["proactive"]["selected_group_id"] == group_id
-    assert state["proactive"]["score_model"]["mode"] == "bounded_sliding_window"
-    assert state["proactive"]["score_model"]["scale"] == "0-100"
-    assert state["proactive"]["score_model"]["window_seconds"] == 20.0
-    assert state["proactive"]["score_model"]["threshold"] == 82.0
-    assert state["proactive"]["score_model"]["threshold_source"] == "group_override"
-    assert state["proactive"]["score_model"]["legacy_accumulation"] is False
-    selected_proactive = state["proactive"]["selected_group"]
-    assert 0.0 <= selected_proactive["current_window_score"] <= 100.0
-    assert selected_proactive["heat"] > 0
-    assert selected_proactive["opening_score"] > 0
-    assert selected_proactive["threshold"] == 82.0
-    assert selected_proactive["activity"]["message_count"] == 3
-    assert selected_proactive["activity"]["speaker_count"] == 3
-    assert selected_proactive["activity"]["content_hidden"] is True
-    assert "opening:meme_chain" in selected_proactive["reasons"]
+    assert "proactive" not in state
+    assert "atmosphere_observer" in state
+    assert state["memory"]["explicit_notes_enabled"] is True
     assert state["reply_errors"]["total"] == 28
     assert state["reply_errors"]["reasons"] == [
         {"key": "direct_generation_failures", "label": "直接回复生成失败", "count": 2},
@@ -621,32 +453,29 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert group["context"]["human_message_count"] == 1
     assert group["context"]["bot_message_count"] == 1
     assert group["context"]["summary_count"] == 2
-    assert group["proactive"]["current_window_score"] == selected_proactive["current_window_score"]
-    assert group["proactive"]["score_model"]["mode"] == "bounded_sliding_window"
+    assert "proactive" not in group
 
     composition = state["context_composition"]
     assert composition["selected_group_id"] == group_id
     assert composition["direct"]["profile"] == "social_v2_direct_casual"
     assert composition["direct"]["renderer"] == "social_v2"
     assert composition["direct"]["compiler_version"] == "social_v2"
-    assert composition["proactive"]["profile"] == "social_v2_proactive_casual"
+    assert "proactive" not in composition
     assert composition["direct"]["total_budget_chars"] == 16000
     direct_sections = composition["direct"]["sections"]
-    proactive_sections = composition["proactive"]["sections"]
     direct_section_keys = {section["key"] for section in direct_sections}
     assert direct_section_keys >= {"current_message", "recent_context", "persona"}
     assert "style_examples" not in direct_section_keys
-    assert {section["key"] for section in proactive_sections} >= {"recent_context", "reply_brief", "persona", "style_card"}
     allowed_section_keys = {
         "key", "title", "source", "priority", "budget_chars", "char_count",
         "truncated", "summary", "metrics", "content_hidden",
     }
-    assert all(set(section) <= allowed_section_keys for section in direct_sections + proactive_sections)
-    assert all(section.get("char_count", 0) >= 0 for section in direct_sections + proactive_sections)
-    assert all(section["content_hidden"] is True for section in direct_sections + proactive_sections)
-    assert all("body" not in section for section in direct_sections + proactive_sections)
-    assert all("text" not in section for section in direct_sections + proactive_sections)
-    assert all(len(section["summary"]) <= 90 for section in direct_sections + proactive_sections)
+    assert all(set(section) <= allowed_section_keys for section in direct_sections)
+    assert all(section.get("char_count", 0) >= 0 for section in direct_sections)
+    assert all(section["content_hidden"] is True for section in direct_sections)
+    assert all("body" not in section for section in direct_sections)
+    assert all("text" not in section for section in direct_sections)
+    assert all(len(section["summary"]) <= 90 for section in direct_sections)
 
 
 def test_admin_state_excludes_sensitive_values_and_raw_content():
@@ -692,11 +521,6 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
         }
     ])
     bridge._context_summaries_by_group[group_id] = deque([raw_summary])
-    now = bridge.time.time()
-    bridge._recent_activity_by_group[group_id] = deque([
-        {"ts": now - 1, "user_id": 998877665544, "text": raw_chat},
-        {"ts": now - 2, "user_id": 998877665544, "text": raw_ocr},
-    ])
 
     state = asyncio.run(bridge.admin_state(FakeRequest(), group_id))
     rendered = json.dumps(state, ensure_ascii=False, sort_keys=True)
@@ -929,7 +753,6 @@ def test_admin_state_naturalness_guard_is_aggregate_only():
         "naturalness_retry": 2,
         "naturalness_retry_success": 1,
         "naturalness_retry_failure": 1,
-        "naturalness_proactive_suppressed": 3,
     })
     bridge._naturalness_guard_state.update({
         "last_reason": "report_framing",
@@ -944,7 +767,6 @@ def test_admin_state_naturalness_guard_is_aggregate_only():
     assert summary["retry_count"] == 2
     assert summary["retry_success_count"] == 1
     assert summary["retry_failure_count"] == 1
-    assert summary["proactive_suppressed_count"] == 3
     assert summary["repair_rate_bucket"] == "moderate"
     assert summary["content_hidden"] is True
     assert summary["prompt_hidden"] is True

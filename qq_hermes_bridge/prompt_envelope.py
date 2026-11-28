@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from .conversation_view import SourceRecord
 
 
-PromptKind = Literal["direct", "proactive"]
+PromptKind = Literal["direct"]
 MessageRole = Literal["system", "user", "assistant"]
 # Initial rendered snapshots only; native tool sessions use their character budget.
 MAX_PROMPT_MESSAGES = 128
@@ -103,7 +103,7 @@ class PromptEnvelope:
     total_truncated: bool = False
 
     def __post_init__(self) -> None:
-        if type(self.kind) is not str or self.kind not in {"direct", "proactive"}:
+        if type(self.kind) is not str or self.kind != "direct":
             raise ValueError("invalid prompt envelope kind")
         object.__setattr__(self, "parts", _safe_tuple(
             self.parts,
@@ -166,7 +166,7 @@ class PromptEnvelope:
 
     @property
     def dynamic_style_card(self) -> tuple[PromptEnvelopePart, ...]:
-        return self.parts_named("style_card", "style_examples", "proactive_examples")
+        return self.parts_named("style_card", "style_examples")
 
     @property
     def output_contract(self) -> tuple[PromptEnvelopePart, ...]:

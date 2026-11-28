@@ -35,9 +35,8 @@ def session(*, task: str, names: list[str], turn, group_id: int, search_runtime,
             if memory is None:
                 memory = memory_factory()
                 memory.source_observer = observe_source
-                for repository in (memory.repository, memory.fact_repository):
-                    if repository is not None:
-                        leases.append(source_lifetime.watch(repository.database_path))
+                for db_path in getattr(memory, "database_paths", ()):
+                    leases.append(source_lifetime.watch(db_path))
             if not available():
                 raise ValueError("source_changed")
             result = await asyncio.to_thread(memory.execute, {"action": name, **args})

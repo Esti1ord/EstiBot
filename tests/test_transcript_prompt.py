@@ -21,7 +21,7 @@ def test_chronological_roles_current_last_and_source_separation():
     assert event_data(histories[0].content)["self"] is False
     assert event_data(histories[1].content)["self"] is True
     assert "未确认" in rendered.compatibility_text
-    assert "本轮查档与回忆结果" in rendered.compatibility_text
+    assert "本群持久备忘笔记" in rendered.compatibility_text
     assert "顺着接一句" not in rendered.compatibility_text
     assert "来源：" not in rendered.compatibility_text
 

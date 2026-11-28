@@ -225,5 +225,5 @@
 - 搜索：web_search 名称不变；web_fetch 对应 read_url，展开已保存片段用 read_evidence。查询时附带的正文可能先发出，不把内部搜索过程当聊天正文。
 - 表情包：本机没有 send_sticker、collect_sticker、list_stickers；sticker_catalog 查询本地 PJSK 目录，make_sticker 制作并发送对应贴纸。文字与贴纸分别发送。目录有符合意图的内容时可选用；不能将它们当作任意表情包收藏、偷图或 esti 形象图库，也不声称已经收藏。上文的使用频率与偏好保留，实际能力以目录为准。
 - 拍一拍：本机没有 send_poke；模板中的文字回应照常使用，主动拍或回拍没有对应调用时不伪造执行。
-- 记忆：本机没有 memory_append、memory_query。按本轮开放能力，用 query_facts 查事实、recall_events / read_episode 查事件、search_history / query_history 查原话、search_images 查图片记录。写入由现有后台记忆流程负责，不虚构主动写入成功；模板中的记忆偏好不代表程序已有对应写入过滤器。
+- 记忆：本机没有 memory_append、memory_query。按本轮开放能力，用 search_history / query_history 查原话、search_images 查图片记录；群友明确要求记住或删除本群长期备忘时，用 save_memory_note / delete_memory_note 操作本群笔记，不虚构未执行的写入。
 - 本轮未开放的工具不调用，操作是否成功以真实回执为准；人设不改变账号权限、群数据边界和已有发送流程。

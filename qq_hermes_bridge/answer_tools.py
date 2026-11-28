@@ -5,7 +5,7 @@ import json
 import re
 import time
 
-from . import answer_agent, background_facts_extractor, text_utils
+from . import answer_agent, text_utils
 from .search import autonomous, contracts, policy, evidence_capsule
 
 
@@ -35,7 +35,7 @@ class PublicResearch:
     def __init__(self, question: str, turn: contracts.SearchTurn, *, search_runtime,
                  group_id: int | None = None, previous_records: tuple = ()) -> None:
         safe = policy.sanitize_search_query(text_utils.clip_context_text(question, 12000), max_chars=12000)
-        self.question = "" if background_facts_extractor.contains_authentication_secret(question) else safe
+        self.question = "" if text_utils.contains_authentication_secret(question) else safe
         self.turn = contracts.SearchTurn(self.question, "direct", turn.current_time, turn.timezone_name)
         self.runtime = search_runtime
         self.sources: list[contracts.Evidence] = []
@@ -69,7 +69,7 @@ class PublicResearch:
 
         if name == "web_search":
             raw_query = args.get("query")
-            if background_facts_extractor.contains_authentication_secret(raw_query or ""):
+            if text_utils.contains_authentication_secret(raw_query or ""):
                 return not_executed("credential_in_query", "查询包含认证凭据，未发送；请改用公开搜索词。")
             query = policy.normalize_model_query(raw_query)
             if not query:
@@ -207,7 +207,7 @@ class PublicResearch:
 
 def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False,
                   image_memory: bool = False, saved_evidence: bool = False, draw: bool = False,
-                  speak: bool = False, speak_chinese_only: bool = False) -> list[dict]:
+                  speak: bool = False, speak_chinese_only: bool = False, notes: bool = False) -> list[dict]:
     names = set()
     if shared:
         names.add("read_shared_message")
@@ -216,7 +216,9 @@ def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False
     elif saved_evidence:
         names.add("read_evidence")
     if memory:
-        names.update(("recall_events", "read_episode", "search_history", "query_history", "query_facts", "search_images"))
+        names.update(("search_history", "query_history", "search_images"))
+    if notes:
+        names.update(("save_memory_note", "delete_memory_note"))
     if image_memory:
         names.add("search_images")
     if images:

@@ -19,7 +19,7 @@ def test_direct_activity_has_one_request_owner_even_with_overlapping_callers(mon
         second = asyncio.create_task(bridge.process_direct_reply_intent(group, {'tag': 2}))
         await asyncio.wait_for(asyncio.gather(*(x.wait() for x in started.values())), 2)
         assert len(bridge._direct_reply_inflight_groups[group]) == 2
-        assert bridge._admin_group_state(group, 1000)['direct_inflight'] is True
+        assert bridge._admin_group_state(group)['direct_inflight'] is True
         release[1].set()
         await first
         assert len(bridge._direct_reply_inflight_groups[group]) == 1
@@ -27,7 +27,7 @@ def test_direct_activity_has_one_request_owner_even_with_overlapping_callers(mon
         with pytest.raises(asyncio.CancelledError):
             await second
         assert group not in bridge._direct_reply_inflight_groups
-        assert bridge._admin_group_state(group, 1000)['direct_inflight'] is False
+        assert bridge._admin_group_state(group)['direct_inflight'] is False
     asyncio.run(run())
 
 

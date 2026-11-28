@@ -8,9 +8,6 @@ import pytest
 
 from qq_hermes_bridge import answer_tools, shared_messages, source_lifetime, subagent_tools
 from qq_hermes_bridge.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn
-from qq_hermes_bridge.background_facts_repository import BackgroundFactRepository
-from qq_hermes_bridge.episodic_memory_repository import EpisodicMemoryRepository
-from test_memory_assertions import assertion, batch, commit
 
 
 def test_web_source_one_is_bound_to_each_owner_not_parent():
@@ -37,20 +34,19 @@ def test_web_source_one_is_bound_to_each_owner_not_parent():
 
 def test_memory_cursors_local_and_permission_revoked_after_thread(tmp_path):
     created=[]; permitted=[True]
-    repo=SimpleNamespace(database_path=tmp_path/'episode.sqlite3')
     class Owner:
-        def __init__(self):self.repository=repo;self.fact_repository=None;self.counter=0;created.append(self)
+        def __init__(self):self.database_paths=(tmp_path/'image.sqlite3',);self.counter=0;created.append(self)
         def execute(self,args):
             self.counter+=1
-            return json.dumps({'episode':'e1','cursor':'c1','owner':created.index(self),'calls':self.counter})
+            return json.dumps({'cursor':'c1','owner':created.index(self),'calls':self.counter})
     def child():
-        return subagent_tools.session(task='task',names=['recall_events','search_history'],
+        return subagent_tools.session(task='task',names=['query_history','search_history'],
             turn=SearchTurn('','direct',datetime(2026,10,28)),group_id=101,search_runtime=None,
             memory_factory=Owner,shared_factory=lambda:None,permitted=lambda _:permitted[0])
     a,b=child(),child()
     async def scenario():
-        first=await a.execute('recall_events',{},1)
-        second=await b.execute('recall_events',{},1)
+        first=await a.execute('query_history',{'mode':'stats'},1)
+        second=await b.execute('query_history',{'mode':'stats'},1)
         permitted[0]=False
         with pytest.raises(ValueError):await a.execute('search_history',{'cursor':'c1'},1)
         return first,second
@@ -77,48 +73,21 @@ def test_shared_text_owner_preserves_inner_authors_without_parent_image_mutation
     assert len(owners)==1 and owners[0].image_text is None
 
 
-@pytest.mark.parametrize('method,args',[
-    ('delete_fact',('missing',)),('delete_subject',('someone',)),('set_enabled',('missing',False)),
-    ('delete_assertions',()),('reset',()),
-])
-def test_fact_mutations_revoke_existing_read_leases_even_via_another_instance(tmp_path,method,args):
-    first=BackgroundFactRepository(tmp_path/'101');first.initialize_assertions()
-    lease=source_lifetime.watch(first.database_path)
-    second=BackgroundFactRepository(tmp_path/'101')
-    getattr(second,method)(*args)
-    assert not lease()
-
-
-@pytest.mark.parametrize('method,args',[
-    ('delete_item',('missing',)),('delete_episode',('missing',)),('delete_participant',('someone',)),
-    ('set_enabled',('missing',False)),('reset',()),
-])
-def test_episode_mutations_revoke_leases(tmp_path,method,args):
-    repo=EpisodicMemoryRepository(tmp_path/'101',group_id=101)
-    repo.rebuild_tokens()
-    lease=source_lifetime.watch(repo.database_path)
-    getattr(repo,method)(*args)
-    assert not lease()
-
-
-def test_actual_assertion_delete_invalidates_completed_task_and_selected_memory(tmp_path):
+def test_source_file_delete_invalidates_completed_task_and_selected_evidence(tmp_path):
     from qq_hermes_bridge.subagent_context import Task
-    repo=BackgroundFactRepository(tmp_path/'123');repo.initialize_assertions()
-    commit(repo,batch(assertion()))
-    rows=repo.query_assertions()
-    assert rows
-    lease=source_lifetime.watch(repo.database_path)
+    source_file=tmp_path/'history.jsonl'
+    source_file.write_text('{"message_id":"1"}\n',encoding='utf-8')
+    lease=source_lifetime.file_watch(source_file)
     task=Task('t1',lease,status='completed',report={'summary':'derived conclusion'})
-    task.capture('query_facts',json.dumps(rows),lease)
-    repo.delete_assertions(subject='member-one')
-    assert not repo.query_assertions()
+    task.capture('search_history',json.dumps([{'message':'1'}]),lease)
+    source_file.unlink()
     result=json.loads(task.read('report',None,0,2400))
     assert result['status']=='cancelled' and not task.report and not task.evidence
 
 
 def test_real_history_file_removed_after_worker_read_invalidates_snapshot(tmp_path):
     from test_history_query import setup, add
-    archive,_,_,memory=setup(tmp_path)
+    archive,_,memory=setup(tmp_path)
     add(archive,'约定下午两点，尚未进入摘要。')
     child=subagent_tools.session(task='查原话',names=['search_history'],
         turn=SearchTurn('','direct',datetime(2026,10,28)),group_id=101,search_runtime=None,

@@ -7,7 +7,7 @@ from qq_hermes_bridge import answer_agent, conversation_voice, reply_actions, pr
 from qq_hermes_bridge.reply_output import plain_text_reply
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native
-from test_prompt_service_module import DIRECT_PROMPT_KWARGS, PROACTIVE_PROMPT_KWARGS
+from test_prompt_service_module import DIRECT_PROMPT_KWARGS
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -78,12 +78,10 @@ def test_format_policy_reaches_generation_and_legacy_compilers():
     rule = conversation_voice.PLAIN_TEXT_RULE
     assert rule in transcript_prompt.SYSTEM and rule in answer_agent.POLICY
     direct = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
-    proactive = prompt_service.build_proactive_prompt_request(**PROACTIVE_PROMPT_KWARGS)
-    for request in (direct, proactive):
-        assert rule in request.output_contract
-        assert rule in prompt_service.render_prompt(request).text
-        envelope = prompt_service.build_social_prompt_envelope(request)
-        assert rule in prompt_service.render_social_prompt_envelope(envelope).compatibility_text
+    assert rule in direct.output_contract
+    assert rule in prompt_service.render_prompt(direct).text
+    envelope = prompt_service.build_social_prompt_envelope(direct)
+    assert rule in prompt_service.render_social_prompt_envelope(envelope).compatibility_text
 
 
 def test_needed_long_plain_text_is_not_truncated():

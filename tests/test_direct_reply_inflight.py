@@ -42,20 +42,11 @@ def configure_bridge(bridge):
     bridge.DIRECT_CHAT_MODEL_API_KEY_ENV = ""
     bridge.DIRECT_MODEL_TIMEOUT_SECONDS = 0
     bridge.DIRECT_MAX_OUTPUT_CHARS = 0
-    bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
-    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {}
-    bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 900.0
-    bridge.PROACTIVE_RATE_LIMIT_MAX_REPLIES = 6
-    bridge._proactive_state_by_group.clear()
-    bridge._recent_activity_by_group.clear()
-    if hasattr(bridge, "_proactive_reply_times_by_group"):
-        bridge._proactive_reply_times_by_group.clear()
     bridge._recent_messages_by_group.clear()
     bridge._last_user_reply_at.clear()
     bridge._recent_messages.clear()
     bridge._processed_event_keys.clear()
     bridge._processed_event_key_set.clear()
-    bridge._proactive_inflight_groups.clear()
     if hasattr(bridge, "_direct_reply_inflight_groups"):
         bridge._direct_reply_inflight_groups.clear()
     if hasattr(bridge, "_reply_queue_by_group"):
@@ -1025,80 +1016,6 @@ def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkey
         (975688631, "[CQ:reply,id=901][CQ:at,qq=1] 模型未返回有效回答，请重试。"),
         (975688631, "[CQ:reply,id=902][CQ:at,qq=2] 模型未返回有效回答，请重试。"),
     ]
-
-
-def test_direct_priority_drains_before_proactive_backlog(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    sent = []
-
-    bridge.PROACTIVE_TRIGGER_THRESHOLD = 0.0
-    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "直接回答")
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": f"主动回答 {event.get('user_id')}")
-
-    async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
-
-    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    bridge.enqueue_reply_intent(975688631, {"kind": "proactive", "event": make_at_event(user_id=10, message_id=10), "proactive": {"score": 20, "reasons": ["hot"]}})
-    bridge.enqueue_reply_intent(975688631, {"kind": "direct", "event": make_at_event(user_id=1, message_id=11), "user_text": "Esti 直接问题", "trigger": "at"})
-
-    asyncio.run(bridge.process_reply_intent(975688631, {"kind": "direct"}))
-    asyncio.run(bridge.process_reply_intent(975688631, {"kind": "proactive"}))
-
-    assert sent == [(975688631, "[CQ:reply,id=11]直接回答"), (975688631, "主动回答 10")]
-
-
-
-
-def test_proactive_generation_skips_when_direct_is_pending(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    calls = []
-
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": calls.append((event, reasons)) or "不该生成")
-    bridge.enqueue_reply_intent(
-        975688631,
-        {"kind": "direct", "event": make_at_event(user_id=1, message_id=7101), "user_text": "Esti 直接问题", "trigger": "at"},
-    )
-    proactive_event = make_at_event(text="普通热闹话题", user_id=2, message_id=7102)
-
-    result = asyncio.run(
-        bridge.process_proactive_reply_intent(
-            975688631,
-            {"kind": "proactive", "event": proactive_event, "proactive": {"should_trigger": True, "score": 99, "reasons": ["hot"]}},
-        )
-    )
-
-    assert result["ignored"] == "direct_pending"
-    assert calls == []
-
-
-def test_proactive_generation_skips_stale_queue_item(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    bridge.PROACTIVE_QUEUE_MAX_AGE_SECONDS = 10.0
-    calls = []
-
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": calls.append((event, reasons)) or "不该生成")
-    now = bridge.runtime_now()
-    event = make_at_event(text="旧主动话题", user_id=3, message_id=7103)
-
-    result = asyncio.run(
-        bridge.process_proactive_reply_intent(
-            975688631,
-            {
-                "kind": "proactive",
-                "event": event,
-                "proactive": {"should_trigger": True, "score": 99, "reasons": ["hot"]},
-                "_perf_enqueued_at": now - 11.0,
-            },
-        )
-    )
-
-    assert result["ignored"] == "stale"
-    assert calls == []
 
 
 def test_send_group_msg_rate_limited_serializes_same_group_concurrent_sends(monkeypatch):

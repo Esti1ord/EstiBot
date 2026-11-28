@@ -7,7 +7,59 @@ keeps normalization and simple phrase matching consistent.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+
+
+MAX_NAME_TRIGGER_ITEMS = 128
+BLOCKED_GENERIC_NAME_TRIGGERS = frozenset({"bot", "机器人"})
+
+
+def normalize_name_triggers(values: Sequence[str] | str) -> list[str]:
+    if isinstance(values, str):
+        candidates: Sequence[str] = [item.strip() for item in re.split(r"[,，]", values) if item.strip()]
+    else:
+        candidates = values
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for raw in candidates:
+        if len(normalized) >= MAX_NAME_TRIGGER_ITEMS:
+            break
+        if not isinstance(raw, str):
+            continue
+        parts = re.split(r"[,，]", raw) if ("," in raw or "，" in raw) else [raw]
+        for part in parts:
+            if len(normalized) >= MAX_NAME_TRIGGER_ITEMS:
+                break
+            item = part.strip()
+            if not item:
+                continue
+            lowered = item.lower()
+            if lowered in BLOCKED_GENERIC_NAME_TRIGGERS or lowered in seen:
+                continue
+            seen.add(lowered)
+            normalized.append(item)
+    return normalized
+
+
+def first_name_trigger(text: str, name_triggers: Sequence[str]) -> str:
+    clean = str(text or "").strip()
+    if not clean:
+        return ""
+    lowered = clean.lower()
+    for raw_name in normalize_name_triggers(name_triggers):
+        needle = raw_name.lower()
+        for match in re.finditer(re.escape(needle), lowered):
+            start, end = match.span()
+            before_ok = start == 0 or not needle[0].isascii() or not (needle[0].isalnum() or needle[0] == "_") or not (
+                lowered[start - 1].isascii() and (lowered[start - 1].isalnum() or lowered[start - 1] == "_")
+            )
+            after_ok = end == len(lowered) or not needle[-1].isascii() or not (needle[-1].isalnum() or needle[-1] == "_") or not (
+                lowered[end].isascii() and (lowered[end].isalnum() or lowered[end] == "_")
+            )
+            if before_ok and after_ok:
+                return raw_name
+    return ""
 
 
 def normalize_spaces(text: str) -> str:

@@ -237,39 +237,6 @@ def format_recent_context(
     return "\n".join(lines)
 
 
-def format_proactive_recent_context(
-    group_id: int | None,
-    *,
-    target_group_id: int,
-    focus_messages: int,
-    memory_messages: int,
-    recent_messages_for_group_fn: Callable[[int], deque[dict[str, Any]]],
-    legacy_recent_messages: deque[dict[str, Any]],
-) -> str:
-    gid = group_id or target_group_id
-    messages = list(recent_messages_for_group_fn(gid))
-    if not messages and gid == target_group_id:
-        messages = list(legacy_recent_messages)
-    human_messages = [m for m in messages if "机器人" not in str(m.get("role") or "")]
-    if not human_messages:
-        return "（暂无最近群友上下文）"
-    focus_n = max(1, focus_messages)
-    memory_n = max(0, memory_messages)
-    focus = human_messages[-focus_n:]
-    memory = human_messages[-(focus_n + memory_n):-focus_n] if memory_n else []
-    lines = [
-        "注意：主动发言有上下文权重衰减；高权重最近群友消息决定这次有没有自然接话点，低权重较早上下文只用于理解背景，不要把已过去的话题重新拉回。",
-        "高权重：最近群友消息（优先围绕这里接话）",
-    ]
-    for idx, item in enumerate(focus, 1):
-        lines.extend(format_context_item(idx, item, "高"))
-    if memory:
-        lines.append("低权重：较早上下文（只作为记忆背景，通常不要主动延续旧话题）")
-        for idx, item in enumerate(memory, 1):
-            lines.extend(format_context_item(idx, item, "低"))
-    return "\n".join(lines)
-
-
 def make_bot_reply_item(text: str, *, bot_id: str, max_chars: int, web_research_status: str = "", public_evidence: object = None, timestamp: object = None) -> dict[str, Any]:
     item = {"user_id": bot_id, "name": "Esti", "role": "机器人", "text": text_utils.clip_context_text(text, max_chars)}
     recorded = prompt_time.message_timestamp(timestamp)

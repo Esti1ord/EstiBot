@@ -74,7 +74,6 @@ def test_onebot_replies_when_user_replies_to_bot_without_at(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.PROACTIVE_ENABLED = False
     sent = []
 
     monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "还能抢救一下")

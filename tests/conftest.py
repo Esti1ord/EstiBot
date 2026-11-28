@@ -35,7 +35,6 @@ os.environ["DIRECT_TURN_UNDERSTANDING_ENABLED"] = "false"
 os.environ["CONVERSATION_VIEW_ENABLED"] = "false"
 os.environ["CONVERSATION_CONTROLLER_ENABLED"] = "false"
 os.environ["CONVERSATION_VIEW_TEST_GROUP_ID"] = ""
-os.environ["SPEECH_GATE_ENABLED"] = "false"
 os.environ["ATMOSPHERE_OBSERVER_ENABLED"] = "false"
 os.environ["ATMOSPHERE_SEND_ENABLED"] = "false"
 os.environ["SPEECH_EXPERIMENT_GROUP_IDS"] = ""
@@ -78,31 +77,5 @@ os.environ["CONTEXT_PERSIST_ENABLED"] = "false"
 # invented events into private runtime records.  Focused archive tests install
 # an enabled tmp_path-backed service explicitly.
 os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
-# Paired OCR confidence research is explicitly enabled only in focused tests;
-# a deployed private flag must not alter ordinary synthetic runtime imports.
-# Local empty-stage attribution is also enabled only in focused tests so a
-# private deployment flag cannot replace fake vendor methods during collection.
-# Automatic background learning and retrieval are production-controlled. Keep
-# ordinary synthetic imports on the unchanged prompt/write path; focused tests
-# install explicit settings and tmp_path-backed repositories.
-os.environ["BACKGROUND_FACT_LEARNING_ENABLED"] = "false"
-os.environ["MEMORY_ORGANIZATION_ENABLED"] = "false"
-os.environ["BACKGROUND_FACT_PROMPT_ENABLED"] = "false"
-os.environ["BACKGROUND_FACT_ALLOWED_GROUP_IDS"] = ""
-# Episodic stages are independently gated. Ordinary tests must remain write-
-# free even when a developer's private deployment enables learning.
-os.environ["EPISODIC_MEMORY_LEARNING_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_RECONCILIATION_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_PROJECTION_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_PROMPT_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_ALLOWED_GROUP_IDS"] = ""
-
-os.environ["EPISODIC_MEMORY_ALL_GROUPS"] = "false"
-os.environ["EPISODIC_MEMORY_MODEL_RECALL_ENABLED"] = "false"
-
-os.environ["BACKGROUND_FACT_ALL_GROUPS"] = "false"
-
 os.environ["WORDCLOUD_ENABLED"] = "false"
-
 os.environ["OCR_FALLBACK_ENABLED"] = "false"

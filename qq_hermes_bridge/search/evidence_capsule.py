@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import json
 import math
 
-from ..background_facts_extractor import contains_authentication_secret
+from ..text_utils import contains_authentication_secret
 from . import autonomous, policy
 
 MAX_SOURCES = 6

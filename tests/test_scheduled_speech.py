@@ -180,8 +180,6 @@ def test_lifespan_starts_and_closes_scheduler(tmp_path,monkeypatch):
     async def noop(*args,**kwargs):pass
     for name in ('warm_local_ocr_runtime','wait_ocr_semantic_tasks'):
         monkeypatch.setattr(bridge,name,noop)
-    monkeypatch.setattr(bridge,'start_memory_organization',lambda:None)
-    monkeypatch.setattr(bridge,'schedule_episodic_memory_reconciliation',lambda group:None)
     async def run():
         async with bridge.app_lifespan(bridge.app):
             owner=bridge._scheduled_speech

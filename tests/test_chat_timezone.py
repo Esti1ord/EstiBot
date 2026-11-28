@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 
 import pytest
-from qq_hermes_bridge import prompt_time, proactive
+from qq_hermes_bridge import prompt_time
 
 
 @pytest.mark.parametrize('instant,today,yesterday', [
@@ -17,12 +17,6 @@ def test_relative_date_uses_chat_clock(instant, today, yesterday):
     assert '+0800' in value
     if instant.tzinfo:
         assert prompt_time.message_time_label(instant.timestamp()).startswith(today)
-
-
-@pytest.mark.parametrize('hour,minute,expected', [(16, 29, False), (16, 30, True), (23, 59, True), (0, 29, True), (0, 30, False)])
-def test_night_window_is_beijing_even_on_utc_hosts(hour, minute, expected):
-    ts = datetime(2026, 10, 22, hour, minute, tzinfo=timezone.utc).timestamp()
-    assert proactive.is_night_time(ts, night_start='00:30', night_end='08:30') == expected
 
 
 def test_default_clock_requests_chat_timezone(monkeypatch):

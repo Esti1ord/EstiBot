@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import admin_view
+from .text_utils import contains_authentication_secret
 
 MANUAL_MEMORY_FILENAME = "manual_memory.json"
 ENTRY_TYPES = {"prompt_guidance", "memory"}
@@ -124,7 +125,7 @@ def validate_manual_text(value: Any, *, max_chars: int = DEFAULT_TEXT_MAX_CHARS)
         raise AdminMemoryError("text contains raw identifier")
     if any(marker in lowered for marker in _SENSITIVE_TEXT_MARKERS):
         raise AdminMemoryError("text contains sensitive marker")
-    if admin_view.safe_display_value(text, max_chars=max_chars + 1) == admin_view.REDACTED:
+    if contains_authentication_secret(text) or admin_view.safe_display_value(text, max_chars=max_chars + 1) == admin_view.REDACTED:
         raise AdminMemoryError("text contains sensitive value")
     return text
 
@@ -457,3 +458,101 @@ def strengthen_entry(
         "entry": _serialize_entry(group_id=group_id, index=index2, item=item2),
         "summary": summarize_entries(_all_entries(group_id, saved)),
     }
+
+
+def render_group_notes_for_prompt(
+    group_id: int,
+    *,
+    group_config_dir: Path,
+    max_chars: int = 2000,
+) -> str:
+    if type(group_id) is not int or group_id <= 0 or max_chars <= 0:
+        return ""
+    data = _load(group_id, group_config_dir=group_config_dir)
+    items = data.get("manual_entries")
+    if not isinstance(items, list) or not items:
+        return ""
+    active_rows: list[tuple[float, int, str]] = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict) or _is_disabled(item):
+            continue
+        raw_text = _compact_text(item.get("text"))
+        if not raw_text:
+            continue
+        if contains_authentication_secret(raw_text) or safe_entry_preview(raw_text)["redacted"]:
+            continue
+        entry_id = _entry_id("manual", index, item)
+        raw_type = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
+        entry_type = ENTRY_TYPE_ALIASES.get(raw_type, raw_type)
+        tag = "指导" if entry_type == "prompt_guidance" else "备忘"
+        weight = max(0.0, _safe_float(item.get("weight"), 1.0))
+        line = f"- [{entry_id}] ({tag}) {raw_text}"
+        active_rows.append((-weight, index, line))
+    if not active_rows:
+        return ""
+    active_rows.sort()
+    lines: list[str] = []
+    used = 0
+    for _, _, line in active_rows:
+        extra = len(line) + (1 if lines else 0)
+        if used + extra > max_chars:
+            break
+        lines.append(line)
+        used += extra
+    return "\n".join(lines)
+
+
+def save_group_note(
+    group_id: int,
+    note: object,
+    *,
+    group_config_dir: Path,
+    now: float | None = None,
+) -> str:
+    if type(group_id) is not int or group_id <= 0 or type(note) is not str:
+        return json.dumps({"status": "rejected", "reason": "invalid_input"}, ensure_ascii=False)
+    try:
+        result = add_manual_entry(
+            group_id,
+            entry_type="memory",
+            text=note,
+            weight=1.0,
+            group_config_dir=group_config_dir,
+            now=now,
+        )
+    except AdminMemoryError as exc:
+        return json.dumps({"status": "rejected", "reason": str(exc)}, ensure_ascii=False)
+    except Exception:
+        return json.dumps({"status": "error", "reason": "storage_failed"}, ensure_ascii=False)
+    entry = result["entry"]
+    return json.dumps(
+        {"status": "saved", "note_id": entry["id"], "preview": entry["preview"]},
+        ensure_ascii=False,
+    )
+
+
+def delete_group_note(
+    group_id: int,
+    note_id: object,
+    *,
+    group_config_dir: Path,
+) -> str:
+    if type(group_id) is not int or group_id <= 0 or type(note_id) is not str:
+        return json.dumps({"status": "rejected", "reason": "invalid_input"}, ensure_ascii=False)
+    try:
+        result = delete_or_disable_entry(
+            group_id,
+            entry_id=note_id,
+            mode="delete",
+            group_config_dir=group_config_dir,
+        )
+    except AdminMemoryNotFound:
+        return json.dumps({"status": "not_found", "reason": "entry not found"}, ensure_ascii=False)
+    except AdminMemoryError as exc:
+        return json.dumps({"status": "rejected", "reason": str(exc)}, ensure_ascii=False)
+    except Exception:
+        return json.dumps({"status": "error", "reason": "storage_failed"}, ensure_ascii=False)
+    return json.dumps(
+        {"status": "deleted", "note_id": result["entry"]["id"]},
+        ensure_ascii=False,
+    )

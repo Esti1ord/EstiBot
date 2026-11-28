@@ -1,64 +1,42 @@
-"""Invented archives only; no QQ sends or real model calls."""
+"""Invented archives and manual group notes only; no QQ sends or real model calls."""
 import asyncio
 import json
-from dataclasses import replace
-from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import chat_archive, memory_tools, episodic_recall
-from qq_hermes_bridge.episodic_memory_runtime import load_episodic_memory_settings
-from qq_hermes_bridge.episodic_memory_service import EpisodicMemoryService, EpisodicMemoryCoordinator
-from qq_hermes_bridge.episodic_memory_source_reader import EpisodicMemorySourceReader
-from qq_hermes_bridge.episodic_memory_contracts import (
-    AssignmentQuality, EpisodeAssignment, EpisodeRelation,
-)
+from qq_hermes_bridge import admin_memory, answer_agent, answer_tools, chat_archive, memory_tools, speaker_identity
 
 NOW = 1800000000.0
+SECRET = b"invented-memory-tool-secret"
 
 
 def setup_store(tmp_path, *, group=101):
-    service = EpisodicMemoryService(tmp_path / "groups", key_secret=b"invented-memory-tool-secret")
+    keyer = lambda gid, ns, val: speaker_identity.opaque_key(SECRET, gid, ns, val)
     config = chat_archive.config_from_values("true", "jsonl", str(tmp_path / "archive"), "12000")
     archive = chat_archive.ChatArchive(config)
-    repo = service.repository_for_group(group)
-    reader = EpisodicMemorySourceReader(config, keyer=service.opaque_key)
-    tool = memory_tools.MemoryTools(repo, reader, now=NOW + 100)
-    return service, archive, repo, tool
+    tool = memory_tools.MemoryTools(config, group, keyer=keyer, now=NOW + 100, bot_id="999")
+    return keyer, archive, tool
 
 
-def add_turn(service, archive, repo, *, text="明天确认键盘采购", episode="episode-a", mid=1, user=22, when=NOW, name="虚构甲"):
-    event = {"post_type": "message", "message_type": "group", "group_id": repo.group_id,
-             "user_id": user, "self_id": 999, "message_id": mid, "time": when,
-             "sender": {"nickname": name}, "message": [{"type": "text", "data": {"text": text}}]}
+def add_turn(keyer, archive, *, group=101, text="明天确认键盘采购", mid=1, user=22, when=NOW, name="虚构甲"):
+    event = {
+        "post_type": "message",
+        "message_type": "group",
+        "group_id": group,
+        "user_id": user,
+        "self_id": 999,
+        "message_id": mid,
+        "time": when,
+        "sender": {"nickname": name},
+        "message": [{"type": "text", "data": {"text": text}}],
+    }
     assert archive.archive_inbound(event, bot_id=999) == "stored"
-    record = chat_archive.inbound_record(event, bot_id=999, max_text_chars=12000,
-                                        now_fn=lambda: datetime.now(timezone.utc))
-    candidate = service.candidate(
-        group_id=repo.group_id, turn_id=record.message_id, user_id=user,
-        speaker_label=record.name, text=record.text, observed_at=when,
-        segment_types=record.segment_types, source_text=record.text,
-        source_segment_types=record.segment_types,
+    return SimpleNamespace(
+        turn_key=keyer(group, "turn", str(mid)),
+        speaker_key=keyer(group, "speaker", str(user)),
+        message_id=str(mid),
     )
-    assert candidate is not None
-    assignment = EpisodeAssignment(episode_key=episode, relation=EpisodeRelation.SEED,
-                                  quality=AssignmentQuality.NEW_TOPIC, reason_codes=("invented",))
-    assert repo.record_assignment(candidate, assignment).status == "stored"
-    return candidate
-
-
-def test_all_group_scope_covers_future_groups_without_mutating_allowlist():
-    settings = load_episodic_memory_settings({
-        "EPISODIC_MEMORY_ALL_GROUPS": "true", "EPISODIC_MEMORY_LEARNING_ENABLED": "true",
-        "EPISODIC_MEMORY_PROJECTION_ENABLED": "true", "EPISODIC_MEMORY_RECONCILIATION_ENABLED": "true",
-    }, allowed_group_ids={101})
-    assert settings.allowed_group_ids == frozenset()
-    for group in (101, 202, 999999):
-        assert settings.permits(group) and settings.learning_active(group)
-        assert settings.projection_active(group) and settings.reconciliation_active(group)
-    for invalid in (True, -1, 0, "202", None):
-        assert not settings.permits(invalid)
-    assert replace(settings, all_groups=False).permits(202)
 
 
 @pytest.mark.parametrize("query,expected", [
@@ -70,135 +48,128 @@ def test_boolean_query(query, expected):
 
 
 def test_raw_open_history_and_scope_and_filters(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo)
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive)
     action = {"action": "search_history", "query": "键盘"}
     result = tool.execute(action)
-    assert "明天确认键盘采购" in result and "虚构甲" in result and "UTC" in result
-    assert "episode-a" not in result and "turn_key" not in result
-    assert "未匹配" in tool.execute({**action, "speaker": "虚构乙"})
-    foreign = memory_tools.MemoryTools(service.repository_for_group(202), tool.reader, now=NOW+100)
+    assert "明天确认键盘采购" in result and "虚构甲" in result and "Asia/Shanghai" in result
+    assert "turn_key" not in result
+    assert json.loads(tool.execute({**action, "speaker": "虚构乙"}))["results"] == []
+    foreign = memory_tools.MemoryTools(archive.config, 202, keyer=keyer, now=NOW + 100)
     assert "明天确认" not in foreign.execute(action)
     assert not (tmp_path / "groups" / "202").exists()
 
 
-@pytest.mark.parametrize("operation", ["disable", "episode", "participant", "item"])
-def test_deleted_history_cannot_resurface_from_cache(tmp_path, operation):
-    service, archive, repo, tool = setup_store(tmp_path)
-    candidate = add_turn(service, archive, repo)
+def test_recalled_or_excluded_history_cannot_resurface(tmp_path):
+    keyer, archive, tool = setup_store(tmp_path)
+    stored = add_turn(keyer, archive)
     action = {"action": "search_history", "query": "键盘"}
     assert "明天确认" in tool.execute(action)
-    if operation == "disable":
-        repo.set_enabled("episode-a", False)
-    elif operation == "episode":
-        repo.delete_episode("episode-a")
-    elif operation == "participant":
-        repo.delete_participant(candidate.speaker_key)
-    else:
-        from qq_hermes_bridge.episodic_memory_contracts import EpisodeLifecycle, EpisodeProjectionProposal, EpisodeProjectionItem, EpisodeItemKind
-        repo.transition_episode("episode-a", EpisodeLifecycle.DORMANT, at=NOW+1)
-        proposal = EpisodeProjectionProposal(projector_version="test-v1", episode_key="episode-a",
-            topic_label="采购", summary="确认键盘采购", source_turn_keys=(candidate.turn_key,),
-            items=(EpisodeProjectionItem(item_ref="decision", kind=EpisodeItemKind.DECISION,
-                text="确认键盘采购", source_turn_keys=(candidate.turn_key,)),))
-        assert repo.store_projection(proposal, revision_key="revision", created_at=NOW+2).status == "stored"
-        item = repo.get_episode_private("episode-a")["items"][0]
-        repo.delete_item(item["item_key"])
+    excluded_tool = memory_tools.MemoryTools(
+        archive.config, 101, keyer=keyer, now=NOW + 100,
+        excluded=lambda: frozenset({stored.turn_key}),
+    )
+    assert "明天确认" not in excluded_tool.execute(action)
+    assert archive.revoke_shared(101, "1") == "stored"
     assert "明天确认" not in tool.execute(action)
 
 
-def test_restarted_repository_reads_same_verified_archive(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo)
-    _, _, _, restarted = setup_store(tmp_path)
+def test_restarted_owner_reads_same_verified_archive(tmp_path):
+    keyer, archive, _ = setup_store(tmp_path)
+    add_turn(keyer, archive)
+    _, _, restarted = setup_store(tmp_path)
     assert "明天确认" in restarted.execute({"action": "search_history", "query": "键盘"})
 
 
-def test_all_group_learning_coordinator_accepts_future_group(tmp_path):
-    async def run():
-        service, archive, repo, _ = setup_store(tmp_path, group=202)
-        candidate = add_turn(service, archive, repo)
-        coordinator = EpisodicMemoryCoordinator(service, enabled=True, allowed_group_ids=frozenset({101}), all_groups=True)
-        assert coordinator.schedule(candidate) == "queued"
-        await coordinator.shutdown()
-    asyncio.run(run())
+def test_explicit_group_notes_save_delete_isolation_and_secret_rejection(tmp_path):
+    groups_dir = tmp_path / "groups"
+    saved_raw = admin_memory.save_group_note(101, "每周五晚八点固定组队打副本", group_config_dir=groups_dir, now=NOW)
+    saved = json.loads(saved_raw)
+    assert saved["status"] == "saved" and saved["note_id"].startswith("manual:")
+    admin_memory.add_manual_entry(
+        101, entry_type="prompt_guidance", text="本群讨论技术问题时先给简明结论", weight=2.0,
+        group_config_dir=groups_dir, now=NOW + 1,
+    )
+    rendered = admin_memory.render_group_notes_for_prompt(101, group_config_dir=groups_dir)
+    assert saved["note_id"] in rendered
+    assert "(指导) 本群讨论技术问题时先给简明结论" in rendered
+    assert "(备忘) 每周五晚八点固定组队打副本" in rendered
+    assert admin_memory.render_group_notes_for_prompt(202, group_config_dir=groups_dir) == ""
+
+    for bad in ("sk-" + "a" * 32, "https://example.test/secret", "成员QQ 123456789", "api_key=abc"):
+        rejected = json.loads(admin_memory.save_group_note(101, bad, group_config_dir=groups_dir))
+        assert rejected["status"] == "rejected"
+
+    deleted = json.loads(admin_memory.delete_group_note(101, saved["note_id"], group_config_dir=groups_dir))
+    assert deleted == {"status": "deleted", "note_id": saved["note_id"]}
+    after = admin_memory.render_group_notes_for_prompt(101, group_config_dir=groups_dir)
+    assert "固定组队打副本" not in after
+    assert "先给简明结论" in after
 
 
-def run_loop(actions, outputs, **kwargs):
-    calls, prompts = [], []
-    async def decide(prompt, timeout):
-        prompts.append(prompt)
-        action = actions.pop(0)
-        if isinstance(action, Exception):
-            raise action
-        return json.dumps(action, ensure_ascii=False)
-    async def execute(action):
-        calls.append(action)
-        result = outputs.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
-    result = asyncio.run(memory_tools.recall("键盘怎么选", decide=decide, execute=execute, **kwargs))
-    return result, calls, prompts
+def test_explicit_notes_injected_into_prompt_and_managed_by_native_tools(tmp_path, monkeypatch):
+    from test_answer_agent import turn
+    from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
+
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    gid = 975688631
+    monkeypatch.setattr(bridge, "GROUP_CONFIG_DIR", tmp_path / "groups")
+    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {gid, 202})
+    monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
+    monkeypatch.setattr(
+        bridge, "direct_text_http_config_for_group",
+        lambda *a, **kw: {"model": "fixture", "base_url": "https://invalid.test", "api_key_env": "NATIVE_TEST_KEY"},
+    )
+
+    # Tool catalog exposes explicit note tools and omits retired auto-memory tools.
+    enabled = {t["function"]["name"] for t in answer_tools.enabled_tools(web=False, memory=False, images=False, notes=True)}
+    assert enabled == {"save_memory_note", "delete_memory_note"}
+    all_names = {t["function"]["name"] for t in answer_agent.TOOLS}
+    assert {"search_history", "query_history", "search_images", "save_memory_note", "delete_memory_note"} <= all_names
+    assert not ({"query_facts", "recall_events", "read_episode"} & all_names)
+
+    rounds = []
+    saved_id = []
+
+    async def complete(messages, tools, **kwargs):
+        rounds.append((messages.copy(), {t["function"]["name"] for t in tools}))
+        assert {"save_memory_note", "delete_memory_note"} <= rounds[-1][1]
+        if len(rounds) == 1:
+            return turn(calls=[("save_memory_note", {"note": "下周三前收集所有报名表"})])
+        if len(rounds) == 2:
+            obs = json.loads(messages[-1]["content"])
+            assert obs["status"] == "saved"
+            saved_id.append(obs["note_id"])
+            return turn("好，已经记下了。")
+        if len(rounds) == 3:
+            return turn(calls=[("delete_memory_note", {"note_id": saved_id[0]})])
+        obs = json.loads(messages[-1]["content"])
+        assert obs["status"] == "deleted"
+        return turn("已经删掉那条备忘了。")
+
+    monkeypatch.setattr(bridge.native_chat, "complete", complete)
+    event = make_at_event(group_id=gid, text="记住下周三前收集所有报名表")
+    res1, _ = asyncio.run(bridge.generate_direct_agent_reply("记住", gid, event, {}, "记住下周三前收集所有报名表"))
+    assert res1["ok"] and res1["reply"] == "好，已经记下了。" and len(saved_id) == 1
+
+    # Prompt now carries the saved group note for gid, and never leaks to group 202.
+    prompt_same = str(bridge.build_prompt(event, "最近有什么备忘"))
+    prompt_other = str(bridge.build_prompt({**event, "group_id": 202}, "最近有什么备忘"))
+    assert "下周三前收集所有报名表" in prompt_same and saved_id[0] in prompt_same
+    assert "下周三前收集所有报名表" not in prompt_other
+
+    res2, _ = asyncio.run(bridge.generate_direct_agent_reply("忘掉", gid, event, {}, "把刚才记的那条删掉"))
+    assert res2["ok"] and res2["reply"] == "已经删掉那条备忘了。"
+    assert "下周三前收集所有报名表" not in str(bridge.build_prompt(event, "最近有什么备忘"))
 
 
-def test_model_owns_no_recall_decision():
-    result, calls, _ = run_loop([{"action": "answer", "sources": []}], [])
-    assert result == "" and not calls
-
-
-def test_model_refines_query_selects_evidence_and_sees_errors():
-    result, calls, prompts = run_loop([
-        {"action": "recall_events", "query": "键盘"},
-        {"action": "search_history", "query": "采购"},
-        {"action": "search_history", "query": "推荐"},
-        {"action": "answer", "sources": [2]},
-    ], [OSError("private"), "未匹配", "虚构推荐记录"])
-    assert len(calls) == 3 and "虚构推荐记录" in result and "未匹配" not in result
-    assert "private" not in "".join(prompts)
-
-
-def test_model_cannot_choose_another_group_or_repeat_call():
-    result, calls, _ = run_loop([
-        {"action": "search_history", "query": "键盘", "group_id": 202},
-        {"action": "search_history", "query": "键盘"},
-        {"action": "search_history", "query": "键盘"},
-        {"action": "answer"},
-    ], ["虚构证据"])
-    assert len(calls) == 1 and "虚构证据" in result
-
-
-def test_timeout_retains_acquired_evidence_and_failure_is_optional():
-    result, _, _ = run_loop([{"action": "recall_events", "query": "键盘"}, TimeoutError()], ["虚构证据"])
-    assert "虚构证据" in result
-    result, _, _ = run_loop([TimeoutError()], [])
-    assert result == episodic_recall.UNAVAILABLE
-
-
-def test_runtime_model_context_is_group_bound_and_skips_old_keyword_gate(monkeypatch, tmp_path):
-    import bridge
-    from test_episodic_recall_runtime import configure, event
-    configure(monkeypatch, tmp_path)
-    current = event()
-    current["_model_memory_context"] = memory_tools.RecallContext(101, "虚构自主检索结果")
-    assert bridge.episodic_context_for_prompt(current, "没有触发词") == "虚构自主检索结果"
-    current["_model_memory_context"] = memory_tools.RecallContext(202, "不能泄露")
-    assert bridge.episodic_context_for_prompt(current, "没有触发词") == ""
-
-
-def test_runtime_real_orchestrator_uses_model_without_regex(monkeypatch, tmp_path):
-    import bridge
-    from test_episodic_recall_runtime import configure
-    service = configure(monkeypatch, tmp_path)
-    from test_episodic_recall import seed
-    seed(service.repository_for_group(101))
-    monkeypatch.setattr(bridge, "EPISODIC_MEMORY_SETTINGS", replace(bridge.EPISODIC_MEMORY_SETTINGS, model_recall_enabled=True))
-    monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda _: {"model": "invented"})
-    actions = iter([{"action": "recall_events", "query": "发布回滚步骤"}, {"action": "answer"}])
-    monkeypatch.setattr(bridge, "run_text_http_result", lambda *a, **kw: {"ok": True, "text": json.dumps(next(actions))})
-    result = asyncio.run(bridge.orchestrate_direct_memory(101, "发布回滚步骤"))
-    assert result.group_id == 101 and "小甲" in result.text
-    actions = iter([{"action": "recall_events", "query": "发布"}, {"action": "answer"}])
-    other = asyncio.run(bridge.orchestrate_direct_memory(202, "发布"))
-    assert other is not None and other.group_id == 202
-    assert "小甲" not in other.text
+def test_clean_name_triggers_env_aliases_work_alongside_legacy_names(monkeypatch):
+    from test_direct_reply_inflight import load_bridge_module
+    monkeypatch.delenv("PROACTIVE_NAME_TRIGGERS", raising=False)
+    monkeypatch.delenv("PROACTIVE_NAME_TRIGGERS_BY_GROUP", raising=False)
+    monkeypatch.setenv("NAME_TRIGGERS", "Esti,小E")
+    monkeypatch.setenv("NAME_TRIGGERS_BY_GROUP", "101=Lamp|小灯")
+    bridge = load_bridge_module()
+    assert bridge.name_triggers_for_group(101) == ["Esti", "小E", "Lamp", "小灯"]
+    assert bridge.name_triggers_for_group(202) == ["Esti", "小E"]

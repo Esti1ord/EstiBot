@@ -105,8 +105,8 @@ def test_expression_names_and_sticker_image_handoff():
 
 
 def test_persisted_shared_history_preserves_original_and_reloads(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text="[forward]")
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text="[forward]")
     original = next(archive.config.root.glob("101/*/*.jsonl"))
     before = original.read_bytes()
     text = onebot.message_to_text(forward(("内部作者", "最终北门")))
@@ -117,15 +117,15 @@ def test_persisted_shared_history_preserves_original_and_reloads(tmp_path):
     action = {"action": "search_history", "query": "北门"}
     result = tool.execute(action)
     assert "内部作者" in result and "分享者" in result and "北门" in result
-    restarted = type(tool)(repo, tool.reader, now=NOW+100)
+    restarted = type(tool)(archive.config, 101, keyer=keyer, now=NOW + 100)
     assert "北门" in restarted.execute(action)
-    repo.set_enabled("episode-a", False)
+    assert archive.revoke_shared(101, "1") == "stored"
     assert "北门" not in restarted.execute(action)
 
 
 def test_recall_suppresses_enrichment_even_in_warm_history_session(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text="[forward]")
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text="[forward]")
     assert archive.enrich_shared(101, "1", "[转发作者：甲] 北门", True) == "stored"
     action = {"action": "search_history", "query": "北门"}
     assert "北门" in tool.execute(action)
@@ -134,8 +134,8 @@ def test_recall_suppresses_enrichment_even_in_warm_history_session(tmp_path):
 
 
 def test_recall_also_suppresses_already_inline_archived_body(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text="[转发作者：甲] 原始正文北门")
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text="[转发作者：甲] 原始正文北门")
     action = {"action":"search_history", "query":"北门"}
     assert "北门" in tool.execute(action)
     archive.revoke_shared(101, "1")
@@ -143,8 +143,8 @@ def test_recall_also_suppresses_already_inline_archived_body(tmp_path):
 
 
 def test_enrichment_fingerprint_group_and_filesystem_binding(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text="[forward]")
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text="[forward]")
     archive.enrich_shared(101, "1", "北门", True)
     path = next(archive.config.root.glob("101/*/*.shared"))
     row = json.loads(path.read_text())
@@ -159,8 +159,8 @@ def test_enrichment_fingerprint_group_and_filesystem_binding(tmp_path):
 
 
 def test_long_shared_history_finds_correction_beyond_archive_limit(tmp_path):
-    service, archive, repo, tool = setup_store(tmp_path)
-    add_turn(service, archive, repo, text="[forward]")
+    keyer, archive, tool = setup_store(tmp_path)
+    add_turn(keyer, archive, text="[forward]")
     text = onebot.message_to_text(forward(("甲", "初步讨论"))) + "旧讨论"*7000 + "\n[转发作者：乙] 最终北门"
     assert archive.enrich_shared(101, "1", text, True) == "stored"
     result = tool.execute({"action":"search_history", "query":"最终北门"})
