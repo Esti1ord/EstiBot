@@ -30,7 +30,7 @@ def calculate(expression: object) -> str:
                 value = evaluate(node.operand, depth + 1)
                 if isinstance(node.op, ast.USub):
                     value = -value
-            elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+            elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow)):
                 left, right = evaluate(node.left, depth + 1), evaluate(node.right, depth + 1)
                 if isinstance(node.op, ast.Add):
                     value = left + right
@@ -38,6 +38,15 @@ def calculate(expression: object) -> str:
                     value = left - right
                 elif isinstance(node.op, ast.Mult):
                     value = left * right
+                elif isinstance(node.op, ast.Pow):
+                    if right != right.to_integral_value():
+                        raise ValueError("unsupported_expression")
+                    exp = int(right)
+                    if abs(exp) > 1000:
+                        raise ValueError("result_out_of_range")
+                    if not left and exp < 0:
+                        raise ValueError("division_by_zero")
+                    value = left ** exp
                 else:
                     if not right:
                         raise ValueError("division_by_zero")

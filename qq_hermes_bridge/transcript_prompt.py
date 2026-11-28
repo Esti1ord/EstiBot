@@ -10,6 +10,7 @@ from .speaker_identity import ACCOUNT_RULE, GroupAccounts
 from .reply_output import review_reply_format
 from .search import provenance, evidence_capsule
 import json
+import re
 from .text_utils import clip_context_text
 
 @dataclass(frozen=True)
@@ -93,15 +94,76 @@ IDENTITY_HEADING = "\n【基础人设：通用规则与默认设定】\n"
 CORE_REPLY = '你在群里接一句话。把判断留在心里，只说足以答复对方的结论，保留原始材料的精度。对方要过程时再展开。'
 
 
-def for_reply_model(session: list[dict], model: str, controller_system: str) -> list[dict]:
-    """Add the tested line after the controller/persona prefix for this attempt."""
-    if model.casefold() != 'glm-5.3-flash' or not controller_system or not session:
-        return session
-    first = session[0]
-    if first.get('role') != 'system' or not first['content'].startswith(controller_system):
-        return session
-    content = controller_system + '\n' + CORE_REPLY + first['content'][len(controller_system):]
-    return [{**first, 'content':content}, *session[1:]]
+ORTHO_RULE = (
+    "历史或归档消息中的「今天、明天、昨天、刚才、上周」等相对时间，均以该条记录自身的 time 为基准换算，不直接套用当前时刻。"
+    "客观事实、数值与归档原话凭证据核对，不因无依据质疑改口；但发言人澄清自己话里的指代对象或意图，或核对你自身旧发言（self=true）、"
+    "平台检索记录与未回复记录时，以原发言人所指及实际记录为准，不固守此前猜测，也不把本轮新查说成上一条已查。"
+)
+HISTORY_LINE = re.compile(r"^(#\d+) (\{[^\n]*\})$", re.MULTILINE)
+
+
+def history_context_notes(items: list[dict], *, bot_id: str, current_mid: str = "") -> dict[str, list[str]]:
+    notes = {}
+    previous = pending = None
+    unanswered = "[注：本条当时未发出回复，原因未记录]"
+    for item in items:
+        mid = reply_actions.message_id(item)
+        if current_mid and mid == current_mid or "正在生成回复" in str(item.get("role") or ""):
+            continue
+        timestamp = prompt_time.message_timestamp(item.get("timestamp"))
+        if mid and previous is not None and timestamp is not None and timestamp - previous >= 1800:
+            hours, minutes = divmod(int(timestamp - previous) // 60, 60)
+            notes.setdefault(mid, []).append(f"[距上一条消息间隔 {hours} 小时 {minutes} 分钟]")
+        previous = timestamp
+        uid = str(item.get("user_id") or "")
+        if uid == bot_id and pending:
+            delivery = item.get("delivery")
+            if isinstance(delivery, dict) and delivery:
+                reply_id = str(delivery.get("reply_id") or "")
+                addressee = str(delivery.get("addressee_id") or "")
+                if reply_id == pending[0] or not reply_id and addressee in ("", pending[1]):
+                    pending = None
+        elif uid != bot_id and item.get("reply_requested") is True:
+            if pending:
+                notes.setdefault(pending[0], []).append(unanswered)
+            pending = (mid, uid) if mid else None
+    if pending:
+        notes.setdefault(pending[0], []).append(unanswered)
+    return notes
+
+
+def annotate_history(session: list[dict], notes: dict[str, list[str]]) -> list[dict]:
+    annotated = []
+    for index, message in enumerate(session):
+        if message.get("role") == "assistant":
+            return annotated + session[index:]
+        content = message.get("content")
+        if message.get("role") == "user" and isinstance(content, str):
+            for number, line in HISTORY_LINE.findall(content):
+                try:
+                    mid = json.loads(line).get("message")
+                except ValueError:
+                    continue
+                if entries := notes.get(str(mid)):
+                    note = {"role": "user", "content": f"平台时间附注（{number}）：" + " ".join(entries)}
+                    if not annotated or annotated[-1] != note:
+                        annotated.append(note)
+                    break
+        annotated.append(message)
+    return annotated
+
+
+def for_reply_model(session: list[dict], model: str, controller_system: str, *,
+                    history_notes: dict[str, list[str]] | None = None) -> list[dict]:
+    if controller_system and session and session[0].get("role") == "system":
+        first = session[0]
+        content = first["content"]
+        if content.startswith(controller_system) and ORTHO_RULE not in content:
+            rules = [CORE_REPLY] if model.casefold() == "glm-5.3-flash" else []
+            rules.extend((dialogue_focus.FOCUS_RULE, response_discipline.EVIDENCE_RULE, ORTHO_RULE))
+            content = controller_system + "\n" + "\n".join(rules) + content[len(controller_system):]
+            session = [{**first, "content": content}, *session[1:]]
+    return annotate_history(session, history_notes) if history_notes else session
 
 
 def concise_controller_system(text: str) -> str:

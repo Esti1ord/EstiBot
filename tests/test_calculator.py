@@ -14,14 +14,22 @@ from test_reply_actions import GROUP
     ('8*7', '56'), ('0.1+0.2', '0.3'), ('(24-20)+4', '8'),
     ('(500-80)*2', '840'), ('8000*(1-20/100)', '6400'),
     ('1500/1000', '1.5'), ('-(3+2)/2', '-2.5'), ('1e3 / 4', '250'), ('-0', '0'),
+    ('2**10', '1024'), ('(5/8)**7', '0.037252902984619140625'),
 ])
 def test_arithmetic_decimal_units_and_assumptions(expression, expected):
     result = json.loads(calculator.calculate(expression))
     assert result == {'ok': True, 'expression': expression, 'result': expected, 'rounded': False}
 
 
+def test_integer_power_supports_small_probabilities():
+    res = json.loads(calculator.calculate('(5/8)**40'))
+    assert res['ok'] is True
+    assert res['result'].startswith('0.00000000684227765783602')
+
+
 @pytest.mark.parametrize('expression,error', [
-    ('1/0', 'division_by_zero'), ('2**1000000', 'unsupported_expression'),
+    ('1/0', 'division_by_zero'), ('0**-1', 'division_by_zero'),
+    ('2**1000000', 'result_out_of_range'), ('2**0.5', 'unsupported_expression'),
     ('__import__("os").system("echo secret")', 'unsupported_expression'),
     ('(1).__class__', 'unsupported_expression'), ('True+1', 'unsupported_expression'),
     ('[1]*3', 'unsupported_expression'), ('x+1', 'unsupported_expression'),

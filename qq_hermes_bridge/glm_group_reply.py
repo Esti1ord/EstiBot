@@ -353,6 +353,9 @@ async def complete(session, schemas, *, view, config, allow_tools, provider=nati
     if not available():
         return native_chat.Turn(False,reason='controller_source_changed',output_tokens=spent)
     name, args = choice.get('tool'), choice.get('args',{})
+    draft = choice.get('result')
+    if not name and isinstance(draft, str) and draft.strip() == 'finish_reply' and 'finish_reply' in tools:
+        name, args = 'finish_reply', {}
     spec = tools.get(name) if isinstance(name,str) else None
     if spec and isinstance(args,dict):
         fn = spec['function']
@@ -364,7 +367,6 @@ async def complete(session, schemas, *, view, config, allow_tools, provider=nati
                 args={**args,'text':await public(args['text'])}
             call={'id':'call_'+uuid4().hex,'type':'function','function':{'name':name,'arguments':json.dumps(args,ensure_ascii=False)}}
             return replace(step,message={'role':'assistant','content':'','tool_calls':[call]},output_tokens=spent)
-    draft = choice.get('result')
     if not name and isinstance(draft,str) and draft.strip() and 'skip_reply' not in tools:
         body = await public(draft.strip())
         return replace(step,message={'role':'assistant','content':body},output_tokens=spent)

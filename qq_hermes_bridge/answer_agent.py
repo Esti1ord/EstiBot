@@ -91,7 +91,7 @@ TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引�
     "question": {"type": "string", "maxLength": 2000}}, ("images", "question")))
 
 # Added only by the enrolled controller runtime, not by ordinary tool discovery.
-CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / 和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
+CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / **（整数次幂）和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
     "expression": {"type": "string", "maxLength": 512}}, ("expression",))
 
 DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具；文字承诺或 choose_delivery 计划不会提交绘图。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，仍需检查额度。每个账号跨群每天最多成功生成{draw_quota.LIMIT}张，北京时间08:00刷新；机器人管理员免除每日次数限制；额度不足由系统提示。同群忙碌时不排队，每条消息只提交一次。识图和修改已有图片不适用。", {
@@ -640,6 +640,12 @@ async def run(messages: list[dict], *, tools: list[dict],
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
+        if (not tool_calls and (message.get("content") or "").strip() == "finish_reply"
+                and ((text_turn is not None and text_turn.has_output)
+                     or (action_outputs is not None and action_outputs.has_output))):
+            if text_turn is not None:
+                text_turn.closed = True
+            return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
         if draw_request and (participation_decided or reply_required) and (
                 not tool_calls or len(tool_calls) == 1 and tool_calls[0]["function"]["name"] == "send_text"):
             draft = message.get("content") or ""

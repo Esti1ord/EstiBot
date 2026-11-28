@@ -27,14 +27,14 @@ _MARKDOWN_LINK_RE = re.compile(r"\[([^\]\n]{1,160})\]\(https?://[^\s)]+\)", re.I
 _AUTOLINK_RE = re.compile(r"<https?://[^\s<>]+>", re.IGNORECASE)
 _URL_RE = re.compile(
     r"https?://(?:\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)"
-    r"(?::\d{1,5})?(?:/[^\s<>\]\[（）()，。！？；：、“”‘’]*)?"
-    r"(?:\?[^\s<>\]\[（）()，。！？；：、“”‘’]*)?"
-    r"(?:#[^\s<>\]\[（）()，。！？；：、“”‘’]*)?",
+    r"(?::\d{1,5})?(?:/[^\s\u4e00-\u9fff<>\]\[（）()，。！？；：、“”‘’]*)?"
+    r"(?:\?[^\s\u4e00-\u9fff<>\]\[（）()，。！？；：、“”‘’]*)?"
+    r"(?:#[^\s\u4e00-\u9fff<>\]\[（）()，。！？；：、“”‘’]*)?",
     re.IGNORECASE,
 )
 _BARE_URL_RE = re.compile(
     r"(?<![@\w])(?:www\.)?[a-z0-9](?:[a-z0-9.-]{0,120}[a-z0-9])?\."
-    r"[a-z]{2,24}(?:/[^\s<>\]\[（）()，。！？；：、“”‘’]*)?",
+    r"[a-z]{2,24}(?:/[^\s\u4e00-\u9fff<>\]\[（）()，。！？；：、“”‘’]*)?",
     re.IGNORECASE,
 )
 _LEADING_REPORT_RE = re.compile(
@@ -171,10 +171,13 @@ def _clean_public_trace_url(value: object) -> str:
     return clean if len(clean) <= _MAX_TRACE_URL_CHARS else ""
 
 
+_URL_SENTINEL = "\x00URL\x00"
+
+
 def _strip_artifacts(value: object) -> tuple[str, bool]:
     original = str(value or "")
     text = _MARKDOWN_LINK_RE.sub(r"\1", original)
-    text = _AUTOLINK_RE.sub("", text)
+    text = _AUTOLINK_RE.sub(_URL_SENTINEL, text)
 
     def remove_url(match: re.Match[str]) -> str:
         candidate = match.group(0)
@@ -182,10 +185,12 @@ def _strip_artifacts(value: object) -> tuple[str, bool]:
         while candidate and candidate[-1] in ".,!?;:，。！？；：":
             trailing = candidate[-1] + trailing
             candidate = candidate[:-1]
-        return trailing
+        return _URL_SENTINEL + trailing
 
     text = _URL_RE.sub(remove_url, text)
     text = _BARE_URL_RE.sub(remove_url, text)
+    text = re.sub(rf"([在去到从于])\s*{_URL_SENTINEL}\s*(?=的)", r"\1相关", text)
+    text = text.replace(_URL_SENTINEL, "")
     text = _EVIDENCE_ID_RE.sub("", text)
     text = _INLINE_BOUNDARY_RE.sub("", text)
     kept: list[str] = []

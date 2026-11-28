@@ -61,6 +61,8 @@ async def generate_direct_agent_reply(rt: Any,
     opt_out_active = rt.speech_opt_out_active(event)
     opt_out_started_at = rt.time.time() if opt_out_active else None
     arrival_records = list(initial_snapshot.messages) if type(initial_snapshot) is rt.reply_actions.ContextSnapshot else list(rt.recent_messages_for_group(group_id))
+    history_notes = rt.transcript_prompt.history_context_notes(arrival_records, bot_id=shared_accounts.self_id,
+                                                              current_mid=rt.reply_actions.message_id(event))
     arrival_reader = rt.chat_arrivals.Reader(group_id, shared_accounts, arrival_records, rt.reply_actions.message_id(event))
     targets = None
     if rt.direct_reply_actions_active(event):
@@ -347,7 +349,8 @@ async def generate_direct_agent_reply(rt: Any,
                     if ledger is not None:
                         spent_tokens += turn_result.output_tokens
                 else:
-                    request_session = (rt.transcript_prompt.for_reply_model(session, route["model"], controller_system)
+                    request_session = (rt.transcript_prompt.for_reply_model(session, route["model"], controller_system,
+                                                                            history_notes=history_notes)
                                        if purpose == "direct_reply_agent" else session)
                     turn_result = await rt.native_chat.complete(request_session, schemas, config=cfg,
                         allow_tools=allow_tools, json_output=False)

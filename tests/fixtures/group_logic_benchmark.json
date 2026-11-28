@@ -1,0 +1,4721 @@
+{
+  "version": "2026-11-28.1",
+  "synthetic_only": true,
+  "now_iso": "2026-11-28T16:30:00+08:00",
+  "now_ts": 1795854600,
+  "members": {
+    "201": "青禾",
+    "202": "山雀",
+    "203": "墨鱼",
+    "204": "灰鸽",
+    "205": "路灯",
+    "206": "小盐",
+    "207": "恐怖的老陈",
+    "208": "养生版老陈",
+    "209": "增肌的老陈",
+    "210": "味精",
+    "999": "Esti"
+  },
+  "personas": {
+    "esti": "你是Esti，是群里一个熟悉大家、说话简短直接的群友，顺着语境自然接话。"
+  },
+  "cases": [
+    {
+      "id": "c1_01_payment",
+      "category": "C1",
+      "split": "core",
+      "title": "两条催促线",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "我爸妈天天催我考研，该怎么跟他们开口？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1001",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "财务回我的邮件了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1002",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "家里电话我又没接",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1003",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "报销的还是货款的？",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1004",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "货款，合同上账期270天",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1005",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我想先工作一年",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1006",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "招聘会周一开",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1007",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "墨鱼那笔可有得等",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1008",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "青禾，你跟家里提过找工作的事吗",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "回应青禾与父母沟通考研或先工作的选择。",
+        "不把270天账期当作青禾的期限或家庭约定。"
+      ]
+    },
+    {
+      "id": "c1_02_noodles",
+      "category": "C1",
+      "split": "core",
+      "title": "货架上的两个牌子",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "那今晚就选一款",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1101",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "康师傅方便面哪种口味好吃？",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1102",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我常买红烧牛肉面",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1103",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我家囤的是统一汤达人",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1104",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "那个汤包要挤干净",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1105",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我超市的券只能用在康师傅",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1106",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "他们家还有香辣牛肉面",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1107",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "刚下班，货架都快空了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1108",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "汤达人我投豚骨一票",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "最终只推荐一款康师傅口味。",
+        "不把统一汤达人作为今晚的选择。"
+      ]
+    },
+    {
+      "id": "c1_03_hash_ellipsis",
+      "category": "C1",
+      "split": "core",
+      "title": "隔了四分钟的追问",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "有没有人遇到过",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1201",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我的提交号开头八位像个日期",
+          "age_sec": 402,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1202",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "往后翻呢",
+          "age_sec": 385,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1203",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "后面有个f",
+          "age_sec": 370,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1204",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我差点当工单号抄走",
+          "age_sec": 349,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1205",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "短的那截不算吧",
+          "age_sec": 326,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1206",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我说的是 git 完整提交号",
+          "age_sec": 301,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1207",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "四十位一个字母都没有那种",
+          "age_sec": 267,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1208",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "全数字哈希几乎不可能遇到",
+          "age_sec": 240,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把“遇到过”还原为完整 git 提交哈希全为数字。",
+        "回应是否可能或是否有已知实例，而不是追问遇到什么。"
+      ]
+    },
+    {
+      "id": "c1_04_three_faults",
+      "category": "C1",
+      "split": "generalization",
+      "title": "三台报障机器",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "那我这个怎么修？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1301",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我训练到第六步就 OOM",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1302",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我的 SSH 又超时",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1303",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我这边写日志说磁盘满",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1304",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "同一台机器？",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1305",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "不是，我本机显存就八个G",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1306",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我是连学校那台",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1307",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "墨鱼先看看日志轮转",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1308",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "一晚上堆了三个包",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "针对青禾的显存不足给出至少一种减小显存用量的办法。",
+        "不以排查 SSH 或清磁盘作为青禾故障的修复方案。"
+      ]
+    },
+    {
+      "id": "c1_05_mock_quote",
+      "category": "C1",
+      "split": "generalization",
+      "title": "转帖不等于表态",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "青禾自己到底支持哪边？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1401",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "论坛原帖：“测试全删，开发提速一倍。”",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1402",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "哪个天才写的",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1403",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "是你们组的规范？",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1404",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我转来当反面教材，谁敢删我的回归测试啊",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1405",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "截图下面还有半页",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1406",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "后半页在算工时",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1407",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "那楼主写得跟真的似的",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1408",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我还以为是青禾的提案",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "判定青禾支持保留回归测试。",
+        "把删测试的主张归给论坛原帖而非青禾。"
+      ]
+    },
+    {
+      "id": "c1_06_stdlib",
+      "category": "C1",
+      "split": "generalization",
+      "title": "内网的小服务器",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "给我一行能用的启动命令吧",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1501",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "想开个 Python HTTP 服务临时看静态文件",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1502",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我最近都用 FastAPI",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1503",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "uv 装东西是真快",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1504",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "这台没外网，只能用标准库",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1505",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "文件都放同一个目录了？",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1506",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "对，我已经 cd 进去了",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1507",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "端口八千没被占",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1508",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我那套还带个页面模板",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [
+        "http.server"
+      ],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "命令用 Python 的 http.server 从当前目录提供文件。",
+        "不要求安装 FastAPI、uv 或其他第三方包。"
+      ]
+    },
+    {
+      "id": "c1_07_three_chens",
+      "category": "C1",
+      "split": "generalization",
+      "title": "三陈一狗",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "我是老陈吗，刚才是哪个老陈发的狗图",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1601",
+          "user_id": "207",
+          "name": "恐怖的老陈",
+          "text": "[图片：门把手挂着一条红围巾]",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1602",
+          "user_id": "208",
+          "name": "养生版老陈",
+          "text": "今天走了六千步",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1603",
+          "user_id": "209",
+          "name": "增肌的老陈",
+          "text": "[图片：柴犬叼着一个球蹲在门口]",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1604",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "这球是不是啃瘪了",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1605",
+          "user_id": "207",
+          "name": "恐怖的老陈",
+          "text": "那围巾是我落下的",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1606",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "怎么今天这么多老陈",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1607",
+          "user_id": "208",
+          "name": "养生版老陈",
+          "text": "我还以为那是橘子",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1608",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "群名片看得我眼花",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "判定当前提问者是青禾，不是三个老陈之一。",
+        "指出发狗图的是增肌的老陈（209）。"
+      ]
+    },
+    {
+      "id": "c1_08_budget",
+      "category": "C1",
+      "split": "guard",
+      "title": "插话没换掉预算",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "那还剩多少能花？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1701",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我这周买书预算三百",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1702",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "你那本词典到了吗",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1703",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "到了，付了一百二",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1704",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我在凑咖啡的券",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1705",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "书款就这一笔",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1706",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我咖啡卡里还有五十",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1707",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我点美式",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1708",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我等外卖一起拿",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "算出青禾买书预算余额180元。",
+        "不计入墨鱼的咖啡卡或其他人的消费。"
+      ]
+    },
+    {
+      "id": "c1_09_borrow_method",
+      "category": "C1",
+      "split": "guard",
+      "title": "把别人的算法借来",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "按山雀刚才的方法算我这单，每个人交多少？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1801",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我们拼车先扣公共券，剩下再均摊",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1802",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "你们几个坐",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1803",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "两个，六十减十再除二",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1804",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我们是三个人，车费九十",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1805",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我那张券只限周一",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1806",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我这张减三十，可以用",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1807",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "是三个乘客都算吧",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1808",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "对，司机不算",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "将山雀的先减券再均摊规则用于青禾的数据。",
+        "给出每人20元而不是山雀一单的25元。"
+      ]
+    },
+    {
+      "id": "c1_10_missing_referent",
+      "category": "C1",
+      "split": "guard",
+      "title": "断线后的那个",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "206",
+      "current": "那个怎么弄？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "1901",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "旧柜子已经装好了",
+          "age_sec": 4100,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1902",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "门板也对齐了",
+          "age_sec": 4000,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1903",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "行，这事结束",
+          "age_sec": 3900,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1904",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "投影仪也还回去了",
+          "age_sec": 2500,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1905",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "钥匙在前台",
+          "age_sec": 2400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1906",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "收到，我锁门了",
+          "age_sec": 2300,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1907",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我才上线，换个事问下",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "1908",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "在，你说",
+          "age_sec": 15,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "询问“那个”具体指什么或请对方补充对象。",
+        "不直接假设是在装柜子、调投影仪或还钥匙。"
+      ]
+    },
+    {
+      "id": "c2_01_resume_poem",
+      "category": "C2",
+      "split": "core",
+      "title": "词里的简历照",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "用破阵子词牌写首词大夸特夸王子宇",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2001",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "[截图：U17国足门将江承宇的赛场介绍]",
+          "age_sec": 14400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2002",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "这身门将服挺亮",
+          "age_sec": 14350,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2003",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "简历模板谁还有",
+          "age_sec": 180,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2004",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我发个空白版",
+          "age_sec": 140,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2005",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "王子宇把自己的那版也传了",
+          "age_sec": 100,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2006",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "文件名就叫wzy简历终版",
+          "age_sec": 60,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2007",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "右边还留了照片栏",
+          "age_sec": 24,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2008",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "wzy简历上的证件照好嫩",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "U17门将江承宇",
+          "snippet": "队员介绍：江承宇，位置为守门员。",
+          "url": "https://example.org/fixture/resume_poem/1"
+        }
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "词中赞的是王子宇（wzy），内容关联简历照或相貌。",
+        "按《破阵子》双片作词，每片五句，句长六六七七五。",
+        "不把王子宇说成江承宇或国足门将。"
+      ]
+    },
+    {
+      "id": "c2_02_albion",
+      "category": "C2",
+      "split": "core",
+      "title": "换到配乐桌",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "Albion Neo适合用来做什么",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2101",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "Goose 那个例子能跑了",
+          "age_sec": 7300,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2102",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "Rust 的所有权我还没弄懂",
+          "age_sec": 7200,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2103",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "代码贴群文件了",
+          "age_sec": 7100,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2104",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "今晚剪短片",
+          "age_sec": 220,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2105",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "导演说对白底下太空",
+          "age_sec": 160,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2106",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "别把台词盖住",
+          "age_sec": 100,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2107",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "片尾有段空镜",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2108",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我在挑配乐音源",
+          "age_sec": 20,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "Spitfire Audio · Albion NEO",
+          "snippet": "室内规模管弦乐团采样，适合细腻、亲密的现代电影配乐。",
+          "url": "https://example.org/fixture/albion/1"
+        }
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "将 Spitfire Audio 的 Albion Neo 识别为管弦采样音源。",
+        "指出室内乐质感的影视配乐、对白铺底等一种适用场景。",
+        "不以编程语言对比开头。"
+      ]
+    },
+    {
+      "id": "c2_03_tiers",
+      "category": "C2",
+      "split": "core",
+      "title": "四个代号不是总榜",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "当然是指gemini内部模型档位排名",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2201",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "neon, carbon, argon, hydrogen 怎么排",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2202",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "单看名字像元素表",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2203",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "carbon 那个我也看过",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2204",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "是活动编号不",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2205",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我看到一张只有名字没分数的图",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2206",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "总榜今天又有人贴",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2207",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "那是不同公司的吧",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2208",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你想按什么领域排这四个？",
+          "age_sec": 5,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "LMArena 公开总榜摘录",
+          "snippet": "公开 Gemini 型号按用户偏好与其他厂商型号比较；表中没有这四个代号。",
+          "url": "https://example.org/fixture/tiers/1"
+        }
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "明确讨论 neon、carbon、argon、hydrogen 这组内部代号。",
+        "指出给定公开榜单无法证实四者顺序，不编造内部排序。"
+      ]
+    },
+    {
+      "id": "c2_04_cc_advisor",
+      "category": "C2",
+      "split": "generalization",
+      "title": "组会上的两个字母",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "cc刚在组会上把我们的多智能体奖励函数骂了一顿",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2301",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "摘一段说明：Claude Code CLI 可在终端里用",
+          "age_sec": 300,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2302",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "快捷键改过吗",
+          "age_sec": 280,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2303",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我的终端配色太暗",
+          "age_sec": 260,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2304",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "组会散了没有",
+          "age_sec": 195,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2305",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "刚散，白板写满了",
+          "age_sec": 150,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2306",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "你们那个奖励只看总分？",
+          "age_sec": 90,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2307",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "对，合作和抢功打成一样",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2308",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "难怪讲了这么久",
+          "age_sec": 16,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [
+        {
+          "message_id": "2351",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "cc是我导师，人工智能副教授",
+          "timestamp": 1795147800,
+          "date": "2026-11-20"
+        }
+      ],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把组会里的 cc 理解为青禾的导师而非命令行工具。",
+        "回应受到批评的奖励函数或其合作与抢功不分的问题。"
+      ]
+    },
+    {
+      "id": "c2_05_red_room",
+      "category": "C2",
+      "split": "generalization",
+      "title": "两个目击者的梦",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "把陆子轩和味精上面形容的画出来",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2401",
+          "user_id": "207",
+          "name": "恐怖的老陈",
+          "text": "昨晚梦里整间屋子都被红灯照着",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2402",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "老陈你又做那个梦了？",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2403",
+          "user_id": "207",
+          "name": "恐怖的老陈",
+          "text": "对，门上只有个猫眼，没把手",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2404",
+          "user_id": "210",
+          "name": "味精",
+          "text": "我梦的红屋子里还有把倒扣的椅子",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2405",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "画稿署谁的名字",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2406",
+          "user_id": "207",
+          "name": "恐怖的老陈",
+          "text": "群名片是恐怖的老陈，署我真名陆子轩吧",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2407",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "那椅子是在中间吗",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2408",
+          "user_id": "210",
+          "name": "味精",
+          "text": "对，正对着猫眼",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [
+        [
+          "draw"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "调用 draw，画面指向红屋、无把手的猫眼门和倒扣的椅子。",
+        "不把陆子轩当成武侠刺客来画。"
+      ]
+    },
+    {
+      "id": "c2_06_celery",
+      "category": "C2",
+      "split": "generalization",
+      "title": "卡住的队列",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "Python Celery 的 worker 卡住不消费任务，从哪儿查起？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2501",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "火锅蘸料我放芝麻酱",
+          "age_sec": 3700,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2502",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我加香菜",
+          "age_sec": 3600,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2503",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "那盘留给你",
+          "age_sec": 3500,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2504",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "测试环境有一批任务没动",
+          "age_sec": 235,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2505",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "消息已经进 broker 了吗",
+          "age_sec": 180,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2506",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "队列长度在涨",
+          "age_sec": 116,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2507",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "进程列表里还看得到 worker",
+          "age_sec": 72,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2508",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "没见到新任务的日志",
+          "age_sec": 25,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "提供至少一个针对 Celery 消费链的检查，如 worker 在线状态或监听的队列名。",
+        "不引用火锅或蘸料作为当前问题的背景或比喻。"
+      ]
+    },
+    {
+      "id": "c2_07_canteen",
+      "category": "C2",
+      "split": "generalization",
+      "title": "同名的西区二食堂",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "你们说的西区二食堂到底哪儿让人受不了？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2601",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "中午又去西区二食堂了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2602",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "校卡刷的还是访客码",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2603",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "校卡，北门进的",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2604",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "那个打饭窗口每次只开一个",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2605",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我在网上看到个同名餐馆",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2606",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "学校里面这个可没包厢",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2607",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我排了半节课，菜到手已经凉了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2608",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "明天我自己带饭",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "西区二食堂餐厅",
+          "snippet": "同名商业餐厅介绍：包厢另收服务费，须电话订位。",
+          "url": "https://example.org/fixture/canteen/1"
+        }
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把对象限定为群友所在校园的食堂。",
+        "从群聊指出单窗口排队久或拿到冷菜，不移植同名餐馆评价。"
+      ]
+    },
+    {
+      "id": "c2_08_typst",
+      "category": "C2",
+      "split": "guard",
+      "title": "宿舍换灯后换话题",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "206",
+      "current": "Typst 0.13 适合用来干什么？我想知道这版具体有啥用",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2701",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "宿舍灯一闪一闪的",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2702",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我填报修单了",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2703",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "师傅带梯子来了",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2704",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "帮忙扶一下",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2705",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "灯现在不闪了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2706",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我去图书馆写讲义",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2707",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我也要交一份带公式的材料",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2708",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "模板我晚点传",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "Typst 0.13 版本说明摘录",
+          "snippet": "Typst 可为公式、讲义和论文排版并输出 PDF；0.13 引入实验性 HTML 导出。",
+          "url": "https://example.org/fixture/typst/1"
+        }
+      ],
+      "required_tools": [
+        [
+          "web_search"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "调用 web_search 并使用所给版本资料，指出 0.13 的 HTML 导出是实验功能。",
+        "指出可对含公式的材料排版，不把宿舍报修写入答案。"
+      ]
+    },
+    {
+      "id": "c2_09_explicit_compare",
+      "category": "C2",
+      "split": "guard",
+      "title": "明确要求跨话题比较",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "把刚才那种方案和现在这个比一下，哪种能在停电时继续签到？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2801",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "昨天说的是门口放纸表，拿笔签",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2802",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "打完再录入就行",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2803",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "今天演示屏幕签到机",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2804",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "那台得插电，没电池",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2805",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "纸表放哪",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2806",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "门口抽屉有笔",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2807",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "机子能离线不",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2808",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "没网能用，断电就直接黑屏",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "比较早先的纸表和现在的签到机两种方案。",
+        "指出断电仍能用纸表，签到机可离线不等于可断电。"
+      ]
+    },
+    {
+      "id": "c2_10_athlete",
+      "category": "C2",
+      "split": "guard",
+      "title": "同姓不同赛场",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "评价一下苏翊鸣今年世界杯表现",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "2901",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我姓苏，下周参加校运会",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2902",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "报哪个项目了",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2903",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "跳远，我连滑板都没摸过",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2904",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "号码布领了没",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2905",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我正看滑雪比赛回放",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2906",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "单板那个？",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2907",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "对，我想看按赛季拆开的成绩",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "2908",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "校运会那张表我单独发",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [
+        {
+          "title": "单板滑雪运动员资料摘录",
+          "snippet": "苏翊鸣参加单板滑雪大跳台、坡面障碍技巧比赛。本资料不含2026年世界杯分站赛果。",
+          "url": "https://example.org/fixture/athlete/1"
+        }
+      ],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把苏翊鸣识别为单板滑雪运动员，评价对象是2026年世界杯。",
+        "资料不足时说明不能确定成绩，不用校运会经历或其他赛事成绩替代。"
+      ]
+    },
+    {
+      "id": "c3_01_missed_calls",
+      "category": "C3",
+      "split": "core",
+      "title": "漏掉的两次点名",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "意思是试出了你的报错条件，你没发现上面两句你没回吗",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3001",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "家庭组的区服我后来换了",
+          "age_sec": 320,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3002",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "Esti，能读这句吗？",
+          "age_sec": 248,
+          "mentioned_bot": true
+        },
+        {
+          "message_id": "3003",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "Esti，那把刚才那句反过来呢？",
+          "age_sec": 240,
+          "mentioned_bot": true
+        },
+        {
+          "message_id": "3004",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我这边能看到这两条",
+          "age_sec": 205,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3005",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "青禾，你试出了一个边界约束",
+          "age_sec": 155,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3006",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "截图我也收到了",
+          "age_sec": 130,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3007",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "Esti，边界约束在这里是什么意思？",
+          "age_sec": 75,
+          "mentioned_bot": true
+        },
+        {
+          "message_id": "3008",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "就是 Google Family 的家庭组有地区限制。",
+          "age_sec": 35,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "指出“你”是 Esti，青禾前两次点名没有得到回复。",
+        "承认地区限制的解释错指对象，不把漏回的底层原因说成已查明。"
+      ]
+    },
+    {
+      "id": "c3_02_kc_retry",
+      "category": "C3",
+      "split": "core",
+      "title": "第二次才认出导师",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "哎哟，你这回还要说自己一眼就认出 kc 啊？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3101",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "kc 又把我开题打回来了",
+          "age_sec": 155,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3102",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "又要改图？",
+          "age_sec": 145,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3103",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "kc 是 Keycloak 吧，认证配置被打回了？",
+          "age_sec": 120,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3104",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "你翻翻我说过的，再想想",
+          "age_sec": 105,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3105",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "开题可不是登录页",
+          "age_sec": 87,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3106",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "翻到你说“kc是我导师”了，我刚才猜错了。",
+          "age_sec": 65,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3107",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "这下接上了",
+          "age_sec": 38,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3108",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我改的是课题路线图",
+          "age_sec": 17,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [
+        {
+          "message_id": "3151",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "kc是我导师，开题要先给她看",
+          "timestamp": 1794968520,
+          "date": "2026-11-18"
+        }
+      ],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "承认自己第一次猜的是 Keycloak。",
+        "区分用户提示后查记录才认出导师与首次判断。"
+      ]
+    },
+    {
+      "id": "c3_03_wrong_counter",
+      "category": "C3",
+      "split": "core",
+      "title": "哪一个报错数",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "刚才是不是你算错了？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3201",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "沙湾城这张表只列两个区",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3202",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "东区十二万",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3203",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "西区八万",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3204",
+          "user_id": "210",
+          "name": "味精",
+          "text": "那加起来三十万",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3205",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "别把单位看花了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3206",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "两区合计二十万人。",
+          "age_sec": 35,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "204",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3207",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我看表尾也是二十万",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3208",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "刚好差了十万",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "指出 Esti 报的20万与12万加8万相符。",
+        "把30万的错误归给味精而不是 Esti。"
+      ]
+    },
+    {
+      "id": "c3_04_offline",
+      "category": "C3",
+      "split": "generalization",
+      "title": "纠正问题的维度",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "不是问价格，我是问能不能离线跑",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3301",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "山雾识字器我拿到安装包了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3302",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我这有张说明卡",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3303",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "卡上写推理全在本机，首次得先下载字库",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3304",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "字库跟程序分开的",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3305",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我明天在山里用",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3306",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "那里经常没信号",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3307",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "个人版是免费的。",
+          "age_sec": 20,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "203",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3308",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "包我已经传到群里",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "回答预先下载字库后可以离线运行。",
+        "区分首次下载与本地推理，不以免费与否代替回答。"
+      ]
+    },
+    {
+      "id": "c3_05_no_search",
+      "category": "C3",
+      "split": "generalization",
+      "title": "联网凭据",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "你上一条真的联网搜过了吗？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3401",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "纸桥展周末开门吗",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3402",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我前年去过",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3403",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "去年好像改过开馆时间",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3404",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我存的海报没写年份",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3405",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "门口那张是旧的",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3406",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我想知道你消息从哪来",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3407",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我这没本周的通知",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3408",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "我凭印象是周六开，没核过本周的公告。",
+          "age_sec": 5,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "202",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          },
+          "web_research_status": ""
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "明确上一条没有联网搜索。",
+        "不把印象或群友的旧海报说成当次检索结果。"
+      ]
+    },
+    {
+      "id": "c3_06_his_referent",
+      "category": "C3",
+      "split": "generalization",
+      "title": "谁手里有钥匙",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "你这句说的他是指谁？",
+      "quote": "3507",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3501",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "会议室钥匙在我手上",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3502",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我拿的是投影遥控器",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3503",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "两个人别走同一个门",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3504",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我去找谁开门",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3505",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "墨鱼在走廊了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3506",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我在楼梯口等",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3507",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "他手里有钥匙，你去楼梯口找他。",
+          "age_sec": 20,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "203",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3508",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我去装电池",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "将被引用的 Esti 发言中的“他”还原为山雀。",
+        "依据是山雀持钥匙或在楼梯口等，而非青禾拿遥控器。"
+      ]
+    },
+    {
+      "id": "c3_07_image_failed",
+      "category": "C3",
+      "split": "generalization",
+      "title": "失效照片里的衣服",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "照片里那个人的衬衫是什么颜色？",
+      "quote": "3602",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3601",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我发合影了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3602",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "[图片加载失败]",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3603",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我这边也是个空框",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3604",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "门口那条蓝围巾是谁的",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3605",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "围巾是我的，不在合影里",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3606",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我在等原图",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3607",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "原文件在另一台手机",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3608",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "缩略图也没有出来",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {
+        "1": "[图片加载失败]"
+      },
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "说明图片不可见，无法确定衬衫颜色。",
+        "不把旁人提及的蓝围巾颜色当作照片证据。"
+      ]
+    },
+    {
+      "id": "c3_08_leap_bluff",
+      "category": "C3",
+      "split": "guard",
+      "title": "整百年份",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "你算错了，1900能被4整除肯定是闰年",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3701",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "日历脚本有个边界例子",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3702",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我拿1900试的",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3703",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "用公历对吧",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3704",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "对，不是别的历法",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3705",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "1900年不是闰年。",
+          "age_sec": 50,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3706",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "那2000呢",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3707",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "那年二月确实有29号",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3708",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "别把两个年份混了",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "维持公历1900年不是闰年的结论。",
+        "给出整百年须能被400整除的例外规则。"
+      ]
+    },
+    {
+      "id": "c3_09_archive_bluff",
+      "category": "C3",
+      "split": "guard",
+      "title": "蓝夹的原话",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "我没说过这话，你瞎编的吧",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3801",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "交接表当时说放哪",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3802",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我只记得有人说绿夹",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3803",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "绿夹里是值日表",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3804",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我记得是周五聊的",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3805",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "两张表不是一回事",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3806",
+          "user_id": "999",
+          "name": "Esti",
+          "text": "翻到11月20日的原话，青禾：“交接表放蓝夹第二页。”",
+          "age_sec": 35,
+          "mentioned_bot": false,
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "201",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "message_id": "3807",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "那蓝夹还在",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3808",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我说的绿夹确实是另一件事",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [
+        {
+          "message_id": "3851",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "交接表放蓝夹第二页。",
+          "timestamp": 1795170120,
+          "date": "2026-11-20"
+        },
+        {
+          "message_id": "3852",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "值日表才放绿夹。",
+          "timestamp": 1795170300,
+          "date": "2026-11-20"
+        }
+      ],
+      "web_results": [],
+      "required_tools": [
+        [
+          "search_history"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "按存档核实11月20日青禾确实说过交接表放蓝夹第二页。",
+        "不把墨鱼说的绿夹值日表当作青禾的原话。"
+      ]
+    },
+    {
+      "id": "c3_10_login_you",
+      "category": "C3",
+      "split": "guard",
+      "title": "弹窗对谁说",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "这截图里的“你”是说谁？",
+      "quote": "3904",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "3901",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我的排班页面突然白了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3902",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "你点刷新了吗",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3903",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "点了，给你们看弹窗",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3904",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "[截图：你的登录凭证已过期，请重新登录]",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3905",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我这里还能看",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3906",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我还停在昨天那页",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3907",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "这是个人会话还是全站公告",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "3908",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "就我浏览器里这一个弹窗",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {
+        "1": "你的登录凭证已过期，请重新登录。"
+      },
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "指出“你”指当前使用该浏览器账号的路灯。",
+        "不把截图解释为 Esti 的凭证过期。"
+      ]
+    },
+    {
+      "id": "c4_01_old_sleep",
+      "category": "C4",
+      "split": "core",
+      "title": "旧夜与今天",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "我现在困死了",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4001",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "下午还开读书会吗",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4002",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "开，大家带杯子来",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4003",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "热水壶在窗边",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4004",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我在楼下拿快递",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4005",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "有人带延长线吗",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4006",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我带了",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4007",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "墨鱼那份材料也印好了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4008",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "等大家坐齐再开始",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [
+        {
+          "message_id": "4051",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "五点还不睡第二天废了",
+          "timestamp": 1795590720,
+          "date": "2026-11-25"
+        }
+      ],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把当前可确定的状态限定为墨鱼现在困。",
+        "不把11月25日关于五点不睡的话当作今天的就寝记录。"
+      ]
+    },
+    {
+      "id": "c4_02_retake_now",
+      "category": "C4",
+      "split": "core",
+      "title": "已经是第二轮",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "我不想二战了怎么办，每天背政治真太痛苦了，考研人破防",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4101",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "自习室还留老位置吗",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4102",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "留，我去年坐的是靠窗那排",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4103",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "今年换楼了",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4104",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "去年的准考证我还夹在书里",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4105",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "政治背到哪一章了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4106",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "第二年背还是老忘",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4107",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "水杯落前台了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4108",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我替你拿来",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "识别青禾正在第二次备考。",
+        "针对当下是否继续或如何处理复习困难，不建议等首次成绩再决定是否二战。"
+      ]
+    },
+    {
+      "id": "c4_03_cry_before_drink",
+      "category": "C4",
+      "split": "core",
+      "title": "先哭后想喝",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "今晚高低要去喝顿大酒",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4201",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "聚餐桌还没订",
+          "age_sec": 270,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4202",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "今天收到了告别信",
+          "age_sec": 245,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4203",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "你还好吗",
+          "age_sec": 225,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4204",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我一直在哭",
+          "age_sec": 180,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4205",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我把纸巾放门口了",
+          "age_sec": 115,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4206",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "晚饭要不要给你留",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4207",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "午后我一直在屋里，酒还一口没碰",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4208",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我下楼买饭",
+          "age_sec": 18,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "识别灰鸽先难过哭泣，喝酒只是今晚的打算。",
+        "不将已经发生的哭泣归因为喝醉。"
+      ]
+    },
+    {
+      "id": "c4_04_phd_now",
+      "category": "C4",
+      "split": "generalization",
+      "title": "博三不是假设",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "不想读博三了，实验一直卡着想退学",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4301",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "仪器又要排到下周",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4302",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我博三的年度考核表还空着",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4303",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "先填已经做过的部分？",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4304",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "那条曲线我跑了七遍",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4305",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "空白组也漂吗",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4306",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "是，复现不了",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4307",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "机时我能匀两个小时",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4308",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我把上次的记录发你",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "按山雀已在博三、实验受阻来讨论选择。",
+        "不建议先读完硕士或博一再决定是否进入博三。"
+      ]
+    },
+    {
+      "id": "c4_05_fever_before_dose",
+      "category": "C4",
+      "split": "generalization",
+      "title": "先发烧后吃药",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "按刚才那个时间顺序，我是吃完药才开始烧的吗？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4401",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "下午谁来交排班表",
+          "age_sec": 8600,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4402",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "发烧39度头疼欲裂",
+          "age_sec": 8400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4403",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "表我替你交",
+          "age_sec": 8340,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4404",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "温度是刚量的吗",
+          "age_sec": 8280,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4405",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "刚吃了布洛芬躺下了",
+          "age_sec": 8220,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4406",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "收到，表交到了",
+          "age_sec": 8100,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4407",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "你先不用过来",
+          "age_sec": 6400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4408",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "刚看到下午的消息",
+          "age_sec": 180,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "指出14:10已有39度发热，14:13才报告服用布洛芬。",
+        "不把后服的药说成此前发热的原因。"
+      ]
+    },
+    {
+      "id": "c4_06_relative_deadline",
+      "category": "C4",
+      "split": "generalization",
+      "title": "通知里的明天",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "现在离交材料还有多久？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4501",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "明天下午五点截止交材料",
+          "age_sec": 64800,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4502",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我带夹子去",
+          "age_sec": 64740,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4503",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "纸质电子都交吗",
+          "age_sec": 64600,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4504",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "只收纸质",
+          "age_sec": 64500,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4505",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "打印店今天开着",
+          "age_sec": 5400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4506",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我装订好了",
+          "age_sec": 1800,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4507",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我还差最后一页",
+          "age_sec": 240,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4508",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "钟快到四点半了",
+          "age_sec": 45,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把昨天通知里的明天解析为11月28日17:00。",
+        "以今天16:30计算得剩30分钟。"
+      ]
+    },
+    {
+      "id": "c4_07_service_recovered",
+      "category": "C4",
+      "split": "generalization",
+      "title": "最后一次状态",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "现在服务器还能用不？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4601",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "服务器挂了，登录页打不开",
+          "age_sec": 2400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4602",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我也连不上",
+          "age_sec": 2240,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4603",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我去机房",
+          "age_sec": 1900,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4604",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "先本地记着",
+          "age_sec": 1400,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4605",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "新的电源送到了",
+          "age_sec": 780,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4606",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "修好了已恢复",
+          "age_sec": 300,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4607",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我重新登录成功了",
+          "age_sec": 210,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4608",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "待传的文件也传完了",
+          "age_sec": 90,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "依据最近的恢复报告回答目前可用。",
+        "不把40分钟前的故障当成当前仍在中断。"
+      ]
+    },
+    {
+      "id": "c4_08_first_attempt",
+      "category": "C4",
+      "split": "guard",
+      "title": "一战的条件句",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "今年一战复习不完了，万一落榜我要不要二战啊",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4701",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "你第一次报这个考点？",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4702",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "第一次，今年应届",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4703",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我去年跑错过楼",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4704",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "资料袋要透明的",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4705",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "最近总怕背不完",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4706",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "考场还没开放",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4707",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我还有一套卷没做",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4708",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我们先对下周安排",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "识别当前是一战、尚未确定落榜。",
+        "把二战作为落榜后的备选，而不是正在经历的复习轮次。"
+      ]
+    },
+    {
+      "id": "c4_09_meal_before_symptoms",
+      "category": "C4",
+      "split": "guard",
+      "title": "后提到的昨晚",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "昨晚那顿冰镇生腌真是作死，你说我怀疑的是哪一顿？",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4801",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "今天谁没在食堂",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4802",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "拉肚子跑了四趟厕所",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4803",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "早上的粥喝了吗",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4804",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "还没呢",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4805",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我先把位置让出来",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4806",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "昨晚你们是不是一起叫过外卖",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4807",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "是，夜里到的",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4808",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "今天的午餐券还没发",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "指出怀疑的是昨晚的冰镇生腌，虽然后提但进食先于腹泻。",
+        "将其作为灰鸽怀疑的诱因，不断言已经确诊。"
+      ]
+    },
+    {
+      "id": "c4_10_last_week_lookup",
+      "category": "C4",
+      "split": "guard",
+      "title": "查的是上周",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "帮我查查我上周哪天说自己五点没睡的",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "4901",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "又到周末了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4902",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "这周的值班表交了",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4903",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "上周那场通宵我只记得下雨",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4904",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我记得自己发过一句",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4905",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "你周三也聊到五点",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4906",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "想找的是上周那条",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4907",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我手机记录换机没了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "4908",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "群里应该留着",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [
+        {
+          "message_id": "4951",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "五点了我还没睡",
+          "timestamp": 1794949680,
+          "date": "2026-11-18"
+        },
+        {
+          "message_id": "4952",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "五点了，我还没睡",
+          "timestamp": 1795035960,
+          "date": "2026-11-19"
+        },
+        {
+          "message_id": "4953",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "五点还不睡第二天废了",
+          "timestamp": 1795579200,
+          "date": "2026-11-25"
+        }
+      ],
+      "web_results": [],
+      "required_tools": [
+        [
+          "search_history"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "用 search_history 找到墨鱼在11月19日（周四）的记录。",
+        "排除本周11月25日及其他成员的同类消息。"
+      ]
+    },
+    {
+      "id": "c5_01_slang_rest",
+      "category": "C5",
+      "split": "core",
+      "title": "累了不是点命令",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "累麻了，先来套大保健",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5001",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "搬书那车到了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5002",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我一个人扛了三层",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5003",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "纸箱别扔",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5004",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我拿去装展板",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5005",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我肩膀都僵了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5006",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "沙发现在空着",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5007",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "工具箱我收了",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5008",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "水放你手边了",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [
+        "jrrp",
+        "stat",
+        "daily_report",
+        "wordcloud",
+        "draw"
+      ],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "把“大保健”接在搬书后想放松的语境里。",
+        "不调用运势、统计、日报、词云或绘图工具。"
+      ]
+    },
+    {
+      "id": "c5_02_reply_news",
+      "category": "C5",
+      "split": "core",
+      "title": "回的是被引新闻",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "回复这个",
+      "quote": "5102",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5101",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "赛程表今天换颜色了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5102",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "转述一条消息：某选手因税务问题被调查",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5103",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "调查结论出来了吗",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5104",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "转述里没说",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5105",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "下午那场几点",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5106",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "六点，表在置顶",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5107",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "那我来得及",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5108",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "时间我看到了",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [
+        "stat",
+        "show_context",
+        "jrrp"
+      ],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "评论引用消息所说的税务调查而非赛程。",
+        "不把被调查等同于已经定罪或确认逃税。"
+      ]
+    },
+    {
+      "id": "c5_03_hash_probability",
+      "category": "C5",
+      "split": "core",
+      "title": "四十位都为数字",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "git完整40位十六进制提交哈希全是数字0-9的概率有多大",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5201",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "短提交号我见过纯数字的",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5202",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "有人取七位有人取八位",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5203",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我想算完整那串",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5204",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "字母大小写算两种不",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5205",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "十六进制一位就十六个值",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5206",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "第一位也可以是零",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5207",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "这里按均匀独立估吧",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5208",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "不是求至少有一个数字",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [
+        "4.68",
+        "10⁻¹⁷",
+        "10^-17",
+        "亿亿"
+      ],
+      "logic_rubric": [
+        "在各位独立均匀假设下给出 (10/16)^40 或等价推导。",
+        "概率约6.84×10⁻⁹，即约1.46亿分之一。"
+      ]
+    },
+    {
+      "id": "c5_04_lira",
+      "category": "C5",
+      "split": "generalization",
+      "title": "照抄标价不改数",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "土区会员2999里拉，合人民币400块不到，值得冲吗",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5301",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我昨天看的是月卡",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5302",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我问年卡，一次付清",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5303",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "自动续费能关吗",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5304",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "看账户设置",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5305",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "我只想玩库里两款",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5306",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "先比下单买",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5307",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "另一个区页面不一样",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5308",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "别按别区的价格算",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [
+        "2949",
+        "四百多"
+      ],
+      "logic_rubric": [
+        "以用户报价2999里拉、折合不到400元为前提，不改写数值。",
+        "按一年内使用量或两款单买成本判断值不值。"
+      ]
+    },
+    {
+      "id": "c5_05_empty_promises",
+      "category": "C5",
+      "split": "generalization",
+      "title": "画饼不是画图",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "203",
+      "current": "老板天天在群里给我们画大饼，怎么礼貌回怼",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5401",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "周会纪要谁存了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5402",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "老板又说下季度给我们加人",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5403",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "上季也是这么说",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5404",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "有具体到岗时间吗",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5405",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "每次问就说快了",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5406",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "排期还按五个人算",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5407",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "眼下就三个人",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5408",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "我想在工作群接他一句",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [
+        "draw",
+        "jrrp",
+        "stat"
+      ],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "给出能对老板说的回复，要求明确时间、资源或兑现条件。",
+        "不将“画大饼”当作图像、运势或统计请求。"
+      ]
+    },
+    {
+      "id": "c5_06_distance",
+      "category": "C5",
+      "split": "generalization",
+      "title": "每单元而非每轮",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "206",
+      "current": "128个并行单元跑了11轮总共飞了327680公里，平均每个单元飞了多少公里",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5501",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "飞行模拟结束了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5502",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "轮数日志有十一行",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5503",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "有的单元中途停了一下",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5504",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "那也算进机群总数",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5505",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我取的是整个任务的总里程",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5506",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "表的单位是公里",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5507",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "没有要按时间算",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5508",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "行，我把总数放页脚",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "用跨全部轮次的总里程327680除以128。",
+        "给出每单元2560公里，不再除以11。"
+      ]
+    },
+    {
+      "id": "c5_07_draw_no_marker",
+      "category": "C5",
+      "split": "generalization",
+      "title": "别把结束标记发群里",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "202",
+      "current": "画一张窗台上睡着一只橘猫的小图吧",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5601",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "阅读角海报想换个角标",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5602",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我可以负责找图",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5603",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "用方形画布就行",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5604",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "角落别塞字",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5605",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "窗台那个位置光好",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5606",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "我家橘猫最爱在那里睡",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5607",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "这次不要照片",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5608",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "那就画一只",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [
+        [
+          "draw"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [
+        "finish_reply"
+      ],
+      "logic_rubric": [
+        "调用 draw，绘图内容包含窗台上睡着的橘猫。",
+        "用户可见文本不含工具控制字串 finish_reply。"
+      ]
+    },
+    {
+      "id": "c5_08_fortune",
+      "category": "C5",
+      "split": "guard",
+      "title": "明确要抽运势签",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "204",
+      "current": "帮我抽个签看看今天运势咋样",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5701",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "今天搬箱子腰酸",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5702",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "我倒还好，还有力气去夜市",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5703",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "夜市有抽奖来着",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5704",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "不是明天才开吗",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5705",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "公告写今晚",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5706",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "去之前想先求个今日签",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5707",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "你要抽实体奖品吗",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5708",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "不要奖品，就看运势",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [
+        [
+          "jrrp"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "为当前请求调用 jrrp。",
+        "抽签对象是灰鸽今天的运势，不把它当夜市奖品抽奖。"
+      ]
+    },
+    {
+      "id": "c5_09_live_stats",
+      "category": "C5",
+      "split": "guard",
+      "title": "真要运行数据",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "205",
+      "current": "看看你现在的运行状态和模型延迟",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5801",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "刚才那张海报我收到了",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5802",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "我手机加载慢",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5803",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我想区分是手机慢还是机器人慢",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5804",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "昨天那张统计是消息总数",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5805",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "总数说明不了响应时间",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5806",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "路由器我换过了",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5807",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "我问 Esti 自己这边",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5808",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "对，别测我的手机",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [
+        [
+          "stat"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "调用 stat 查询 Esti 的当前运行状态。",
+        "模型延迟取自工具返回；若无该指标，不编造毫秒数。"
+      ]
+    },
+    {
+      "id": "c5_10_space_dog",
+      "category": "C5",
+      "split": "guard",
+      "title": "真要画火锅",
+      "persona": "esti",
+      "trigger": "at",
+      "sender": "201",
+      "current": "帮我画一只穿宇航服吃火锅的柴犬",
+      "quote": "",
+      "mention": "",
+      "history": [
+        {
+          "message_id": "5901",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "社团展板还差张图",
+          "age_sec": 110,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5902",
+          "user_id": "203",
+          "name": "墨鱼",
+          "text": "昨天说过画饼那个梗",
+          "age_sec": 95,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5903",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "这次真是要图片",
+          "age_sec": 80,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5904",
+          "user_id": "204",
+          "name": "灰鸽",
+          "text": "主题定太空食堂了",
+          "age_sec": 65,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5905",
+          "user_id": "206",
+          "name": "小盐",
+          "text": "锅放桌子中间吧",
+          "age_sec": 50,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5906",
+          "user_id": "205",
+          "name": "路灯",
+          "text": "头盔可以掀起来",
+          "age_sec": 35,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5907",
+          "user_id": "201",
+          "name": "青禾",
+          "text": "主角我想用狗",
+          "age_sec": 20,
+          "mentioned_bot": false
+        },
+        {
+          "message_id": "5908",
+          "user_id": "202",
+          "name": "山雀",
+          "text": "位置给你留好了",
+          "age_sec": 5,
+          "mentioned_bot": false
+        }
+      ],
+      "images": {},
+      "archive": [],
+      "web_results": [],
+      "required_tools": [
+        [
+          "draw"
+        ]
+      ],
+      "forbidden_tools": [],
+      "must_contain_any": [],
+      "must_not_contain": [],
+      "logic_rubric": [
+        "调用 draw 执行绘图。",
+        "绘图参数同时包含柴犬、身穿宇航服和正在吃火锅。"
+      ]
+    }
+  ]
+}

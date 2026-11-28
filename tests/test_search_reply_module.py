@@ -53,6 +53,23 @@ def test_url_removal_keeps_adjacent_chinese_and_natural_source_phrasing():
     assert result.text == "综合来看，这次确实改了。链接是。后续还会更新。\n来源：官方今天的公告。"
 
 
+def test_inline_possessive_domain_removal_avoids_dangling_de_blank():
+    for raw in (
+        "账号关联地区在 policies.google.com/terms 的服务条款页里查看。",
+        "账号关联地区在https://policies.google.com/terms的服务条款页里查看。",
+    ):
+        result = search_reply.render_natural_search_reply(
+            raw,
+            user_text="去哪看关联地区",
+            evidence=(evidence(),),
+            route="direct",
+            max_chars=450,
+        )
+        assert "policies.google.com" not in result.text
+        assert "在 的" not in result.text and "在的" not in result.text
+        assert result.text == "账号关联地区在相关的服务条款页里查看。"
+
+
 def test_ai_report_leadin_and_internal_machinery_are_removed():
     result = search_reply.render_natural_search_reply(
         "作为AI语言模型，我根据搜索结果，已经确认了。[S1]\nSearXNG provider 返回了两条。\n来源：https://invented.example/a",
