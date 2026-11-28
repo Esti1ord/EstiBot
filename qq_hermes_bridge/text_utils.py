@@ -15,7 +15,7 @@ _SECRET_ASSIGNMENT_RE = re.compile(
 )
 _CHINESE_SECRET_RE = re.compile(r"(?:密钥|口令|密码|验证码|访问令牌|登录态)\s*[：:=]?\s*[A-Za-z0-9._~+/=-]{4,}")
 _COMMON_TOKEN_RE = re.compile(
-    r"\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
+    r"\btvly-[A-Za-z0-9_-]{12,}|\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
 )
 
 SENSITIVE_KEY_NAMES = frozenset(
@@ -37,6 +37,7 @@ SENSITIVE_KEY_NAMES = frozenset(
 )
 
 TEXT_REDACTION_PATTERNS = (
+    _COMMON_TOKEN_RE,
     _PRIVATE_KEY_RE,
     _BEARER_RE,
     re.compile(r"(?i)\b(authorization\s*[:=]\s*)\S+"),
@@ -76,10 +77,10 @@ def redact_secrets(text: str, *, extra_secrets: tuple[str, ...] = ()) -> str:
     return redacted
 
 
-def contains_authentication_secret(value: object) -> bool:
+def contains_authentication_secret(value: object, *, extra_secrets: tuple[str, ...] = ()) -> bool:
     if type(value) is not str:
         return False
-    return any(
+    return any(isinstance(secret, str) and len(secret) >= 8 and secret in value for secret in extra_secrets) or any(
         pattern.search(value)
         for pattern in (
             _PRIVATE_KEY_RE,

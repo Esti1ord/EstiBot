@@ -15,7 +15,7 @@ from test_reply_actions import GROUP
 
 
 @pytest.mark.parametrize('delay,mentions,delivery,expected', [
-    (90, [], {}, True),
+    (90, [], {}, False),
     (90, [], {'addressee_id': '1'}, True),
     (300, [], {'reply_id': '10'}, True),
     (90, [], {'mention_ids': ['1']}, True),
@@ -53,6 +53,12 @@ def test_recent_dialogue_partner_admission(delay, mentions, delivery, expected):
         assert queued == ([12] if expected else [])
         await observer.close()
     asyncio.run(scenario())
+
+
+def test_follow_up_relief_never_increases_low_threshold():
+    refs = frozenset({'message:1'})
+    assert ao.parse_decision(observation(urge=20).message['content'], refs,
+                             threshold=20, follow_up_ids=refs).should_reply
 
 
 def test_at_and_name_admission_does_not_wait_for_observer_or_threshold():
@@ -95,6 +101,7 @@ def test_observer_cannot_queue_consumed_hidden_or_revoked_anchor(invalid):
 
 def configure(monkeypatch):
     bridge = configure_controller(monkeypatch)
+    monkeypatch.setattr(bridge, 'BOT_QQ', '999')
     monkeypatch.setattr(bridge,'CONVERSATION_CANDIDATE_STAGE','context')
     monkeypatch.setattr(bridge,'ATMOSPHERE_SETTINGS', ao.Settings(
         enabled=True,send_enabled=True,interval_seconds=.001,timeout_seconds=.1))

@@ -14,7 +14,7 @@ from . import reply_actions
 
 NAME = "submit_turn_understanding"
 MAX_ARGUMENT_CHARS = 16000
-READ_TOOLS = frozenset({"open_images", "read_shared_message", "search_history", "query_history", "search_images"})
+READ_TOOLS = frozenset({"open_images", "read_shared_message", "read_group_file", "search_history", "query_history", "search_images"})
 
 POLICY = """【本轮先理解、后决定回应】
 先理解当前消息及必要前文，单独调用 submit_turn_understanding 提交简短结构；下一轮才决定参与、发送方式及正文。提交不是发言许可，也不是事实确认，不输出分析过程。

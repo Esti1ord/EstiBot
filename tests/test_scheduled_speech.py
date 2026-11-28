@@ -275,7 +275,28 @@ def test_invalid_reminders_are_not_saved(tmp_path, changes):
     assert not scheduler.list_reminders(101)
 
 
-@pytest.mark.parametrize('status', ['sent', 'skipped'])
+def test_configured_secret_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv('REMINDER_TEST_API_KEY', 'synthetic-private-value')
+    scheduler = user_scheduler(tmp_path)
+    assert create(scheduler, message='内容 synthetic-private-value')['status'] == 'invalid'
+    assert not scheduler.list_reminders(101)
+
+
+def test_invalid_operator_schedule_does_not_block_reminders(tmp_path):
+    calls, records = [], []
+    async def send(reminder, slot, valid):
+        calls.append(reminder.id)
+        return 'sent'
+    scheduler = user_scheduler(tmp_path, send)
+    scheduler.record = records.append
+    scheduler.config.write_text('{')
+    reminder = create(scheduler)['reminder']
+    asyncio.run(scheduler.tick(scheduler.now() + timedelta(minutes=5)))
+    assert calls == [reminder['id']]
+    assert {'type': 'scheduled_speech', 'status': 'invalid_schedule'} in records
+
+
+@pytest.mark.parametrize('status', ['sent', 'skipped', 'delivery_unknown'])
 def test_once_claim_across_workers_and_disable(tmp_path, status):
     calls = []
     async def send(reminder, slot, valid):
@@ -297,6 +318,8 @@ def test_once_claim_across_workers_and_disable(tmp_path, status):
         await other.tick(now+11)
     asyncio.run(run())
     assert calls == [result['reminder']['id']]
+    with scheduler.ledger.connect() as db:
+        assert db.execute('SELECT status FROM occurrences').fetchall() == [(status,)]
     assert not other.list_reminders(101)
 
 

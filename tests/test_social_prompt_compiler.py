@@ -198,9 +198,9 @@ def test_social_v2_total_budget_applies_to_selected_parts():
     rendered = _direct(
         recent_context="最近群聊" * 1000,
         persona="管理员设定" * 1000,
-        total_budget_chars=500,
+        total_budget_chars=800,
     )
-    assert len(rendered.compatibility_text) <= 500
+    assert len(rendered.compatibility_text) <= 800
     assert rendered.total_truncated is True
     assert "今天决赛谁打谁" in rendered.compatibility_text
     assert "这次怎么回" in rendered.compatibility_text

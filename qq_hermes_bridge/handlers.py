@@ -9,10 +9,12 @@ from . import stat_command, speak_command, draw_command, fun_commands
 CommandAction = dict[str, Any]
 
 def event_log_record(event: dict[str, Any]) -> dict[str, Any]:
+    post_type = event.get("post_type")
+    message_type = event.get("message_type")
     return {
         "type": "event",
-        "post_type": event.get("post_type"),
-        "message_type": event.get("message_type"),
+        "post_type": post_type if post_type in ("message", "message_sent", "notice", "request", "meta_event") else "unknown",
+        "message_type": message_type if message_type in ("group", "private", "guild", None) else "unknown",
         "group_id": event.get("group_id"),
         "user_id": event.get("user_id"),
         "self_id": event.get("self_id"),

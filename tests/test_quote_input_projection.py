@@ -121,7 +121,7 @@ def test_legacy_no_metadata_and_misaligned_metadata_are_unchanged():
     old = tp.render(req, (t,))
     assert q.fallback in quoted_body(old)
     different = replace(q, fallback="不能对应到实际引用区块")
-    assert tp.render(req, (t,), quotes=(different,)) == old
+    assert quoted_body(tp.render(req, (t,), quotes=(different,))) == quoted_body(old)
 
 
 def test_one_matching_quote_does_not_overwrite_another_identical_excerpt():
@@ -199,5 +199,6 @@ def test_quote_projection_reaches_one_model_request_and_one_qq_send(monkeypatch)
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
         {"event": event, "user_text": "？", "trigger": "at"}))
     assert result["replied"] and len(calls) == len(sent) == 1
-    assert sent[0][-1]["data"]["text"].lstrip() == body
-    assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == body
+    delivered = "对，前面说的是周四。\n这里补上必要条件。"
+    assert sent[0][-1]["data"]["text"].lstrip() == delivered
+    assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == delivered

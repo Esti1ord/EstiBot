@@ -164,6 +164,7 @@ def draw_submission_status(observation: object) -> str:
 
 # Sending tools do not add factual evidence or invalidate a settled reply plan.
 SEND_TOOLS = frozenset({"draw", "speak"}) | action_tools.SEND_NAMES
+MUTATING_TOOLS = frozenset({"save_memory_note", "delete_memory_note", "set_reminder", "cancel_reminder"})
 
 
 def valid_arguments(args: object, spec: dict) -> bool:
@@ -536,7 +537,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if not any(s["function"]["name"] == "choose_delivery" for s in request_tools):
                 request_tools = participation_controls(not participation_decided)
         if controller is not None and not reply_required and not participation_decided:
-            request_tools = [s for s in request_tools if s["function"]["name"] not in SEND_TOOLS]
+            request_tools = [s for s in request_tools if s["function"]["name"] not in (SEND_TOOLS | MUTATING_TOOLS)]
         if text_turn is not None:
             # These controls complete speech; closing retrieval must not hide them.
             if (controller.plan is not None or controller.plan_optional and participation_decided) and not text_turn.closed and text_turn.sent_count < text_turn.limit:
@@ -675,7 +676,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             progress_claim = isinstance(draft, str) and re.search(
                 r"(?:^|[，。！？、：…\s])(?:你就|你|就)?等图(?:自己)?出来|(?:^|[，。！？、：…\s])(?:我)?(?:正在画|画着呢|已接单|单已接|图在路上)", draft)
             sent_claim = isinstance(draft, str) and re.search(r"(?:^|[，。！？、：\s])(?:我)?(?:已经|刚刚|刚|又)?重发了", draft)
-            if ((progress_claim and draw_status != "accepted" and not (draw_in_progress and draw_in_progress()))
+            if ((progress_claim and draw_status not in {"accepted", "queued"} and not (draw_in_progress and draw_in_progress()))
                     or (sent_claim and not sent_image)):
                 # Discard the unsent draft, including its unexecuted send_text call.
                 session.pop()
@@ -830,6 +831,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     break
             if tool_calls:
                 sending = any(c["function"]["name"] in SEND_TOOLS for c in tool_calls)
+                mutating = any(c["function"]["name"] in MUTATING_TOOLS for c in tool_calls)
                 valid_reads = allow_tools and not turn.truncated
                 try:
                     for call in tool_calls:
@@ -840,6 +842,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                     valid_reads = False
                 if sending:
                     valid_reads = valid_reads and len(tool_calls) == 1 and (reply_required or participation_decided)
+                if mutating:
+                    valid_reads = valid_reads and (reply_required or participation_decided) and not sending
                 if not valid_reads:
                     reason = "controller_protocol"
                     error = ValueError("controller_reads_invalid")
@@ -859,7 +863,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     if budget is not None:
                         used = budget.used
                     check_arrivals = True
-                if not sending:
+                if not (sending or mutating):
                     # Reading invalidates the plan; submitting a send does not.
                     controller.start_read()
                     if not controller.plan_optional:
@@ -1154,6 +1158,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                     pending_finish = True
                 elif name not in specs or not valid_arguments(args, specs[name]):
                     observation = "工具参数无效或该工具不可用。请按提供的参数格式重试或回答。"
+                elif name in (SEND_TOOLS | MUTATING_TOOLS) and not reply_required and not participation_decided:
+                    observation = optional_reminder
                 elif name in media_results:
                     # A stale call gets the original receipt, never another job.
                     observation = media_results[name]

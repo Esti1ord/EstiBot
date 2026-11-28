@@ -133,9 +133,11 @@ def _recent_bot_partners(turns):
         labels -= {None, '', 'group', 'all', '账号未确认', turn.account_label}
         if previous and not any(delivery.get(key) for key in ('addressee', 'mentions', 'reply_to')):
             prev_index, prev = previous
-            if (turn.text.rstrip().endswith(('?', '？', '吗', '呢')) or
-                    (not turn.timestamp and index - prev_index == 1) or
-                    ((turn.timestamp or 0) > 0 and (prev.timestamp or 0) > 0 and 0 <= turn.timestamp - prev.timestamp <= 90)):
+            if (turn.timestamp or 0) > 0 and (prev.timestamp or 0) > 0:
+                recent = 0 <= turn.timestamp - prev.timestamp <= 90
+            else:
+                recent = index - prev_index <= 2
+            if recent:
                 if prev.account_label and prev.account_label != '账号未确认':
                     labels.add(prev.account_label)
         if labels:
@@ -253,7 +255,7 @@ def _parse_content(raw, refs):
 
 def candidate(value, threshold, recent_thread=False):
     if recent_thread:
-        threshold = max(45, threshold - RECENT_THREAD_URGE_RELIEF)
+        threshold = min(threshold, max(45, threshold - RECENT_THREAD_URGE_RELIEF))
     return bool(value["point"] and value["anchor"] and value["urge"] > 0 and value["urge"] >= threshold)
 
 

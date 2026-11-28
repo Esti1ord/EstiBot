@@ -90,7 +90,7 @@ def test_two_groups_keep_persona_history_and_send_destination(monkeypatch):
         other = GROUP + 1 if gid == GROUP else GROUP
         assert f'PERSONA_{gid}' in rendered and f'HISTORY_{gid}' in rendered
         assert f'PERSONA_{other}' not in rendered and f'HISTORY_{other}' not in rendered
-        assert bridge.conversation_controller.POLICY in seen[idx * 2][0]['content']
+        assert bridge.conversation_controller.DIRECT_POLICY in seen[idx * 2][0]['content']
 
 
 def test_text_tool_sends_in_both_groups_without_enrollment(monkeypatch):

@@ -1,7 +1,9 @@
 import asyncio
 import importlib.util
+import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
@@ -197,7 +199,7 @@ def test_context_command_reply_is_group_scoped():
     assert "别群摘要" not in reply
     assert "别群消息" not in reply
 
-def test_onebot_context_command_without_at_replies_directly(monkeypatch):
+def test_onebot_context_command_without_at_does_not_reply(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
     bridge.ALLOWED_GROUP_IDS = {975688631}
@@ -216,18 +218,15 @@ def test_onebot_context_command_without_at_replies_directly(monkeypatch):
     monkeypatch.setattr(bridge, "generate_text", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("/context must not call LLM")))
 
     class FakeRequest:
+        client = SimpleNamespace(host="127.0.0.1")
+
         async def json(self):
             return make_event(group_id=975688631, user_id=222, nickname="乙", text="/context 看我现在记住了哪些前情", message_id=7301)
 
     result = asyncio.run(bridge.onebot_event(FakeRequest()))
 
-    assert result["replied"] is True
-    assert result["trigger"] == "context_command"
-    assert sent
-    assert sent[0][0] == 975688631
-    assert "我现在记住的前情" in sent[0][1]
-    assert "测试摘要" in sent[0][1]
-    assert "前情消息" in sent[0][1]
+    assert result["ok"] and not result.get("replied")
+    assert not sent
 
 def test_context_command_reply_dedupes_and_filters_low_value_summaries():
     bridge = load_bridge_module()
@@ -291,24 +290,22 @@ def test_context_command_reply_is_short_and_not_cut_mid_section():
     assert not reply.endswith("||")
     assert not reply.endswith("：")
 
-def test_default_real_context_cache_is_not_overwritten_during_pytest(monkeypatch):
+def test_default_context_cache_is_not_overwritten_during_pytest(tmp_path):
     bridge = load_bridge_module()
-    monkeypatch.setenv("PYTEST_CURRENT_TEST", "dummy")
+    bridge.BASE_DIR = tmp_path
     bridge.CONTEXT_CACHE_FILE = bridge.BASE_DIR / "logs" / "recent_context.jsonl"
+    bridge.CONTEXT_CACHE_FILE.parent.mkdir()
+    bridge.CONTEXT_CACHE_FILE.write_text("synthetic sentinel\n", encoding="utf-8")
     bridge.CONTEXT_PERSIST_ENABLED = True
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge.context_summaries_for_group(975688631).append("测试摘要不应落盘")
 
-    before = bridge.CONTEXT_CACHE_FILE.read_text(encoding="utf-8") if bridge.CONTEXT_CACHE_FILE.exists() else ""
     bridge.save_context_cache()
-    after = bridge.CONTEXT_CACHE_FILE.read_text(encoding="utf-8") if bridge.CONTEXT_CACHE_FILE.exists() else ""
-
-    assert after == before
-    assert "测试摘要不应落盘" not in after
+    assert bridge.CONTEXT_CACHE_FILE.read_text(encoding="utf-8") == "synthetic sentinel\n"
 
 
-def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
+def test_show_context_tool_reports_rejected_send(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
     bridge.ALLOWED_GROUP_IDS = {1079839771}
@@ -321,13 +318,8 @@ def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
-    class FakeRequest:
-        async def json(self):
-            return make_event(group_id=1079839771, user_id=222, nickname="乙", text="/context", message_id=7302)
-
-    result = asyncio.run(bridge.onebot_event(FakeRequest()))
-
-    assert result["ok"] is False
-    assert result["replied"] is False
-    assert result["error"] == "send_failed"
-    assert result["trigger"] == "context_command"
+    event = make_event(group_id=1079839771, user_id=222, nickname="乙", text="展示前情", message_id=7302)
+    targets = bridge.reply_action_targets_for_event(event, "展示前情")
+    result = asyncio.run(bridge.execute_group_action_tool(event, "show_context", {}, targets=targets,
+        outputs=bridge.action_tools.Outputs(), epoch=0))
+    assert json.loads(result) == {"status": "not_sent"}

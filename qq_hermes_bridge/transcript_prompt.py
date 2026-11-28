@@ -104,7 +104,8 @@ HISTORY_LINE = re.compile(r"^(#\d+) (\{[^\n]*\})$", re.MULTILINE)
 
 def history_context_notes(items: list[dict], *, bot_id: str, current_mid: str = "") -> dict[str, list[str]]:
     notes = {}
-    previous = pending = None
+    previous = None
+    pending: dict[str, tuple[str, str]] = {}
     unanswered = "[注：本条当时未发出回复，原因未记录]"
     for item in items:
         mid = reply_actions.message_id(item)
@@ -119,16 +120,18 @@ def history_context_notes(items: list[dict], *, bot_id: str, current_mid: str = 
         if uid == bot_id and pending:
             delivery = item.get("delivery")
             if isinstance(delivery, dict) and delivery:
-                reply_id = str(delivery.get("reply_id") or "")
-                addressee = str(delivery.get("addressee_id") or "")
-                if reply_id == pending[0] or not reply_id and addressee in ("", pending[1]):
-                    pending = None
-        elif uid != bot_id and item.get("reply_requested") is True:
-            if pending:
-                notes.setdefault(pending[0], []).append(unanswered)
-            pending = (mid, uid) if mid else None
-    if pending:
-        notes.setdefault(pending[0], []).append(unanswered)
+                reply_id = str(delivery.get("reply_id") or delivery.get("reply_to") or "")
+                addressee = str(delivery.get("addressee_id") or delivery.get("addressee") or "")
+                if reply_id in pending:
+                    del pending[reply_id]
+                elif addressee:
+                    pending = {key: value for key, value in pending.items() if value[1] != addressee}
+                else:
+                    pending.popitem()
+        elif uid != bot_id and mid and item.get("reply_requested") is True:
+            pending[mid] = (mid, uid)
+    for mid in pending:
+        notes.setdefault(mid, []).append(unanswered)
     return notes
 
 

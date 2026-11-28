@@ -49,6 +49,23 @@ def test_single_global_slot_before_task_start_and_busy_never_queued():
     asyncio.run(run())
 
 
+def test_command_resend_is_not_queued_or_resubmitted_on_replay():
+    async def run():
+        owner = draw_command.SingleFlight(max_waiting=2)
+        resend = {'group_id': 1, 'message_id': 2, 'message': [{'type': 'text', 'data': {'text': '/draw 重发'}}]}
+        calls = []
+        async def process(job):
+            calls.append(job.event['message_id'])
+        assert owner.submit(resend, 0, process, None) == 'no_image'
+        assert owner.submit({'group_id': 1, 'message_id': 1}, 0, process, None) == 'accepted'
+        assert owner.submit(resend, 0, process, None) == 'busy'
+        await owner.task
+        assert owner.submit(resend, 0, process, None) == 'duplicate'
+        assert calls == [1]
+        await owner.close()
+    asyncio.run(run())
+
+
 def test_timeout_recall_close_and_retained_result_scope_expiry():
     async def run():
         owner = draw_command.SingleFlight(timeout=.01, retention_seconds=.01)
@@ -155,7 +172,8 @@ def configure(monkeypatch, *, mock_send=True):
     return bridge, event
 
 
-def test_multipart_edit(monkeypatch):
+@pytest.mark.parametrize('count', [1, 2])
+def test_multipart_edit(monkeypatch, count):
     monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
     raw = png()
     async def handler(request):
@@ -163,13 +181,16 @@ def test_multipart_edit(monkeypatch):
         assert request.headers['authorization'] == 'Bearer invented'
         assert request.headers['content-type'].startswith('multipart/form-data; boundary=')
         body = await request.aread()
+        assert body.count(b'name="image";') == count
+        for index in range(1, count + 1):
+            assert f'name="image"; filename="ref_{index}.png"'.encode() in body
         for field in (b'name="image"; filename="ref_1.png"', b'image/png', raw, b'1024x1024', b'repaint'):
             assert field in body
         assert b'name="quality"' not in body
         return httpx.Response(200, json={'data': [{'b64_json': base64.b64encode(raw).decode()}]})
     route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'image')
     client = image_generation.Client(route, route, transport=httpx.MockTransport(handler))
-    assert asyncio.run(client.generate('repaint', images=[raw])) == raw
+    assert asyncio.run(client.generate('repaint', images=[png() for _ in range(count)])) == raw
 
 
 def test_reference_submission_through_generation(monkeypatch):
@@ -288,7 +309,7 @@ def test_same_group_fifo_waiting_cap_and_chat_is_independent(monkeypatch):
         for mid in (702, 703):
             assert (await bridge.submit_draw_command({**event, 'message_id': mid}))['status'] == 'queued'
         await bridge.submit_draw_command({**event, 'message_id': 704})
-        assert notices == ['上一张还在画，已帮你排上队啦，画完就发。'] * 2 + ['上一张还在画，等画完再叫我吧。']
+        assert notices == ['上一张还在画，已帮你排上队（排到时核对今日额度），画完就发。'] * 2 + ['上一张还在画，等画完再叫我吧。']
         chat_event = {**event, 'message': [{'type': 'text', 'data': {'text': '普通聊天'}}]}
         assert bridge.select_command_action(chat_event, '普通聊天', GROUP) is None
         task = bridge.DRAW_FLIGHT.for_group(GROUP).task
@@ -521,7 +542,7 @@ def test_empty_draw_queues_and_duplicate_not_acknowledged(monkeypatch):
         await entered.wait()
         assert (await bridge.submit_draw_command(event))['status'] == 'duplicate'
         await bridge.submit_draw_command({**event, 'message_id': 702})
-        assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，已帮你排上队啦，画完就发。']
+        assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，已帮你排上队（排到时核对今日额度），画完就发。']
         assert len(rewrites) == 1
         task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         release.set()

@@ -21,7 +21,11 @@ def request_is_authorized(headers: Mapping[str, str], configured_token: str) -> 
     if not token:
         return True
     supplied = request_token(headers)
-    return bool(supplied) and hmac.compare_digest(supplied, token)
+    return bool(supplied) and hmac.compare_digest(supplied.encode(), token.encode())
+
+
+def is_loopback_client(host: str | None) -> bool:
+    return host in {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
 def health_response(

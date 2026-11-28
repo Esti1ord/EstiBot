@@ -5,17 +5,18 @@ import asyncio
 import base64
 import json
 import math
+import os
 import re
 import socket
-import subprocess
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from io import BytesIO
 from pathlib import PurePath
 
 from . import message_content, onebot
 from .page_fetch import _bounded_public_get
-from .text_utils import redact_secrets
+from .text_utils import collect_env_secrets, redact_secrets
 
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
@@ -108,11 +109,21 @@ def _extract(name, raw):
     if PurePath(name).suffix.lower() == '.pdf':
         if not raw.startswith(b'%PDF-'):
             raise ValueError('invalid_pdf')
-        raw = subprocess.run(['/usr/bin/pdftotext', '-l', '30', '-nopgbrk', '-', '-'],
-                             input=raw, capture_output=True, timeout=5, check=True).stdout
-    if b'\0' in raw:
-        raise ValueError('binary_file')
-    return redact_secrets(raw.decode('utf-8-sig')[:MAX_EXTRACTED_CHARS + 1024])[:MAX_EXTRACTED_CHARS]
+        from pypdf import PdfReader
+        reader = PdfReader(BytesIO(raw), strict=False)
+        text = '\n'.join(page.extract_text() or '' for page in reader.pages[:30]).replace('\0', '')
+        text = text.encode('utf-8', errors='replace').decode('utf-8')
+    else:
+        if b'\0' in raw:
+            raise ValueError('binary_file')
+        try:
+            text = raw.decode('utf-8-sig')
+        except UnicodeDecodeError:
+            try:
+                text = raw.decode('gb18030')
+            except UnicodeDecodeError as exc:
+                raise ValueError('binary_file') from exc
+    return redact_secrets(text[:MAX_EXTRACTED_CHARS + 1024], extra_secrets=tuple(collect_env_secrets(os.environ)))[:MAX_EXTRACTED_CHARS]
 
 
 class GroupFileReader:

@@ -79,16 +79,17 @@ class SingleFlight:
         key = (event["group_id"], str(event.get("message_id") or ""))
         if key[1] and key in self.seen:
             return "duplicate"
-        if resend and self.active is None and self.retained_image(Request(event, event["group_id"], epoch)) is None:
+        is_resend = resend or (description is None and event_content(event) == "重发")
+        if is_resend and self.active is None and self.retained_image(Request(event, event["group_id"], epoch)) is None:
             # No submission happened. A requested redraw may still use this event.
             return "no_image"
         if key[1]:
             if len(self.seen) >= 1024:
                 self.seen.pop(next(iter(self.seen)))
             self.seen[key] = now
-        job = Request(dict(event), event["group_id"], epoch, description=description, resend=resend, reference_refs=tuple(reference_refs))
+        job = Request(dict(event), event["group_id"], epoch, description=description, resend=is_resend, reference_refs=tuple(reference_refs))
         if self.active is not None:
-            if not resend and len(self.waiting) < self.max_waiting:
+            if not is_resend and len(self.waiting) < self.max_waiting:
                 self.waiting.append((job, run, failed))
                 return "queued"
             return "busy"

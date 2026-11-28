@@ -3,6 +3,7 @@ import base64
 import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from qq_hermes_bridge import scheduled_speech
@@ -26,6 +27,73 @@ def test_operator_dispatch_waits_for_human_context(monkeypatch):
         assert await bridge.dispatch_scheduled_speech(job, '09:30', lambda: True) == 'sent'
         assert '刚写完作业' in prompts[0] and len(sent) == 1
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('host,token,supplied,status', [
+    ('192.0.2.1', '', '', 401), ('192.0.2.1', '   ', '', 401), ('127.0.0.1', '', '', 200),
+    ('testclient', '', '', 200), ('127.0.0.1', 'configured', '', 401), ('192.0.2.1', 'configured', 'configured', 200)])
+def test_onebot_requires_token_outside_loopback(monkeypatch, host, token, supplied, status):
+    bridge, _ = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'BRIDGE_INBOUND_TOKEN', token)
+
+    async def run():
+        transport = httpx.ASGITransport(app=bridge.app, client=(host, 1234))
+        async with httpx.AsyncClient(transport=transport, base_url='http://bridge') as client:
+            response = await client.post('/onebot', json={'message_type': 'private'}, headers={
+                'x-bridge-token': supplied, 'x-forwarded-for': '127.0.0.1'})
+            assert response.status_code == status
+    asyncio.run(run())
+
+
+def test_group_upload_is_remembered_as_file(monkeypatch):
+    bridge, _ = configure(monkeypatch)
+    uploaded = {'id': 'uploaded-id', 'name': 'table.csv'}
+    event = dict(post_type='notice', notice_type='group_upload', group_id=GROUP, user_id=42, file=uploaded)
+    result = asyncio.run(bridge.process_onebot_event(event))
+    assert result == {'ok': True, 'ignored': 'group_upload_recorded'}
+    stored = bridge.recent_messages_for_group(GROUP)[-1]['group_files'][0]
+    assert (stored['name'], stored['file_id']) == ('table.csv', 'uploaded-id')
+
+
+def test_user_alarm_survives_unrelated_recall(monkeypatch):
+    bridge, sent, _ = runtime_setup(monkeypatch)
+    monkeypatch.setattr(bridge, '_reply_trace_epochs', {})
+
+    def generate(*args, **kwargs):
+        bridge._reply_trace_epochs[101] = 1
+        return {'ok': True, 'text': '时间到了。' * 100}
+
+    monkeypatch.setattr(bridge, 'generate_direct_text_result', generate)
+    reminder = scheduled_speech.UserReminder('rem-a', 101, '42', '阿明', 'daily', None, '09:30', 'Asia/Shanghai', '喝水', 0)
+    assert asyncio.run(bridge.dispatch_user_reminder(reminder, '09:30', lambda: True)) == 'sent'
+    mention, body = sent[0][1]
+    assert mention == {'type': 'at', 'data': {'qq': '42'}}
+    assert 1 < len(body['data']['text']) <= 181
+
+
+def test_recall_purges_both_buffers_before_archive_work(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    bridge.remember_message({**event, 'message_id': 71})
+    assert bridge._recent_messages and bridge.recent_messages_for_group(GROUP)
+    observed = []
+
+    def revoke(group, message_id):
+        observed.append((group, message_id, list(bridge.recent_messages_for_group(group)), list(bridge._recent_messages)))
+
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_CONFIG', SimpleNamespace(enabled=True))
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_SERVICE', SimpleNamespace(revoke_shared=revoke))
+    asyncio.run(bridge.process_onebot_event({'post_type': 'notice', 'notice_type': 'group_recall',
+                                              'group_id': GROUP, 'message_id': 71}))
+    assert observed == [(GROUP, '71', [], [])]
+
+
+def test_malformed_event_labels_and_reminder_credentials():
+    from qq_hermes_bridge import handlers, text_utils
+    record = handlers.event_log_record({'post_type': ['unexpected'], 'message_type': 'untrusted label'})
+    assert record['post_type'] == record['message_type'] == 'unknown'
+    assert text_utils.contains_authentication_secret('use tvly-0123456789_-')
+    assert text_utils.contains_authentication_secret('use custom-value', extra_secrets=('custom-value',))
+    assert not text_utils.contains_authentication_secret('short', extra_secrets=('short', ''))
 
 
 @pytest.mark.parametrize('cold', [True, False])

@@ -369,34 +369,45 @@ class _BorrowedTransport(httpx.BaseTransport):
         return None
 
 
-def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept):
-    normalized = _normalized_public_url(url)
-    if not normalized:
-        raise ValueError("invalid_url")
-    safe_url, host, port = normalized
-    addresses, error = _addresses_are_public(host, port, resolver)
-    if not addresses:
-        raise ValueError(error)
-    remaining = deadline - time.monotonic()
-    if not math.isfinite(remaining) or remaining <= 0:
-        raise TimeoutError
-    pinned = {host: addresses}
-    transport = _BorrowedTransport(transport) if transport is not None else _PinnedHTTPTransport(pinned)
+def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept, max_redirects: int = 3):
     headers = {"Accept": accept, "Accept-Encoding": "identity", "User-Agent": "qq-hermes-search-fetch/1"}
-    with httpx.Client(transport=transport, follow_redirects=False, trust_env=False, headers=headers) as client:
-        with client.stream("GET", safe_url, timeout=remaining) as response:
-            if response.status_code != 200 or response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
-                raise ValueError("invalid_response")
-            if int(response.headers.get("content-length", 0)) > max_bytes:
-                raise ValueError("too_large")
-            body = bytearray()
-            for chunk in ((response.content,) if response.is_stream_consumed else response.iter_raw()):
+    for hop in range(max_redirects + 1):
+        if time.monotonic() >= deadline:
+            raise TimeoutError
+        normalized = _normalized_public_url(url)
+        if not normalized:
+            raise ValueError("unsafe_address" if hop else "invalid_url")
+        safe_url, host, port = normalized
+        addresses, error = _addresses_are_public(host, port, resolver)
+        if not addresses:
+            raise ValueError(error)
+        remaining = deadline - time.monotonic()
+        if not math.isfinite(remaining) or remaining <= 0:
+            raise TimeoutError
+        pinned = _PinnedHTTPTransport({host: addresses}) if transport is None else _BorrowedTransport(transport)
+        with httpx.Client(transport=pinned, follow_redirects=False, trust_env=False, headers=headers) as client:
+            with client.stream("GET", safe_url, timeout=remaining) as response:
                 if time.monotonic() >= deadline:
                     raise TimeoutError
-                if len(body) + len(chunk) > max_bytes:
+                if response.status_code in (301, 302, 303, 307, 308):
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ValueError("invalid_response")
+                    url = urljoin(safe_url, location)
+                    continue
+                if response.status_code != 200 or response.headers.get("content-encoding", "").strip().lower() not in ("", "identity"):
+                    raise ValueError("invalid_response")
+                if int(response.headers.get("content-length", 0)) > max_bytes:
                     raise ValueError("too_large")
-                body.extend(chunk)
-            return bytes(body)
+                body = bytearray()
+                for chunk in ((response.content,) if response.is_stream_consumed else response.iter_raw()):
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError
+                    if len(body) + len(chunk) > max_bytes:
+                        raise ValueError("too_large")
+                    body.extend(chunk)
+                return bytes(body)
+    raise ValueError("too_many_redirects")
 
 
 _VIDEO = re.compile(r"^https?://(?:www\.|m\.)?bilibili\.com/video/(?:(BV[0-9A-Za-z]{10})|av(\d+))(?:[/?#]|$)")

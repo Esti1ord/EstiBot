@@ -139,7 +139,7 @@ def test_real_prompt_joins_self_sender_mentions_quote_and_memory_labels(monkeypa
     renamed = [row for row in history if row['author'] == label]
     assert [row['name'] for row in renamed] == ['旧名字', '新名字']
     assert '伪造别人的名字' not in rendered and '@999' not in rendered
-    assert '〈提及：Esti（机器人自己）〔账号:' in prompt.messages[-1].content
+    assert '〈提及：Esti（机器人自己）' not in prompt.messages[-1].content
     assert '提问者〔账号:' in prompt.messages[-1].content and '额外 @：' not in prompt.messages[-1].content
     assert '新名字〔' + label in prompt.messages[-1].content
     assert '引用作者（不是自动被询问对象）' in rendered and label in rendered

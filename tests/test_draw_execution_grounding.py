@@ -12,9 +12,10 @@ from test_conversation_expression import targets
 from test_conversation_social_plan import proposal
 
 
-def run(replies, *, mode='context', receipt='{"status":"accepted"}', draw=True, max_rounds=8, history=''):
-    state = (ExpressionContextController(targets(True)) if mode == 'context' else
-             cc.Controller(targets(True)) if mode == 'base' else None)
+def run(replies, *, mode='context', receipt='{"status":"accepted"}', draw=True, max_rounds=8, history='',
+        required=True, tools=()):
+    state = (ExpressionContextController(targets(required)) if mode == 'context' else
+             cc.Controller(targets(required)) if mode == 'base' else None)
     responses = iter(replies)
     seen, executed = [], []
     async def complete(messages, tools, *args):
@@ -28,14 +29,32 @@ def run(replies, *, mode='context', receipt='{"status":"accepted"}', draw=True, 
     result = asyncio.run(agent.run([
         {'role': 'system', 'content': '用中文回应当前用户。'},
         {'role': 'user', 'content': history + '\n请画一只戴蓝色帽子的小猫。'}],
-        tools=[agent.DRAW_TOOL] if draw else [], complete=complete, execute=execute,
-        controller=state, targets=state.targets if state else None, reply_required=True,
+        tools=([agent.DRAW_TOOL] if draw else []) + list(tools), complete=complete, execute=execute,
+        controller=state, targets=state.targets if state else None, reply_required=required,
         accept=bool, repair=lambda _: 'retry', max_rounds=max_rounds))
     return result, seen, executed, state
 
 
 def note(call):
     return next(m['content'] for m in reversed(call[0]) if m['content'].startswith('【本轮绘图执行状态】'))
+
+
+@pytest.mark.parametrize('draft', ['已经排上队等图出来', '已经排上队，等图出来。'])
+def test_queued_draw_needs_no_progress_repair(draft):
+    result, seen, executed, _ = run([submit(proposal()), turn(calls=[('draw', {'description': '小猫'})]),
+        turn(draft)], receipt='{"status":"queued"}')
+    assert result.text == draft and len(seen) == 3 and len(executed) == 1
+
+
+@pytest.mark.parametrize('name', ['save_memory_note', 'set_reminder'])
+def test_optional_mutation_waits_for_participation_and_preserves_plan(name):
+    mutation = turn(calls=[(name, {})])
+    result, seen, executed, state = run([mutation, submit(proposal()), mutation, turn('记好了。')],
+        required=False, draw=False, tools=[agent.schema(name, '', {})], receipt='{"status":"ok"}')
+    exposed = [{tool['function']['name'] for tool in schemas} for _, schemas in seen]
+    assert name not in exposed[0] and name not in exposed[1] and name in exposed[2]
+    assert executed == [(name, {})] and result.text == '记好了。'
+    assert state.plan is not None and state.reading_returns == 0
 
 
 @pytest.mark.parametrize('mode', ['base', 'context', 'legacy'])

@@ -145,8 +145,9 @@ def test_one_answer_request_sends_one_qq_message_with_paragraphs_and_canonical_q
         {"event": event, "user_text": "再解释一下", "trigger": "at", "_reply_action_targets": selected}))
     assert result["replied"] and len(sent) == len(calls) == 1
     assert sent[0][0] == {"type": "reply", "data": {"id": "51"}}
-    assert sent[0][-1]["data"]["text"].lstrip() == body
+    delivered = "先回答本轮问题。\n再补充必须保留的条件与依据。"
+    assert sent[0][-1]["data"]["text"].lstrip() == delivered
     item = bridge.recent_messages_for_group(GROUP)[-1]
-    assert item["text"] == body
+    assert item["text"] == delivered
     assert item["delivery"] == {"addressee_id": str(event["user_id"]), "reply_id": "51",
                                 "mention_ids": [str(event["user_id"])], "output_mode": "text"}

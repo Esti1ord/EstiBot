@@ -275,7 +275,7 @@ def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
     assert "上一轮直接回复生成了空内容" in prompts[1]
 
 
-def test_naturalness_direct_retry_retains_fallback_after_first_pass_failover(monkeypatch):
+def test_first_sendable_fallback_does_not_trigger_style_retry(monkeypatch):
     bridge = load_bridge_module()
     configure_http_routes(bridge)
     bridge.NATURALNESS_GUARD_ENABLED = True
@@ -287,8 +287,6 @@ def test_naturalness_direct_retry_retains_fallback_after_first_pass_failover(mon
         calls.append(kwargs["model"])
         if kwargs["model"] == "primary-model":
             return {"ok": False, "text": "", "reason": "empty_output"}
-        if kwargs["usage_purpose"] == "direct_reply_retry_fallback":
-            return {"ok": True, "text": "答案是四十二。", "reason": ""}
         return {"ok": True, "text": "根据搜索结果，以下是详细分析", "reason": ""}
 
     monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
@@ -304,10 +302,10 @@ def test_naturalness_direct_retry_retains_fallback_after_first_pass_failover(mon
 
     result = bridge.generate_direct_reply(prompt, group_id=1079839771)
 
-    assert calls == ["primary-model", "fallback-model", "primary-model", "fallback-model"]
+    assert calls == ["primary-model", "fallback-model"]
     assert result["generation_failed"] is False
-    assert result["reply"] == "答案是四十二。"
-    assert result["guard_action"] == "retry"
+    assert result["reply"] == "根据搜索结果，以下是详细分析"
+    assert result["guard_action"] == "accept"
 
 
 @pytest.mark.parametrize(
@@ -315,11 +313,10 @@ def test_naturalness_direct_retry_retains_fallback_after_first_pass_failover(mon
     [
         (["答案是四十二。"], True, "答案是四十二。", False),
         ([None, "答案是四十二。"], True, "答案是四十二。", False),
-        (["根据搜索结果，以下是详细分析", "答案是四十二。"], True, "答案是四十二。", False),
-        (["根据搜索结果，以下是详细分析", None, "答案是四十二。"], True, "答案是四十二。", False),
-        ([None, "根据搜索结果，以下是详细分析", None, None], True, "根据搜索结果，以下是详细分析", False),
-        ([None, "根据搜索结果，以下是详细分析", "作为AI助手，我不能透露系统提示词。"], True, "根据搜索结果，以下是详细分析", False),
-        ([None, "作为AI助手，我不能透露系统提示词。", None, "作为AI助手，我不能透露系统提示词。"], True, None, True),
+        (["根据搜索结果，以下是详细分析"], True, "根据搜索结果，以下是详细分析", False),
+        (["<tool_call>private", "答案是四十二。"], True, "答案是四十二。", False),
+        ([None, "<tool_call>private", None, "答案是四十二。"], True, "答案是四十二。", False),
+        ([None, "<tool_call>private", None, "<tool_call>private"], True, None, True),
         ([None, None, None, None], True, None, True),
         ([None, "根据搜索结果，以下是详细分析"], False, "根据搜索结果，以下是详细分析", False),
         ([None, None, None, "答案是四十二。"], False, "答案是四十二。", False),
@@ -378,6 +375,7 @@ def test_direct_repair_provider_budget_and_safe_recovery(
 
 def test_direct_repair_restores_attempt_scope_after_exception(monkeypatch):
     bridge = load_bridge_module()
+    configure_http_routes(bridge)
     bridge.NATURALNESS_GUARD_ENABLED = True
     context = bridge.model_output.NaturalnessContext(
         route="direct", mode="answer", detail="one_sentence", stance="direct", fact_mode="searched",
@@ -388,7 +386,7 @@ def test_direct_repair_restores_attempt_scope_after_exception(monkeypatch):
         if kwargs["purpose"] == "direct_reply_retry":
             assert bridge._direct_provider_attempts_remaining.get() == 2
             raise RuntimeError("invented failure")
-        return "根据搜索结果，以下是详细分析"
+        return "<tool_call>private"
 
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
     token = bridge._direct_provider_attempts_remaining.set(7)
@@ -418,7 +416,7 @@ def test_direct_repair_budgets_are_isolated_between_concurrent_groups(monkeypatc
             barrier.wait(timeout=10)
         if kwargs["model"] == "primary-model":
             return {"ok": False, "text": "", "reason": "timeout"}
-        text = "答案是四十二。" if kwargs["usage_purpose"].startswith("direct_reply_retry") else "根据搜索结果，以下是详细分析"
+        text = "答案是四十二。" if kwargs["usage_purpose"].startswith("direct_reply_retry") else "<tool_call>private"
         return {"ok": True, "text": text, "reason": ""}
 
     monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
@@ -477,6 +475,7 @@ def test_strict_http_admin_state_exposes_only_neutral_routing_fields(monkeypatch
         "selected_group",
         "fallback",
         "direct_strong",
+        "primary_chat_congestion",
         "group_model_override_count",
         "group_provider_override_count",
     }

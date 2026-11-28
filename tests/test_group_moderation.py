@@ -168,16 +168,18 @@ def test_admin_draw_bypasses_only_quota_and_displays_exemption(monkeypatch, tmp_
     asyncio.run(run())
 
 
-def test_admin_still_obeys_content_review(monkeypatch, tmp_path):
+def test_provider_policy_rejection_does_not_charge_admin(monkeypatch, tmp_path):
     bridge, sent = setup(monkeypatch, tmp_path)
-    async def post(*args, **kwargs): return {'result': '{"decision":"block","prompt":""}'}
-    async def forbidden(*args): pytest.fail('blocked drawing reached provider')
+    async def post(route, payload, **kwargs):
+        if kwargs.get('image'):
+            raise bridge.image_generation.GenerationError('http_error', diagnostics={'provider_error': 'policy_rejection'})
+        return {'result': 'cat'}
     monkeypatch.setattr(bridge.DRAW_CLIENT, '_post', post)
-    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', forbidden)
     async def run():
         await bridge.submit_draw_command(make_at_event(text='/draw cat', user_id=ADMIN))
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
-        assert '不适合生成' in sent[-1][1][-1]['data']['text']
+        assert sent[-1][1][-1]['data']['text'] == '生图服务拒绝了这次请求，本次不计入绘图次数。'
+        assert await bridge.DRAW_QUOTA.used(ADMIN) == 0
     asyncio.run(run())
 
 

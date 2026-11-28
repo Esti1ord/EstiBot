@@ -18,8 +18,16 @@ def test_notes_use_adjacent_timestamps_and_actual_delivery():
             {'user_id': 'bot', 'id': 4, 'timestamp': 9000, 'delivery': {'addressee_id': 'user'}},
             dict(request, id=5), {'user_id': 'bot', 'id': 6}]
     assert tp.history_context_notes(rows, bot_id='bot', current_mid='6') == {
-        '1': ['[注：本条当时未发出回复，原因未记录]'], '2': ['[距上一条消息间隔 0 小时 30 分钟]'],
+        '2': ['[距上一条消息间隔 0 小时 30 分钟]'],
         '5': ['[注：本条当时未发出回复，原因未记录]']}
+
+
+def test_overlapping_requests_are_answered_by_reply_target():
+    rows = [{'user_id': user, 'id': mid, 'reply_requested': True} for mid, user in [('1', '甲'), ('2', '乙')]]
+    rows.append({'user_id': 'bot', 'id': '3', 'delivery': {'reply_to': '1'}})
+    assert set(tp.history_context_notes(rows, bot_id='bot')) == {'2'}
+    rows.append({'user_id': 'bot', 'id': '4', 'delivery': {'reply_to': '2'}})
+    assert not tp.history_context_notes(rows, bot_id='bot')
 
 
 @pytest.mark.parametrize('model', ['GLM-5.3-Flash', 'other'])

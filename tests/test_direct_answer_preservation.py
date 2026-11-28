@@ -19,6 +19,7 @@ ANSWERS = (
     "先确认标签要求冷藏还是允许常温。\n\n"
     "1. 需冷链的按标签温度冷藏。\n2. 保存更久前确认可否冷冻。\n"
     "3. 真空包装不等于无菌。\n\n运输温度或处理方式不明时向商家确认。",
+    "作为一个 AI，我先说明一下。\n\n- 第一条\n- 第二条\n- 第三条",
 )
 
 
@@ -72,11 +73,12 @@ def test_mocked_inbound_sends_and_remembers_expanded_answer_once(monkeypatch):
 
     assert result["replied"] is True
     assert calls == ["direct_reply"]
-    assert len(sent) == 1 and sent[0].endswith(answer)
+    delivered = answer.replace("\n\n", "\n")
+    assert sent == ["[CQ:reply,id=905]" + delivered]
     stored = [item for item in bridge.recent_messages_for_group(975688631)
               if item.get("role", "").startswith("机器人") and "正在生成回复" not in item.get("role", "")]
     assert len(stored) == 1
-    assert stored[0]["text"].endswith(answer)
+    assert stored[0]["text"].endswith(delivered)
 
 
 def test_paragraph_preservation_keeps_cleanup_and_hard_output_cap():
@@ -91,7 +93,6 @@ def test_paragraph_preservation_keeps_cleanup_and_hard_output_cap():
 
 
 @pytest.mark.parametrize("unsafe", [
-    "作为一个 AI，我先说明一下。\n\n- 第一条\n- 第二条\n- 第三条",
     "我选择保持沉默，不输出内容。\n\n其他解释。",
     "<tool_call>private argument",
 ])

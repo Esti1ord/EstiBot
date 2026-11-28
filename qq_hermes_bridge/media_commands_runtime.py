@@ -412,7 +412,9 @@ async def submit_draw_command(rt: Any, event: dict[str, Any]) -> dict[str, Any]:
     status = rt.DRAW_FLIGHT.submit(event, epoch, rt.process_draw_request, rt.draw_request_failed)
     rt.increment_runtime_counter("commands_total")
     if status == "queued":
-        await rt.draw_notice(event, "上一张还在画，已帮你排上队啦，画完就发。", epoch=epoch)
+        await rt.draw_notice(event, "上一张还在画，已帮你排上队（排到时核对今日额度），画完就发。", epoch=epoch)
+    if status == "no_image":
+        await rt.draw_notice(event, "没有可以重发的图片了，告诉我想画什么，我再画一张。", epoch=epoch)
     if status in {"busy", "unavailable"}:
         return await rt.draw_notice(event, "上一张还在画，等画完再叫我吧。", epoch=epoch)
     return {"ok": True, "trigger": "draw", "status": status}

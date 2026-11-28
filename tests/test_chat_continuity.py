@@ -263,4 +263,4 @@ def test_runtime_tool_arrival_informs_one_answer_without_consuming_next_queued_i
          "_reply_action_targets": selected, "_reply_context_snapshot": snapshot}))
     assert result["replied"] and len(sent) == 1 and len(sessions) == 2
     assert bridge._reply_queue_by_group[(GROUP, "direct")][0] is future_intent
-    assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == "按你补充的周五安排核对。\n\n需要保留的条件。"
+    assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == "按你补充的周五安排核对。\n需要保留的条件。"

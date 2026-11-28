@@ -62,7 +62,7 @@ def test_estimated_log_does_not_enqueue_reply(monkeypatch):
                 "message_type": "group",
                 "group_id": 975688631,
                 "user_id": 111,
-                "self_id": int(bridge.BOT_QQ),
+                "self_id": int(bridge.BOT_QQ or 10001),
                 "message_id": 2026092101,
                 "sender": {"nickname": "甲"},
                 "message": [{"type": "text", "data": {"text": "estimated tokens: 123; estimated cost: 0.01"}}],

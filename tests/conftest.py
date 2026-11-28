@@ -2,11 +2,38 @@
 
 import os
 import tempfile
+from pathlib import Path
+
+import pytest
+
+from qq_hermes_bridge import config_utils, log_retention
 
 os.environ["SCHEDULED_SPEECH_ENABLED"] = "false"
 
 # Admission is always open. Keep automatic discovery entirely in synthetic storage.
 _test_group_storage = tempfile.TemporaryDirectory(prefix="esti-pytest-groups-")
+
+
+def pytest_configure(config):
+    root = Path(__file__).resolve().parents[1]
+    load_dotenv = config_utils.load_dotenv
+    append_line = log_retention.append_line
+    patch = pytest.MonkeyPatch()
+    config.add_cleanup(patch.undo)
+
+    def load_test_env(path):
+        if path.resolve() != root / ".env":
+            load_dotenv(path)
+
+    def append_test_log(path, line):
+        if path.parent == root / "logs":
+            path = Path(_test_group_storage.name) / path.name
+        return append_line(path, line)
+
+    patch.setattr(config_utils, "load_dotenv", load_test_env)
+    patch.setattr(log_retention, "append_line", append_test_log)
+
+
 os.environ["GROUP_CONFIG_DIR"] = _test_group_storage.name
 os.environ["GROUP_LIST_FILE"] = os.path.join(_test_group_storage.name, "groups.txt")
 os.environ["BOT_ADMIN_IDS"] = ""

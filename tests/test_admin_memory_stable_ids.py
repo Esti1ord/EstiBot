@@ -16,6 +16,8 @@ def test_group_notes_deduplicate_without_rewriting(tmp_path):
 def test_group_note_limit_is_per_group_and_counts_only_memory(tmp_path):
     options = {"group_config_dir": tmp_path}
     admin_memory.add_manual_entry(123, entry_type="prompt_guidance", text="note 0", weight=1, **options)
+    disabled = json.loads(admin_memory.save_group_note(123, 'note 0', **options))['note_id']
+    admin_memory.delete_or_disable_entry(123, entry_id=disabled, mode='disable', **options)
     for index in range(50):
         saved = json.loads(admin_memory.save_group_note(123, f"note {index}", **options))
         assert saved['status'] == 'saved' and not saved.get('deduplicated')
@@ -28,6 +30,17 @@ def test_group_note_limit_is_per_group_and_counts_only_memory(tmp_path):
     assert other['status'] == 'saved' and not other.get('deduplicated')
     admin_memory.delete_group_note(123, saved['note_id'], **options)
     assert json.loads(admin_memory.save_group_note(123, 'another note', **options))['status'] == 'saved'
+
+
+def test_guidance_is_not_a_deletable_group_note(tmp_path):
+    options = {'group_config_dir': tmp_path}
+    guidance = admin_memory.add_manual_entry(123, entry_type='prompt_guidance', text='guide', weight=1, **options)
+    path = tmp_path / '123' / 'manual_memory.json'
+    before = path.read_bytes()
+    assert admin_memory.render_group_notes_for_prompt(123, **options) == '- (指导) guide'
+    assert json.loads(admin_memory.delete_group_note(123, guidance['entry']['id'], **options)) == {
+        'status': 'forbidden', 'reason': 'guidance_protected'}
+    assert path.read_bytes() == before
 
 
 def test_legacy_copied_id_survives_delete_strengthen_and_reload(tmp_path):

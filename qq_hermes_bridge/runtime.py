@@ -3065,15 +3065,14 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
 
 async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: str, valid) -> str:
     group_id = reminder.group_id
-    epoch = _reply_trace_epochs.get(group_id, 0)
 
     def available():
-        return (SCHEDULED_SPEECH_ENABLED and valid() and group_access_enabled(group_id)
-                and _reply_trace_epochs.get(group_id, 0) == epoch)
+        return SCHEDULED_SPEECH_ENABLED and valid() and group_access_enabled(group_id)
 
     if not available():
         return "skipped"
-    if text_utils.contains_authentication_secret(reminder.message):
+    secrets = tuple(text_utils.collect_env_secrets(os.environ))
+    if text_utils.contains_authentication_secret(reminder.message, extra_secrets=secrets):
         return "failed"
     prompt = scheduled_speech.reminder_prompt(reminder, slot, persona_bundle_for_prompt(group_id))
     try:
@@ -3083,11 +3082,11 @@ async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: 
         result = {}
     clean = review_generated_reply(str(result.get("text") or "")) if result.get("ok") else ""
     text = plain_text_reply(finalize_direct_reply(clean)) if clean.strip() else ""
-    if not text or text_utils.contains_authentication_secret(text):
+    if not text or text_utils.contains_authentication_secret(text, extra_secrets=secrets):
         text = f"提醒时间到啦：{scheduled_speech._line(reminder.message)}"
+    text = text_utils.clip_context_text(text, 180)
     segments = [{"type": "at", "data": {"qq": reminder.creator_id}}, {"type": "text", "data": {"text": " " + text}}]
-    message = outbound.forward_long_reply(segments, text=text, self_id=BOT_QQ)
-    return await _send_scheduled_message(group_id, message, f"@{reminder.creator_name} {text}", "群友设置的定时提醒", available)
+    return await _send_scheduled_message(group_id, segments, f"@{reminder.creator_name} {text}", "群友设置的定时提醒", available)
 
 
 async def _send_scheduled_message(group_id, message, text, annotation, available):
@@ -3102,7 +3101,9 @@ async def _send_scheduled_message(group_id, message, text, annotation, available
     if suppressed:
         return "skipped"
     message_id = chat_archive.outbound_message_id(data)
-    if not send_group_msg_succeeded(data) or not message_id:
+    if not send_group_msg_succeeded(data):
+        return "failed" if outbound.definitely_rejected(data) else "delivery_unknown"
+    if not message_id:
         return "failed"
     if available():
         remember_bot_reply(group_id, text, BOT_QQ)
@@ -3283,8 +3284,14 @@ runtime_stat(
 
 def require_inbound_auth(req: Request) -> None:
     headers = getattr(req, "headers", {})
-    if not app_helpers.request_is_authorized(headers, BRIDGE_INBOUND_TOKEN):
-        raise HTTPException(status_code=401, detail="unauthorized")
+    if BRIDGE_INBOUND_TOKEN.strip():
+        if app_helpers.request_is_authorized(headers, BRIDGE_INBOUND_TOKEN):
+            return
+    else:
+        client = getattr(req, "client", None)
+        if (client is None and not isinstance(req, Request)) or app_helpers.is_loopback_client(getattr(client, "host", None)):
+            return
+    raise HTTPException(status_code=401, detail="unauthorized")
 
 
 from qq_hermes_bridge.admin_routes import (AdminGroupRegistrationRequest, AdminMemoryAddRequest, AdminMemoryDeleteRequest, AdminMemoryStrengthenRequest, _StrictAdminModel, AdminHistoryRecoveryRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest)
@@ -3639,6 +3646,14 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             return await process_moderation_command(event, management)
     await initialize_discovered_group(event)
     request_start = runtime_now()
+    if event.get("post_type") == "notice" and event.get("notice_type") == "group_upload":
+        uploaded = event.get("file")
+        if (is_allowed_group({**event, "message_type": "group"}) and isinstance(uploaded, dict)
+                and (uploaded.get("name") or uploaded.get("fileName"))
+                and any(uploaded.get(key) for key in ("id", "file_id", "fileId", "url"))):
+            remember_message({**event, "post_type": "message", "message_type": "group",
+                              "message": [{"type": "file", "data": dict(uploaded)}]})
+            return {"ok": True, "ignored": "group_upload_recorded"}
     if event.get("post_type") == "notice" and event.get("notice_type") in {"group_recall", "message_recall"}:
         recalled_group = required_group_id_from_event(event)
         recalled_id = str(event.get("message_id") or "")
@@ -3663,24 +3678,26 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
                     intent["_reply_action_targets"] = intent["_reply_context_snapshot"].targets
                     if message_id_from_event(intent.get("event") or {}) == recalled_id:
                         intent["_trigger_recalled"] = True
-            if CHAT_ARCHIVE_CONFIG.enabled:
-                await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id)
             messages = recent_messages_for_group(recalled_group)
             for item in list(messages):
                 if any(str(item.get(k) or "") == recalled_id for k in ("message_id", "id", "message_seq", "real_id")):
                     messages.remove(item)
             _sync_legacy_recent_messages(recalled_group)
+            if CHAT_ARCHIVE_CONFIG.enabled:
+                await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id)
             if CONTEXT_PERSIST_ENABLED:
                 await save_context_cache_async()
     interaction_id = runtime_interaction_id(event)
     remember_interaction_start(interaction_id, request_start)
-    event_record = runtime_event_record(event)
+    log_record = handlers.event_log_record(event)
+    event_record = runtime_event_record({**event, "post_type": log_record["post_type"],
+                                        "message_type": log_record["message_type"]})
     emit_perf_stat("interaction_received", interaction_id=interaction_id, duration_ms=runtime_elapsed_ms(request_start), **event_record)
     increment_runtime_counter("events_total")
     if event.get("post_type") == "message" and event.get("message_type") == "group" and is_allowed_group(event):
         increment_runtime_counter("allowed_group_messages")
     runtime_stat("inbound_event", interaction_id=interaction_id, **event_record)
-    log(handlers.event_log_record(event))
+    log(log_record)
     if event.get("post_type") == "message" and event.get("message_type") == "group" and not mark_event_seen(event):
         increment_runtime_counter("duplicate_events")
         increment_runtime_counter("ignored_total")

@@ -124,7 +124,7 @@ def test_runtime_native_route_uses_one_conversation_and_sends_once(monkeypatch):
     event=make_at_event(text='Esti 解释',message_id=9765)
     result=asyncio.run(bridge.process_direct_reply_intent(975688631,{'event':event,'user_text':'解释','trigger':'at'}))
     assert result['replied'] and len(calls)==1 and len(sent)==1
-    assert '结论明确。\n\n原因与必要条件完整。' in sent[0]
+    assert '结论明确。\n原因与必要条件完整。' in sent[0]
 
 def test_native_runtime_memory_owner_remains_bound_to_current_group(tmp_path, monkeypatch):
     from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event

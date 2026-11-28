@@ -136,7 +136,8 @@ def make_reader(name, handler, *, size=None, resolver=public, **kwargs):
 
 
 @pytest.mark.parametrize(('name', 'payload', 'snippet'), [('notes.txt', b'hello password=secret', 'hello [REDACTED]'),
-    ('app.py', b'print(42)', 'print(42)'), ('document.pdf', pdf_bytes(), 'Test PDF page')])
+    ('app.py', b'print(42)', 'print(42)'), ('document.pdf', pdf_bytes(), 'Test PDF page'),
+    ('table.csv', '姓名,编号'.encode('gb18030'), '姓名,编号')])
 def test_file_cache_and_recall(name, payload, snippet):
     calls, recalled = [], set()
     reader = make_reader(name, lambda request: calls.append(request) or httpx.Response(200, content=payload),
@@ -159,6 +160,34 @@ def test_file_preflight(name, size, resolver, error):
 def test_file_stream_without_declared_size_is_bounded():
     reader = make_reader('a.txt', lambda req: httpx.Response(200, stream=httpx.ByteStream(b'x' * (files.MAX_FILE_BYTES + 1))))
     assert read(reader)['error'] == 'too_large'
+
+
+@pytest.mark.parametrize('target', ['/download', 'https://private.example/file', 'http://127.0.0.1/file'])
+def test_redirect_rechecks_file_destination(target):
+    requests, resolved = [], []
+
+    def resolver(host, port, **kwargs):
+        resolved.append(host)
+        return (private if host == 'private.example' else public)(host, port)
+
+    def handle(request):
+        requests.append(str(request.url))
+        if request.url.path == '/share':
+            return httpx.Response(302, headers={'location': target})
+        return httpx.Response(200, text='downloaded')
+
+    result = read(make_reader('notes.txt', handle, resolver=resolver))
+    if target == '/download':
+        assert result['text'] == 'downloaded'
+        assert requests == ['https://files.example/share', 'https://files.example/download']
+        assert resolved == ['files.example', 'files.example']
+    else:
+        assert result['error'] == 'unsafe_address' and requests == ['https://files.example/share']
+
+
+def test_file_text_redacts_provider_and_environment_secrets(monkeypatch):
+    monkeypatch.setenv('SAMPLE_API_KEY', 'configured-value')
+    assert files._extract('notes.txt', b'tvly-0123456789_- configured-value') == '[REDACTED] [REDACTED]'
 
 
 def test_lazy_reply_scope_and_base64_resolution():

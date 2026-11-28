@@ -83,8 +83,12 @@ def test_start_loads_local_library_for_preflight_and_application(tmp_path):
 
 
 def test_native_wal_concurrency_progresses():
+    env = os.environ.copy()
+    library = ROOT / "deploy/sqlite/.runtime/libsqlite3.so.0"
+    if library.is_file():
+        env["LD_PRELOAD"] = ":".join(filter(None, (str(library), env.get("LD_PRELOAD"))))
     result = subprocess.run([sys.executable, str(ROOT / "scripts/probe-sqlite-concurrency.py"),
-                             "--seconds", "3"], capture_output=True, text=True, timeout=20)
+                             "--seconds", "3"], env=env, capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(result.stdout)
     assert report["status"] == "ok"

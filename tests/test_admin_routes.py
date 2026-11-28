@@ -401,6 +401,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         "selected_group",
         "fallback",
         "direct_strong",
+        "primary_chat_congestion",
         "group_model_override_count",
         "group_provider_override_count",
     }

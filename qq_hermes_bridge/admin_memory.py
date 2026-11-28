@@ -396,6 +396,10 @@ def delete_or_disable_entry(
     normalized_mode = normalize_mode(mode)
     data = _load(group_id, group_config_dir=group_config_dir)
     index, item = _find_entry(data, entry_id)
+    return _apply_entry_mode(group_id, data, index, item, entry_id, normalized_mode, group_config_dir)
+
+
+def _apply_entry_mode(group_id, data, index, item, entry_id, normalized_mode, group_config_dir):
     before = _serialize_entry(group_id=group_id, index=index, item=item)
     items = data.get("manual_entries")
     if not isinstance(items, list):
@@ -489,9 +493,8 @@ def render_group_notes_for_prompt(
         entry_id = _entry_id("manual", index, item)
         raw_type = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
         entry_type = ENTRY_TYPE_ALIASES.get(raw_type, raw_type)
-        tag = "指导" if entry_type == "prompt_guidance" else "备忘"
         weight = max(0.0, _safe_float(item.get("weight"), 1.0))
-        line = f"- [{entry_id}] ({tag}) {raw_text}"
+        line = f"- (指导) {raw_text}" if entry_type == "prompt_guidance" else f"- [{entry_id}] (备忘) {raw_text}"
         active_rows.append((-weight, index, line))
     if not active_rows:
         return ""
@@ -522,6 +525,8 @@ def save_group_note(
         data = _load(group_id, group_config_dir=group_config_dir)
         count = 0
         for index, item in enumerate(data["manual_entries"]):
+            if not isinstance(item, dict) or _is_disabled(item):
+                continue
             kind = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
             if ENTRY_TYPE_ALIASES.get(kind) != "memory":
                 continue
@@ -554,12 +559,12 @@ def delete_group_note(
     if type(group_id) is not int or group_id <= 0 or type(note_id) is not str:
         return json.dumps({"status": "rejected", "reason": "invalid_input"}, ensure_ascii=False)
     try:
-        result = delete_or_disable_entry(
-            group_id,
-            entry_id=note_id,
-            mode="delete",
-            group_config_dir=group_config_dir,
-        )
+        data = _load(group_id, group_config_dir=group_config_dir)
+        index, item = _find_entry(data, note_id)
+        kind = str(item.get("entry_type") or item.get("type") or "memory").strip().lower()
+        if ENTRY_TYPE_ALIASES.get(kind) != "memory":
+            return json.dumps({"status": "forbidden", "reason": "guidance_protected"}, ensure_ascii=False)
+        result = _apply_entry_mode(group_id, data, index, item, note_id, "delete", group_config_dir)
     except AdminMemoryNotFound:
         return json.dumps({"status": "not_found", "reason": "entry not found"}, ensure_ascii=False)
     except AdminMemoryError as exc:

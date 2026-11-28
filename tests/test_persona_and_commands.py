@@ -85,7 +85,7 @@ def test_reply_prompts_require_low_bot_feeling_without_fake_human_claims():
 
     prompt = bridge.build_prompt(make_event(text="你怎么看"), "你怎么看")
 
-    assert "基础规则与群角色的关系" in prompt
+    assert "完整群角色替代默认角色" in prompt
     assert "自然" in prompt
     assert "不冒充真人经历" in prompt
     assert "标点风格强约束" not in prompt

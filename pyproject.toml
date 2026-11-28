@@ -1,0 +1,17 @@
+[project]
+name = "qq-hermes"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "httpx",
+    "pydantic",
+    "Pillow",
+    "pypdf",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+norecursedirs = [".git", ".claude", ".cursor", ".trellis", "venv", "deploy", "logs", "data", "groups", "napcat-data", "output", "archive"]

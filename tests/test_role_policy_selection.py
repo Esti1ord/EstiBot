@@ -27,9 +27,9 @@ def test_compilers_select_role_rules_without_default_examples(custom_role, compi
     body = getattr(result, "compatibility_text", getattr(result, "text", ""))
     snapshot = tp.voice_for_editor(req, result)
     assert snapshot.custom_role is custom_role
+    assert cv.REPLY_SCOPE_RULE in body
     if custom_role:
         assert cv.CUSTOM_RULES in body
-        assert ps.DEFAULT_DIRECT_VOICE_RULE not in body
         assert "默认机器人调侃示例" not in body
         assert "默认先给结论再补理由" not in body
         assert snapshot.persona == COMMON

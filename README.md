@@ -64,7 +64,7 @@ qq-hermes/
 
 ```bash
 python3 -m venv venv
-./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pytest
+./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pypdf pytest
 cp .env.example .env
 ```
 
@@ -108,6 +108,6 @@ systemctl --user enable --now qq-bot.service
 
 ```bash
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
-GROUP_IDS=101,202 TARGET_GROUP_ID=101 ./venv/bin/python -m pytest tests -q
+./venv/bin/python -m pytest -q
 git diff --check
 ```

@@ -7,6 +7,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import re
 import secrets
@@ -213,6 +214,7 @@ class Scheduler:
                 or type(creator_id) not in (int, str) or not str(creator_id).strip()
                 or not isinstance(message, str) or not 1 <= len(message.strip()) <= MAX_REMINDER_MESSAGE_CHARS
                 or '[CQ:' in message or text_utils.contains_authentication_secret(message)
+                or any(len(secret) >= 8 and secret in message for secret in text_utils.collect_env_secrets(os.environ))
                 or not isinstance(run_at, str) or not isinstance(daily_time, str)):
             return invalid
         run_at, daily_time = run_at.strip(), daily_time.strip()
@@ -326,7 +328,7 @@ class Scheduler:
                 status = 'failed'
             finally:
                 self.inflight -= 1
-            if status not in ('sent', 'skipped'):
+            if status not in ('sent', 'skipped', 'delivery_unknown'):
                 status = 'failed'
             disable = reminder.kind == 'once' and (status != 'failed' or age > 600)
             await asyncio.to_thread(self._finish_reminder, reminder, slot, status, disable)
@@ -339,7 +341,11 @@ class Scheduler:
             return False
 
     async def tick(self, now: datetime | float | None = None) -> None:
-        jobs = await asyncio.to_thread(load_jobs, self.config)
+        try:
+            jobs = await asyncio.to_thread(load_jobs, self.config)
+        except (OSError, ValueError):
+            self.record({'type': 'scheduled_speech', 'status': 'invalid_schedule'})
+            jobs = ()
         due_at = (self.now() if now is None else now if isinstance(now, datetime)
                   else datetime.fromtimestamp(now, timezone.utc))
         for job in jobs:
