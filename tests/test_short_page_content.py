@@ -6,10 +6,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from qq_hermes_bridge import page_fetch
-from qq_hermes_bridge.search.contracts import Evidence, SearchTurn
+from qq_hermes_bridge.search.contracts import SearchTurn
 from qq_hermes_bridge.search.runtime import SearchRuntime
-from qq_hermes_bridge.search.stack import _PageVerifier
 from test_page_fetch_module import fetcher
 from test_search_runtime_v2_integration import _config
 
@@ -19,7 +17,7 @@ from test_search_runtime_v2_integration import _config
     ("<p>Long invented description of the maintenance plan and its scope.</p><p>明日生效。</p>", ("maintenance plan", "明日生效。")),
     ("<p>Go.</p>", ("Go.",)),
 ])
-def test_default_fetch_and_verifier_keep_short_visible_paragraphs(html, expected):
+def test_default_fetch_keeps_short_visible_paragraphs(html, expected):
     calls = []
 
     def handler(request):
@@ -29,13 +27,7 @@ def test_default_fetch_and_verifier_keep_short_visible_paragraphs(html, expected
     subject = fetcher(handler)
     result = subject.fetch("https://public.example/notice", "公告", deadline=time.monotonic() + 1)
     assert result.ok and all(text in result.excerpt for text in expected)
-    verification = _PageVerifier(subject, "公告")(
-        Evidence("notice", "https://public.example/notice", "invented snippet"),
-        deadline=time.monotonic() + 1, timeout_seconds=1,
-    )
-    assert verification.status == "verified"
-    assert all(text in verification.excerpt for text in expected)
-    assert len(calls) == 2  # One request for each of the two explicit operations.
+    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("html", ["<p> </p>", "<script>hidden</script><style>hidden</style><noscript>hidden</noscript><template>hidden</template><svg>hidden</svg><canvas>hidden</canvas>"])

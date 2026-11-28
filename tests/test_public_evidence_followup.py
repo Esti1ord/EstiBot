@@ -65,10 +65,10 @@ def test_reference_page_reread_keeps_group_scope_and_old_timestamp():
     class Runtime:
         async def search_tool(self, turn, query, timeout):
             requested.append(query)
-            return SearchOutcome("failed", SearchIntent("search", "unknown", ""), SearchResponse(False), None, "")
+            return SearchOutcome("failed", SearchIntent("search", "unknown", ""), SearchResponse(False), "")
         async def read_url_tool(self, turn, url, timeout, **kwargs):
             requested.append((url, kwargs))
-            return SearchOutcome("ok", SearchIntent("search", "unknown", ""), SearchResponse(True, (Evidence("read", url, "new actual excerpt"),)), None, "")
+            return SearchOutcome("ok", SearchIntent("search", "unknown", ""), SearchResponse(True, (Evidence("read", url, "new actual excerpt"),)), "")
     record = ec.record(101, 3, capsule())
     owner = answer_tools.PublicResearch("What changed?", SearchTurn("", "direct", datetime.now()), search_runtime=Runtime(), group_id=101, previous_records=(record, ec.record(202, 9, capsule("foreign"))))
     assert "无效" in asyncio.run(owner.execute("read_url", {"previous": 9, "source": 1}, 20))
@@ -126,7 +126,7 @@ def test_cache_retrieval_time_and_read_page_priority_survive_later_failure():
     class Runtime:
         async def read_url_tool(self, *a, **k): return result()
         async def search_tool(self, *a, **k): return result()
-    def result(): return SearchOutcome("ok", SearchIntent("search", "unknown", ""), replies.pop(0), None, "")
+    def result(): return SearchOutcome("ok", SearchIntent("search", "unknown", ""), replies.pop(0), "")
     owner = answer_tools.PublicResearch("https://example.com/read", SearchTurn("", "direct", datetime.now()), search_runtime=Runtime())
     asyncio.run(owner.execute("read_url", {"source": 1}, 20))
     asyncio.run(owner.execute("web_search", {"query": "actual dispatched public query"}, 20))

@@ -37,11 +37,11 @@ def test_direct_terminal_cleanup_is_request_owned(monkeypatch, outcome):
     started = asyncio.Event()
     blocked = asyncio.Event()
 
-    async def no_search(*_args):
+    async def fake_build_prompt(*_args, **_kwargs):
         if outcome == 'cancel_generation':
             started.set()
             await blocked.wait()
-        return {'status': 'not_required'}
+        return 'synthetic prompt'
 
     def generate(*_args, **_kwargs):
         # Simulate a newer human message and another request in this group.
@@ -61,9 +61,8 @@ def test_direct_terminal_cleanup_is_request_owned(monkeypatch, outcome):
             return ({'status': 'failed', 'retcode': 1}, False)
         return ({'ok': True, 'data': {'message_id': 88}}, outcome == 'suppressed')
 
-    monkeypatch.setattr(bridge, 'orchestrate_direct_search', no_search)
     monkeypatch.setattr(bridge, 'generate_direct_reply', generate)
-    monkeypatch.setattr(bridge, 'build_prompt', lambda *_a, **_k: 'synthetic prompt')
+    monkeypatch.setattr(bridge, 'build_prompt_async', fake_build_prompt)
     monkeypatch.setattr(bridge, 'send_group_msg_rate_limited', send)
     monkeypatch.setattr(bridge, 'OCR_INCLUDE_IN_PROMPT', False)
 

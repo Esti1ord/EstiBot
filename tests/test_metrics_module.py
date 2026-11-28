@@ -200,7 +200,6 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     metrics.observe_runtime_stat(
         "web_search_orchestration",
         {
-            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
             "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 3,
             "url": "https://private.example/item", "key": "PRIVATE_KEY",
         },
@@ -209,23 +208,10 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     rendered = metrics.generate_latest()
 
     assert 'qq_hermes_web_search_stage_attempts_total{outcome="ok",stage="primary"} 3' in rendered
-    assert 'qq_hermes_web_search_stops_total{orchestrator_mode="v2",orchestrator_status="selected_v2",stop_reason="sufficient"} 1' in rendered
+    assert 'qq_hermes_web_search_stops_total{stop_reason="sufficient"} 1' in rendered
     assert "qq_hermes_web_search_basic_credit_equivalent_attempts_total 3" in rendered
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered
-
-
-def test_metrics_allow_fixed_v2_readiness_state():
-    metrics.observe_runtime_stat(
-        "web_search_orchestration",
-        {
-            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
-            "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 1,
-        },
-    )
-    rendered = metrics.generate_latest()
-    assert 'orchestrator_mode="v2"' in rendered
-    assert 'orchestrator_status="selected_v2"' in rendered
 
 
 def test_metrics_reject_unapproved_search_stage_and_stop_values():
@@ -236,7 +222,6 @@ def test_metrics_reject_unapproved_search_stage_and_stop_values():
     metrics.observe_runtime_stat(
         "web_search_orchestration",
         {
-            "orchestrator_mode": "v9", "orchestrator_status": "private-selector",
             "stop_reason": "private-stop", "basic_credit_equivalent_attempts": 0,
         },
     )
@@ -247,7 +232,6 @@ def test_metrics_reject_unapproved_search_stage_and_stop_values():
     assert 'outcome="unknown"' in rendered
     assert 'stop_reason="unknown"' in rendered
     assert "private-provider" not in rendered
-    assert "private-selector" not in rendered
 
 
 def test_metrics_expose_only_low_cardinality_search_reply_quality():
@@ -255,14 +239,12 @@ def test_metrics_expose_only_low_cardinality_search_reply_quality():
         "web_search_reply_quality",
         {
             "route": "direct",
-            "assessment_status": "sufficient",
             "followup_attempted": True,
             "page_fetched": True,
             "source_count_bucket": "3-5",
             "trace_mode": "requested",
             "trace_attached": True,
             "artifact_stripped": True,
-            "false_refusal_proxy": True,
             "query": "PRIVATE QUERY",
             "url": "https://private.example/item",
             "provider": "private-topology",
@@ -274,11 +256,9 @@ def test_metrics_expose_only_low_cardinality_search_reply_quality():
 
     assert "qq_hermes_web_search_reply_quality_total" in rendered
     assert 'route="direct"' in rendered
-    assert 'assessment="sufficient"' in rendered
     assert 'trace_mode="requested"' in rendered
     assert 'trace_attached="yes"' in rendered
     assert 'artifact_stripped="yes"' in rendered
-    assert 'false_refusal="yes"' in rendered
     assert "PRIVATE QUERY" not in rendered
     assert "private.example" not in rendered
     assert "private-topology" not in rendered
@@ -289,7 +269,6 @@ def test_search_reply_quality_metric_normalizes_unknown_enum_and_non_boolean_val
     metrics.observe_runtime_stat(
         "web_search_reply_quality",
         {
-            "assessment_status": "custom-topology-label",
             "followup_attempted": "yes",
             "page_fetched": 1,
             "source_count_bucket": "734",
@@ -301,14 +280,12 @@ def test_search_reply_quality_metric_normalizes_unknown_enum_and_non_boolean_val
 
     rendered = metrics.generate_latest()
 
-    assert 'assessment="unknown"' in rendered
     assert 'route="unknown"' in rendered
     assert 'source_count="unknown"' in rendered
     assert 'trace_mode="none"' in rendered
     assert 'followup="no"' in rendered
     assert 'page_fetched="no"' in rendered
     assert 'trace_attached="no"' in rendered
-    assert "custom-topology-label" not in rendered
     assert "private-provider-route" not in rendered
 
 
@@ -492,115 +469,6 @@ def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
     assert "private.example" not in rendered
 
 
-def test_metrics_expose_content_safe_local_ocr_and_semantic_continuations():
-    metrics.observe_runtime_stat(
-        "ocr_local_result",
-        {
-            "route": "direct",
-            "status": "ok",
-            "error_type": "none",
-            "duration_ms": 125,
-            "line_count_bucket": "2-4",
-            "result_len_bucket": "41-120",
-            "confidence_bucket": "high",
-            "prewarmed": True,
-            "ocr_text": "PRIVATE OCR",
-            "image_hash": "PRIVATE_HASH",
-            "endpoint": "https://private.example",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_local_direct_result",
-        {
-            "status": "included",
-            "inclusion_source": "local",
-            "local_limit": 1,
-            "result_count": 1,
-            "semantic_continuation": True,
-            "semantic_overlapped": True,
-            "message_id": "PRIVATE_MESSAGE",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_semantic_continuation",
-        {
-            "status": "completed",
-            "pending_count": 2,
-            "pending_limit": 16,
-            "result_count": 2,
-            "ok_count": 1,
-            "duration_ms": 3100,
-            "result_age_ms": 3300,
-            "updated": True,
-            "provider": "PRIVATE_PROVIDER",
-            "result_text": "PRIVATE RESULT",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_scheduler_wait",
-        {
-            "stage": "local",
-            "route": "direct",
-            "status": "admitted",
-            "queue_wait_ms": 4,
-        },
-    )
-
-    rendered = metrics.generate_latest()
-
-    assert 'qq_hermes_ocr_local_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
-    assert 'qq_hermes_ocr_local_duration_seconds_count{route="direct",status="ok"} 1' in rendered
-    assert 'qq_hermes_ocr_local_buckets_total{status="2-4",type="lines"} 1' in rendered
-    assert 'qq_hermes_ocr_local_buckets_total{status="41-120",type="result_chars"} 1' in rendered
-    assert 'qq_hermes_ocr_local_buckets_total{status="high",type="confidence"} 1' in rendered
-    assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="local",status="included"} 1' in rendered
-    assert 'qq_hermes_ocr_local_direct_semantic_continuations_total{status="scheduled"} 1' in rendered
-    assert 'qq_hermes_ocr_local_direct_semantic_overlap_total{status="true"} 1' in rendered
-    assert 'qq_hermes_ocr_semantic_continuations_total{status="completed"} 1' in rendered
-    assert 'qq_hermes_ocr_semantic_continuation_pending_tasks_count{status="completed"} 1' in rendered
-    assert 'qq_hermes_ocr_semantic_continuation_duration_seconds_count{status="completed"} 1' in rendered
-    assert 'qq_hermes_ocr_semantic_continuation_updates_total{status="true"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="local",status="admitted"} 1' in rendered
-    assert "PRIVATE" not in rendered
-    assert "private.example" not in rendered
-
-
-def test_metrics_normalize_unapproved_local_ocr_values():
-    metrics.observe_runtime_stat(
-        "ocr_local_result",
-        {
-            "route": "private-route",
-            "status": "private-status",
-            "error_type": "private-error",
-            "line_count_bucket": "private-lines",
-            "result_len_bucket": "private-result",
-            "confidence_bucket": "private-confidence",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_local_direct_result",
-        {
-            "status": "private-status",
-            "inclusion_source": "private-source",
-            "semantic_overlapped": "yes",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_semantic_continuation",
-        {"status": "private-continuation"},
-    )
-
-    rendered = metrics.generate_latest()
-
-    assert 'qq_hermes_ocr_local_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
-    assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="unknown",status="unknown"} 1' in rendered
-    assert 'qq_hermes_ocr_local_direct_semantic_overlap_total{status="false"} 1' in rendered
-    assert 'qq_hermes_ocr_semantic_continuations_total{status="unknown"} 1' in rendered
-    assert "private-route" not in rendered
-    assert "private-source" not in rendered
-    assert "private-continuation" not in rendered
-
-
 def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
     metrics.observe_runtime_stat(
         "ocr_preprocess_result",
@@ -628,63 +496,4 @@ def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
     assert "private-route" not in rendered
     assert "private-level" not in rendered
     assert "private-kind" not in rendered
-
-
-def test_phase9_metrics_expose_only_local_context_update_aggregates():
-    metrics.observe_runtime_stat(
-        "ocr_local_context_update",
-        {
-            "status": "updated",
-            "semantic_scheduled": True,
-            "result_len_bucket": "41-120",
-            "result_age_ms": 420,
-            "duration_ms": 3,
-            "ocr_text": "PRIVATE LOCAL",
-            "semantic_text": "PRIVATE SEMANTIC",
-            "message_id": "PRIVATE_MESSAGE",
-            "endpoint": "https://private.example",
-        },
-    )
-    metrics.observe_runtime_stat(
-        "ocr_local_context_update",
-        {
-            "status": "private-status",
-            "semantic_scheduled": "yes",
-            "result_len_bucket": "private-bucket",
-        },
-    )
-
-    rendered = metrics.generate_latest()
-
-    assert (
-        'qq_hermes_ocr_local_context_updates_total{status="updated"} 1'
-        in rendered
-    )
-    assert (
-        'qq_hermes_ocr_local_context_semantic_continuations_total'
-        '{status="scheduled"} 1'
-        in rendered
-    )
-    assert (
-        'qq_hermes_ocr_local_context_result_buckets_total'
-        '{status="41-120"} 1'
-        in rendered
-    )
-    assert (
-        'qq_hermes_ocr_local_context_update_duration_seconds_count'
-        '{status="updated"} 1'
-        in rendered
-    )
-    assert (
-        'qq_hermes_ocr_local_context_result_age_seconds_count'
-        '{status="updated"} 1'
-        in rendered
-    )
-    assert (
-        'qq_hermes_ocr_local_context_updates_total{status="unknown"} 1'
-        in rendered
-    )
-    assert "PRIVATE" not in rendered
-    assert "private.example" not in rendered
-    assert "private-status" not in rendered
 

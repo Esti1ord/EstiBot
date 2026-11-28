@@ -119,9 +119,6 @@ def test_actual_lifespan_and_transport_callback_stay_responsive_with_blocked_sto
     monkeypatch.setattr(store, 'observe', blocked)
     monkeypatch.setattr(bridge, 'AVAILABILITY_STORE', store)
     monkeypatch.setattr(bridge, 'ONEBOT_REVERSE_WS_ENABLED', True)
-    async def noop():
-        pass
-    monkeypatch.setattr(bridge, 'warm_local_ocr_runtime', noop)
     async def run():
         async with bridge.app_lifespan(bridge.app):
             try:

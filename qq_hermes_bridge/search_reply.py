@@ -1,9 +1,8 @@
 """Natural, provider-neutral rendering policy for search-backed replies.
 
-Retrieval remains rigorous internally, but QQ output should read like a short
-human answer.  Model-authored URLs and internal retrieval artifacts are always
-removed.  When traceability is warranted, this module may append one URL chosen
-from the bridge's validated evidence set.
+Model-authored URLs and internal retrieval artifacts are always removed. When
+the user explicitly requests a source link, this module attaches at most one
+verified URL chosen from the bridge's validated evidence set.
 """
 from __future__ import annotations
 
@@ -15,7 +14,7 @@ from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsp
 
 from .text_utils import clip_answer_text
 from .search import policy as search_policy
-from .search.contracts import Evidence, EvidenceAssessment
+from .search.contracts import Evidence
 
 
 _EVIDENCE_ID_RE = re.compile(r"(?:\[\s*S\d+\s*\]|【\s*S\d+\s*】)", re.IGNORECASE)
@@ -26,10 +25,6 @@ _INLINE_BOUNDARY_RE = re.compile(
 )
 _MARKDOWN_LINK_RE = re.compile(r"\[([^\]\n]{1,160})\]\(https?://[^\s)]+\)", re.IGNORECASE)
 _AUTOLINK_RE = re.compile(r"<https?://[^\s<>]+>", re.IGNORECASE)
-# Keep the hostname ASCII-shaped so prose such as ``https://a.example。后续``
-# cannot be swallowed into the URL token. Internationalized evidence URLs are
-# handled by the structured URL validator below; this expression only removes
-# untrusted model-authored prose URLs.
 _URL_RE = re.compile(
     r"https?://(?:\[[0-9a-f:.]+\]|[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)"
     r"(?::\d{1,5})?(?:/[^\s<>\]\[（）()，。！？；：、“”‘’]*)?"
@@ -64,16 +59,6 @@ _INTERNAL_LINE_RE = re.compile(
     r"(?:searchplan|检索计划|搜索计划|证据编号|内部证据|排名分数|provider\s*(?:name|id)?|"
     r"由\s*(?:anysearch|searxng)\s*(?:提供|检索|搜索)|(?:anysearch|searxng)\s*provider|"
     r"(?:anysearch|searxng)\s*(?:返回|结果|检索|搜索)|(?:搜索|检索)(?:服务|提供商|provider).*?(?:anysearch|searxng))",
-    re.IGNORECASE,
-)
-_HIGH_RISK_NUMBER_RE = re.compile(
-    r"(?<![\w.])(?:¥|￥|\$)?-?\d+(?:,\d{3})*(?:\.\d+)?\s*"
-    r"(?:%|％|美元|人民币|元|万元|亿元|万|亿|倍|人|户|家|台|套|名|位)(?!\w)",
-    re.IGNORECASE,
-)
-_FALSE_REFUSAL_PROXY_RE = re.compile(
-    r"(?:没(?:有)?查到|查不到|无法|没法|不能|不敢).{0,12}(?:确认|确定|回答|判断|核实)|"
-    r"(?:暂时|目前|现在).{0,8}(?:不确定|不知道|说不准)",
     re.IGNORECASE,
 )
 _TRACKING_KEYS = frozenset({
@@ -122,16 +107,6 @@ def _contains_private_artifact(value: object) -> bool:
     return False
 
 
-def reply_contains_high_risk_number(reply: object) -> bool:
-    return bool(_HIGH_RISK_NUMBER_RE.search(str(reply or "")))
-
-
-def visible_false_refusal_proxy(reply: object, assessment: EvidenceAssessment | None) -> bool:
-    """Content-safe proxy: usable evidence followed by a deterministic refusal phrase."""
-    status = str(getattr(assessment, "status", "") or "")
-    return bool(status in {"sufficient", "qualified"} and _FALSE_REFUSAL_PROXY_RE.search(str(reply or "")))
-
-
 def _clean_public_trace_url(value: object) -> str:
     raw = str(value or "").strip()
     if (
@@ -161,8 +136,6 @@ def _clean_public_trace_url(value: object) -> str:
             if not address.is_global:
                 return ""
         except ValueError:
-            # Catch legacy numeric IPv4 spellings such as 2130706433 that
-            # URL parsers may otherwise treat as an ordinary hostname.
             try:
                 packed_v4 = socket.inet_aton(host)
             except OSError:
@@ -202,6 +175,7 @@ def _strip_artifacts(value: object) -> tuple[str, bool]:
     original = str(value or "")
     text = _MARKDOWN_LINK_RE.sub(r"\1", original)
     text = _AUTOLINK_RE.sub("", text)
+
     def remove_url(match: re.Match[str]) -> str:
         candidate = match.group(0)
         trailing = ""
@@ -231,9 +205,6 @@ def _strip_artifacts(value: object) -> tuple[str, bool]:
             if re.match(r"^\s*(?:[-*•]|\d+[.)、])", line) or _SOURCE_ITEM_RE.match(line):
                 continue
             skipping_source_list = False
-        # A bare ``来源：`` left after URL removal is retrieval furniture.  A
-        # normal sentence such as ``来源：官方今天的公告`` remains useful human
-        # prose and must not disappear merely because it starts with 来源.
         if _EMPTY_SOURCE_ITEM_RE.match(line):
             continue
         kept.append(line)
@@ -279,35 +250,13 @@ def select_trace_evidence(
     return None, ""
 
 
-def _truncate_natural_text(value: str, cap: int) -> str:
-    """Bound prose without leaving a broken URL or an unexplained hard cut."""
-    text = str(value or "").strip()
-    limit = max(1, int(cap or 1))
-    if len(text) <= limit:
-        return text
-    if limit == 1:
-        return "…"
-    window = text[:limit]
-    minimum = max(1, min(limit - 1, int(limit * 0.45)))
-    sentence_end = max(window.rfind(mark) for mark in ("。", "！", "？", "!", "?", "；", ";", "\n"))
-    if sentence_end + 1 >= minimum:
-        return window[:sentence_end + 1].strip()
-    phrase_end = max(window.rfind(mark) for mark in ("，", ",", "、", " "))
-    if phrase_end >= minimum:
-        return f"{window[:phrase_end].rstrip(' ，,、；;：:')}…"
-    return f"{window[:limit - 1].rstrip()}…"
-
-
 def render_natural_search_reply(
     reply: object,
     *,
     user_text: object,
-    decision_reason: str,
-    assessment: EvidenceAssessment | None,
     evidence: object,
-    route: str,
-    max_chars: int,
-    model_owned: bool = False,
+    route: str = "direct",
+    max_chars: int = 0,
 ) -> NaturalSearchReply:
     """Remove retrieval artifacts and optionally attach one verified trace URL."""
     privacy_stripped = _contains_private_artifact(reply)
@@ -319,41 +268,30 @@ def render_natural_search_reply(
         clean = "这件事我目前还没法可靠确认。"
         stripped = True
 
-    assessment_status = str(getattr(assessment, "status", "") or "")
     explicit = search_policy.explicit_source_requested(user_text)
-    high_risk = bool(
-        decision_reason == "high_risk_metric"
-        and reply_contains_high_risk_number(clean)
-    )
-    trace_mode = "requested" if explicit else "high_risk" if high_risk else "none"
+    trace_mode = "requested" if explicit else "none"
     trace_url = ""
-    if (
-        route == "direct"
-        and not artifact_only
-        and trace_mode != "none"
-        and (assessment_status == "sufficient" or (model_owned and explicit))
-    ):
-        trace_evidence = tuple(e for e in evidence if isinstance(e, Evidence) and e.page_verification.status == "verified") if model_owned else evidence
-        _, trace_url = select_trace_evidence(trace_evidence)
+    if route == "direct" and not artifact_only and explicit:
+        items = tuple(evidence if isinstance(evidence, (tuple, list)) else ())
+        verified = tuple(e for e in items if isinstance(e, Evidence) and e.page_verification.status == "verified")
+        _, trace_url = select_trace_evidence(verified)
 
-    cap = max(1, int(max_chars or 1))
-    truncate = clip_answer_text if model_owned and route == "direct" else _truncate_natural_text
-    if trace_url and trace_mode == "requested":
-        suffix = f"\n原文在这里：{trace_url}"
-    elif trace_url:
-        suffix = f"\n这个数以这里的公开口径为准：{trace_url}"
-    else:
-        suffix = ""
+    suffix = f"\n原文在这里：{trace_url}" if trace_url else ""
     if route == "direct" and max_chars == 0:
-        return NaturalSearchReply(text=clean + suffix, trace_mode=trace_mode,
-                                  trace_attached=bool(trace_url), artifact_stripped=stripped,
-                                  privacy_stripped=privacy_stripped)
+        return NaturalSearchReply(
+            text=clean + suffix,
+            trace_mode=trace_mode,
+            trace_attached=bool(trace_url),
+            artifact_stripped=stripped,
+            privacy_stripped=privacy_stripped,
+        )
+    cap = max(1, int(max_chars or 1))
     if suffix and len(suffix) < cap:
         body_cap = max(1, cap - len(suffix))
-        body = truncate(clean, body_cap).rstrip(" ，,;；:：-—")
+        body = clip_answer_text(clean, body_cap).rstrip(" ，,;；:：-—")
         clean = f"{body}{suffix}"
     else:
-        clean = truncate(clean, cap)
+        clean = clip_answer_text(clean, cap)
         trace_url = ""
     return NaturalSearchReply(
         text=clean,

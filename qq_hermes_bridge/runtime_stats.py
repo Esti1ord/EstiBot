@@ -65,43 +65,33 @@ SAFE_FIELD_NAMES = {
 SAFE_LABEL_REPLACEMENTS = str.maketrans({" ": "_", "/": "_", "\\": "_", ":": "_"})
 SEARCH_REPLY_QUALITY_SAFE_FIELDS = frozenset({
     "route",
-    "assessment_status",
     "followup_attempted",
     "page_fetched",
     "source_count_bucket",
     "trace_mode",
     "trace_attached",
     "artifact_stripped",
-    "false_refusal_proxy",
 })
 SEARCH_REPLY_QUALITY_ENUMS = {
     "route": frozenset({"direct", "proactive", "unknown"}),
-    "assessment_status": frozenset({"sufficient", "qualified", "insufficient", "conflicting", "unknown"}),
     "source_count_bucket": frozenset({"0", "1", "2", "3-5", "6-10", "unknown"}),
-    "trace_mode": frozenset({"none", "requested", "high_risk", "unknown"}),
+    "trace_mode": frozenset({"none", "requested", "unknown"}),
 }
 SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
     "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
-    "false_refusal_proxy",
 })
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
-    "stage": frozenset({"primary", "assist", "fallback", "deepseek", "page_fetch", "followup", "final", "unknown"}),
+    "stage": frozenset({"primary", "assist", "fallback", "deepseek", "final", "unknown"}),
     "outcome": frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"}),
     "attempt_count_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
 }
 SEARCH_ORCHESTRATION_SAFE_FIELDS = frozenset({
-    "orchestrator_mode",
-    "orchestrator_status",
     "stop_reason",
     "basic_credit_equivalent_attempts",
     "basic_credit_equivalent_bucket",
 })
 SEARCH_ORCHESTRATION_ENUMS = {
-    "orchestrator_mode": frozenset({"v2", "unknown"}),
-    "orchestrator_status": frozenset({
-        "selected_v2", "v2_unavailable", "unknown",
-    }),
     "stop_reason": frozenset({
         "sufficient", "qualified", "insufficient", "conflicting", "failed",
         "disabled", "no_search", "budget_exhausted", "unknown",
@@ -110,7 +100,7 @@ SEARCH_ORCHESTRATION_ENUMS = {
 }
 SEARCH_RESULT_SAFE_FIELDS = frozenset({
     "route", "operation", "action", "reason", "status", "enabled", "ok",
-    "result_count", "error_type", "cached", "assessment_status",
+    "result_count", "error_type", "cached",
     "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
     "duration_bucket",
 })
@@ -119,7 +109,7 @@ OCR_SCHEDULER_SAFE_FIELDS = frozenset({
     "pending_count", "pending_limit", "result_age_ms",
 })
 OCR_SCHEDULER_ENUMS = {
-    "stage": frozenset({"fetch", "preprocess", "local", "provider", "task", "context_update", "unknown"}),
+    "stage": frozenset({"fetch", "preprocess", "provider", "task", "context_update", "unknown"}),
     "route": frozenset({"direct", "background", "unknown"}),
     "status": frozenset({"admitted", "stale", "queue_full", "unknown"}),
 }
@@ -156,52 +146,6 @@ OCR_PREPROCESS_ENUMS = {
     "dimension_bucket": frozenset({"0", "1k", "1-2k", "2-4k", "4-8k", "8k+", "unknown"}),
     "frame_count_bucket": frozenset({"0", "1", "2-4", "5-16", "17+", "unknown"}),
     "media_kind": frozenset({"jpeg", "png", "webp", "gif", "unknown"}),
-}
-OCR_LOCAL_SAFE_FIELDS = frozenset({
-    "route", "status", "error_type", "duration_ms", "line_count_bucket",
-    "result_len_bucket", "confidence_bucket", "prewarmed",
-})
-OCR_LOCAL_ENUMS = {
-    "route": frozenset({"direct", "background", "unknown"}),
-    "status": frozenset({"ok", "empty", "error", "unavailable", "disabled", "unknown"}),
-    "error_type": frozenset({
-        "none", "disabled", "dependency_unavailable", "engine_init_error",
-        "inference_error", "invalid_result", "empty_image", "no_text",
-        "internal_error", "stale_context_queue", "unknown",
-    }),
-    "line_count_bucket": frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"}),
-    "result_len_bucket": frozenset({"0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown"}),
-    "confidence_bucket": frozenset({"none", "low", "medium", "high", "unknown"}),
-}
-OCR_LOCAL_DIRECT_SAFE_FIELDS = frozenset({
-    "status", "inclusion_source", "local_limit", "result_count",
-    "semantic_continuation", "semantic_overlapped",
-})
-OCR_LOCAL_DIRECT_ENUMS = {
-    "status": frozenset({"included", "empty", "unknown"}),
-    "inclusion_source": frozenset({"local", "semantic_cache", "none", "unknown"}),
-}
-OCR_LOCAL_CONTEXT_SAFE_FIELDS = frozenset({
-    "status", "semantic_scheduled", "result_len_bucket",
-    "result_age_ms", "duration_ms",
-})
-OCR_LOCAL_CONTEXT_ENUMS = {
-    "status": frozenset({
-        "updated", "not_updated", "stale", "empty", "error", "unknown",
-    }),
-    "result_len_bucket": frozenset({
-        "0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown",
-    }),
-}
-OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS = frozenset({
-    "status", "pending_count", "pending_limit", "result_count", "ok_count",
-    "duration_ms", "result_age_ms", "updated",
-})
-OCR_SEMANTIC_CONTINUATION_ENUMS = {
-    "status": frozenset({
-        "scheduled", "completed", "empty", "error", "cancelled",
-        "capacity_fallback", "unknown",
-    }),
 }
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
@@ -316,15 +260,6 @@ def _bounded_dialogue_trace_numeric(value: Any, *, upper: int) -> int:
     if not math.isfinite(numeric):
         return 0
     return max(0, min(upper, int(numeric)))
-
-
-def _bounded_dialogue_planner_latency_ms(value: Any) -> float:
-    if type(value) not in {int, float}:
-        return 0.0
-    numeric = float(value)
-    if not math.isfinite(numeric):
-        return 0.0
-    return round(max(0.0, min(60_000.0, numeric)), 3)
 
 
 def enabled_from_env(value: str) -> bool:
@@ -574,10 +509,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
         "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
-        "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
-        "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
-        "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
-        "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_SAFE_FIELDS,
     }
     enum_allowlists = {
@@ -591,10 +522,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
         "ocr_cache_event": OCR_CACHE_ENUMS,
         "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
-        "ocr_local_result": OCR_LOCAL_ENUMS,
-        "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
-        "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
-        "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
@@ -646,45 +573,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
                 continue
             if clean_key in {"animated", "resized", "reencoded"}:
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-        if stat == "ocr_local_result":
-            if clean_key == "duration_ms":
-                safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
-                continue
-            if clean_key == "prewarmed":
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-        if stat == "ocr_local_direct_result":
-            if clean_key in {"local_limit", "result_count"}:
-                safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
-                continue
-            if clean_key in {"semantic_continuation", "semantic_overlapped"}:
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-        if stat == "ocr_local_context_update":
-            if clean_key in {"duration_ms", "result_age_ms"}:
-                safe[clean_key] = _bounded_ocr_scheduler_numeric(
-                    "queue_wait_ms",
-                    value,
-                )
-                continue
-            if clean_key == "semantic_scheduled":
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-        if stat == "ocr_semantic_continuation":
-            if clean_key in {
-                "pending_count", "pending_limit", "result_count", "ok_count",
-                "duration_ms", "result_age_ms",
-            }:
-                numeric_key = (
-                    "queue_wait_ms"
-                    if clean_key in {"duration_ms", "result_age_ms"}
-                    else clean_key
-                )
-                safe[clean_key] = _bounded_ocr_scheduler_numeric(numeric_key, value)
-                continue
-            if clean_key == "updated":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "dialogue_turn_trace":

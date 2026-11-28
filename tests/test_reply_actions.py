@@ -304,7 +304,6 @@ def test_selected_image_can_use_primary_when_deep_review_disabled(monkeypatch):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, "OCR_ENABLED", True)
     monkeypatch.setattr(bridge, "OCR_INCLUDE_IN_PROMPT", True)
-    monkeypatch.setattr(bridge, "OCR_MODEL_REVIEW_ENABLED", False)
     monkeypatch.setattr(bridge, "ocr_enabled_for_route", lambda *a: True)
     monkeypatch.setattr(bridge, "deep_vision_provider", lambda: None)
     monkeypatch.setattr(bridge, "cached_ocr_reference_result", lambda *a, **k: None)

@@ -373,3 +373,49 @@ def test_build_vision_provider_supports_model_aliases(alias):
 )
 def test_normalize_vision_provider_kind(provider, expected):
     assert vision.normalize_vision_provider_kind(provider) == expected
+
+
+def test_parse_open_images_args_validates_bounds_and_deduplicates():
+    assert vision.parse_open_images_args({"images": [2, 1, 2], "question": "看清楚字"}, 3) == ((2, 1), "看清楚字")
+    assert vision.parse_open_images_args({"images": [1, 2, 3, 4, 5], "question": "对比"}, 6) == ((1, 2, 3, 4, 5), "对比")
+    assert vision.parse_open_images_args({"images": [1, 2, 3], "question": "对比"}, 2) is None
+    assert vision.parse_open_images_args({"images": [], "question": "看图"}, 2) is None
+    assert vision.parse_open_images_args({"images": [0], "question": "看图"}, 2) is None
+    assert vision.parse_open_images_args({"images": [3], "question": "看图"}, 2) is None
+    assert vision.parse_open_images_args({"images": [True], "question": "看图"}, 2) is None
+    assert vision.parse_open_images_args({"images": [1], "question": "   "}, 2) is None
+    assert vision.parse_open_images_args("invalid", 2) is None
+
+
+def test_recognize_images_sends_ordered_multi_image_batch(monkeypatch):
+    monkeypatch.setenv("VISION_API_KEY", "test-api-key")
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "对比完成"}}]})
+
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://api.example.test/v1",
+        model="vision-model",
+        api_key_env="VISION_API_KEY",
+        transport=httpx.MockTransport(handler),
+    )
+    first = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=0, type="image", file_id="a.png"),
+        status="ok",
+        content=b"img-1",
+        content_type="image/png",
+    )
+    second = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=1, type="image", file_id="b.png"),
+        status="ok",
+        content=b"img-2",
+        content_type="image/png",
+    )
+    result = provider.recognize_images([first, second], prompt="对比两图")
+    assert result.status == "ok"
+    assert result.text == "对比完成"
+    content = bodies[0]["messages"][0]["content"]
+    assert content[0] == {"type": "text", "text": "对比两图"}
+    assert [item["type"] for item in content[1:]] == ["image_url", "image_url"]

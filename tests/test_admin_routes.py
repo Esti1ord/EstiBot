@@ -413,12 +413,10 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["direct_strong"]["model_only_override"] is True
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
     assert state["model_routing"]["selected_group"]["model"] == "deepseekv4flash"
-    assert set(state["web_search"]) == {
-        "enabled", "orchestrator_mode", "orchestrator_status", "provider_count",
+    assert set(state["web_search"]) >= {
+        "enabled", "provider_count",
         "primary", "assist", "fallback", "page_fetch", "available", "cache_policy_present",
     }
-    assert state["web_search"]["orchestrator_mode"] == "v2"
-    assert state["web_search"]["orchestrator_status"] in {"selected_v2", "v2_unavailable"}
     assert set(state["web_search"]["page_fetch"]) == {
         "enabled", "configured", "ready", "max_page_count",
     }
@@ -938,8 +936,6 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_MAX_CONCURRENT_TASKS = 3
     bridge.OCR_MAX_CONCURRENT_FETCHES = 5
     bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 4
-    bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 2
-    bridge.OCR_LOCAL_MAX_CONTEXT_TASKS = 1
     bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 7
@@ -955,39 +951,18 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_ENABLED = True
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
-    bridge.OCR_LOCAL_ENABLED = True
-    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
-    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
     bridge.OCR_INCLUDE_IN_PROMPT = True
     bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
     bridge.OCR_INCLUDE_IN_CONTEXT = True
     bridge.OCR_TRIGGER_MODE = "direct_and_context"
-    bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
-    bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
-    bridge.OCR_LOCAL_USE_ANGLE_CLS = False
-    bridge.OCR_LOCAL_MIN_CONFIDENCE = 0.5
-    bridge.OCR_LOCAL_MAX_LINES = 64
-    bridge.OCR_LOCAL_MAX_RESULT_CHARS = 700
-    bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 16
-
-    class SafeLocalRuntime:
-        def safe_status(self):
-            return {
-                "available": True,
-                "initialized": True,
-                "prewarmed": True,
-                "last_status": "ok",
-            }
-
     bridge._ocr_scheduler_runtime = None
-    bridge._ocr_local_runtime = SafeLocalRuntime()
 
     ocr_state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]
     status = ocr_state["status"]
     for removed_key in (
         "semantic_skip_shadow", "background_semantic_skip_shadow",
         "background_confidence_shadow", "direct_local_inclusion_shadow",
-        "local_empty_stage_shadow",
+        "local_empty_stage_shadow", "model_review",
     ):
         assert removed_key not in ocr_state
 
@@ -1009,26 +984,6 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["preprocess_max_dimension"] == 4096
     assert status["preprocess_max_bytes"] == 2_097_152
     assert status["preprocess_jpeg_quality"] == 84
-    assert status["local_enabled"] is True
-    assert status["local_context_enabled"] is True
-    assert status["local_context_active"] is True
-    assert status["direct_semantic_overlap_enabled"] is True
-    assert status["direct_semantic_overlap_active"] is True
-    assert status["local_dependency_available"] is True
-    assert status["local_initialized"] is True
-    assert status["local_prewarmed"] is True
-    assert status["local_last_status"] == "ok"
-    assert status["local_limit"] == 2
-    assert status["background_local_limit"] == 1
-    assert status["local_max_context_tasks"] == 1
-    assert status["local_max_images_direct"] == 1
-    assert status["local_det_max_side"] == 1024
-    assert status["local_use_angle_cls"] is False
-    assert status["local_min_confidence"] == 0.5
-    assert status["local_max_lines"] == 64
-    assert status["local_max_result_chars"] == 700
-    assert status["semantic_task_count"] == 0
-    assert status["semantic_task_max"] == 16
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256

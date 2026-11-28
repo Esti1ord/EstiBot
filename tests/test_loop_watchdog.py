@@ -95,16 +95,8 @@ def test_lifespan_owns_watchdog_and_stops_before_cleanup(monkeypatch):
         def stop(self):
             calls.append("stop")
 
-    async def noop(*args, **kwargs):
-        pass
-
-    async def cleanup():
-        assert calls[-1] == "stop"
-
     monkeypatch.setenv("EVENT_LOOP_WATCHDOG_SECONDS", "120")
     monkeypatch.setattr(bridge.loop_watchdog, "LoopWatchdog", FakeWatchdog)
-    monkeypatch.setattr(bridge, "warm_local_ocr_runtime", noop)
-    monkeypatch.setattr(bridge, "wait_ocr_semantic_tasks", cleanup)
 
     async def run():
         with pytest.raises(RuntimeError, match="invented"):

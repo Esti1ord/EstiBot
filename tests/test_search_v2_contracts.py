@@ -1,26 +1,11 @@
 from __future__ import annotations
 
 import dataclasses
-import importlib.util
-from datetime import date, datetime, timezone
-from pathlib import Path
+from datetime import datetime, timezone
 
 import pytest
 
 from qq_hermes_bridge.search import contracts
-from qq_hermes_bridge.search.providers.base import SearchProvider
-from qq_hermes_bridge.search.runtime import SearchRuntime
-
-
-BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
-
-
-def load_bridge_module():
-    spec = importlib.util.spec_from_file_location("bridge_search_v2_under_test", BRIDGE_PATH)
-    module = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(module)
-    return module
 
 
 def _provenance(provider: str, role: str, variant: str) -> contracts.EvidenceProvenance:
@@ -39,30 +24,11 @@ def _provenance(provider: str, role: str, variant: str) -> contracts.EvidencePro
 
 
 def test_contracts_are_frozen_bounded_repr_hidden_and_runtime_independent():
-    mutable_range = [date(2026, 7, 13), date(2026, 7, 12)]
     intent = contracts.SearchIntent(
         action="search",
-        reason="event_schedule",
+        reason="unknown",
         subject="private-query-needle" * 30,
-        volatility="live",
-        risk="external_fact",
-        answer_slot="event_matchup",
-        target_date=date(2026, 7, 12),
-        date_range=mutable_range,
         timezone_name="Asia/Shanghai",
-    )
-    variant = contracts.QueryVariant(
-        variant_id="opaque-plan-fragment",
-        text="private-query-needle",
-        purpose="date",
-        preferred_domains=tuple(f"site-{index}.org" for index in range(20)),
-    )
-    plan = contracts.RetrievalPlan(
-        plan_id="opaque-plan-id",
-        intent=intent,
-        variants=(variant,) * 8,
-        budget=contracts.RetrievalBudget(total_seconds=999, max_prompt_evidence=999),
-        max_followups=9,
     )
     evidence = contracts.Evidence(
         title="private-title",
@@ -83,22 +49,13 @@ def test_contracts_are_frozen_bounded_repr_hidden_and_runtime_independent():
         "ok",
         intent,
         response,
-        contracts.EvidenceAssessment("sufficient", "adequate_evidence"),
         "private-rendered-context",
     )
 
     assert len(intent.subject) == 200
-    assert intent.date_range == (date(2026, 7, 12), date(2026, 7, 13))
-    mutable_range[0] = date(2030, 1, 1)
-    assert intent.date_range == (date(2026, 7, 12), date(2026, 7, 13))
-    assert len(variant.preferred_domains) == 8
-    assert len(plan.variants) == 1
-    assert plan.budget.total_seconds == 60.0
-    assert plan.budget.max_prompt_evidence == 10
-    assert plan.max_followups == 1
-    combined_repr = repr((intent, variant, plan, evidence, request, response, turn, outcome))
+    combined_repr = repr((intent, evidence, request, response, turn, outcome))
     for unsafe in (
-        "private-query-needle", "opaque-plan-id", "private-url", "private-provider",
+        "private-query-needle", "private-url", "private-provider",
         "private-group-key", "private-user-key", "private-rendered-context",
     ):
         assert unsafe not in combined_repr

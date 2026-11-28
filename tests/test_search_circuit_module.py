@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from qq_hermes_bridge.search import cache, circuit, contracts, orchestrator
+from qq_hermes_bridge.search import cache, circuit, contracts
 
 
 class Clock:
@@ -86,9 +86,8 @@ def test_import_boundary_is_provider_neutral_and_content_free():
         + [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     )
     for forbidden in (
-        "runtime", "config", "cache", "orchestrator", "planner", "ranking",
-        "assessment", "prompt", "search_service", "tavily", "anysearch",
-        "searxng", "httpx", "os", "subprocess", "hermes", "session",
+        "runtime", "config", "cache", "prompt", "search_service",
+        "tavily", "anysearch", "searxng", "httpx", "os", "subprocess", "hermes", "session",
     ):
         assert forbidden not in imported
 
@@ -575,29 +574,6 @@ def test_half_open_success_is_visible_immediately_and_then_cacheable():
     assert recovered.ok and not cache.is_trusted_cache_response(recovered)
     assert stack.circuit_status.state == "closed"
     assert cache.is_trusted_cache_response(stack.search(request("same")))
-
-
-def test_orchestrator_falls_back_on_zero_cost_circuit_rejection():
-    clock = Clock()
-    raw = Provider([contracts.SearchResponse(False, error_type="timeout")])
-    primary = wrapper(raw, clock)
-    primary.search(request("prime circuit"))
-    fallback = Provider([success("fallback", cost=0)])
-    plan = contracts.RetrievalPlan(
-        "circuit-fallback",
-        contracts.SearchIntent("search", "explicit_search", "public topic", volatility="current"),
-        (contracts.QueryVariant("q1", "public topic", "primary"),),
-        budget=contracts.RetrievalBudget(
-            total_seconds=8, tavily_basic_request_limit=1, anysearch_call_limit=0,
-            searxng_call_limit=1, page_fetch_limit=0,
-        ),
-    )
-    ticks = iter(index / 10 for index in range(100))
-    result = orchestrator.SearchOrchestrator(
-        primary=primary, fallback=fallback, monotonic=lambda: next(ticks),
-    ).execute(plan, operational_date=date(2026, 7, 12))
-    assert fallback.calls
-    assert result.response.execution_summary.tavily_basic_credit_equivalent_attempts == 0
 
 
 def test_high_contention_state_remains_bounded():

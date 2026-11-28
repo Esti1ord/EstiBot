@@ -23,10 +23,10 @@ def test_followup_uses_context_resolved_query_then_direct_url_in_same_session():
     class Runtime:
         async def search_tool(self, turn, query, timeout):
             called.append(('query', query))
-            return SearchOutcome('ok', SearchIntent('search','unknown',query), SearchResponse(True,(Evidence('Old table','https://example.com/202510','2025 table'),)),None,'')
+            return SearchOutcome('ok', SearchIntent('search','unknown',query), SearchResponse(True,(Evidence('Old table','https://example.com/202510','2025 table'),)),'')
         async def read_url_tool(self, turn, url, timeout, **kwargs):
             called.append(('url',url))
-            return SearchOutcome('ok',SearchIntent('search','unknown',''),SearchResponse(True,(Evidence('Current table',url,'2026 fixture titles A and B'),)),None,'')
+            return SearchOutcome('ok',SearchIntent('search','unknown',''),SearchResponse(True,(Evidence('Current table',url,'2026 fixture titles A and B'),)),'')
     research=owner(Runtime())
     def tool(name, args):
         return native_chat.Turn(True, {'role':'assistant','content':'','tool_calls':[{'id':name,'type':'function','function':{'name':name,'arguments':json.dumps(args)}}]})
@@ -46,7 +46,7 @@ def test_direct_url_keeps_pagination_and_find():
     class Runtime:
         async def read_url_tool(self,turn,url,timeout,**kwargs):
             requests.append((url,kwargs))
-            return SearchOutcome('ok',SearchIntent('search','unknown',''),SearchResponse(True,(Evidence('page',url,'later exact text'),)),None,'')
+            return SearchOutcome('ok',SearchIntent('search','unknown',''),SearchResponse(True,(Evidence('page',url,'later exact text'),)),'')
     r=owner(Runtime())
     result=json.loads(asyncio.run(r.execute('read_url',{'url':'https://example.com/202610','offset':8000,'find':'specific title'},20)))
     assert result['status']=='ok'
@@ -65,8 +65,8 @@ def test_empty_result_and_read_error_do_not_erase_previous_success():
     class Runtime:
         async def search_tool(self,turn,query,timeout):
             response=SearchResponse(True,(Evidence('actual','https://example.com/','useful'),)) if query=='success' else SearchResponse(False,error_type='empty_results')
-            return SearchOutcome('ok' if response.ok else 'failed',SearchIntent('search','unknown',query),response,None,'')
-        async def read_url_tool(self,*args,**kwargs):return SearchOutcome('failed',SearchIntent('search','unknown',''),SearchResponse(False,error_type='http_error'),None,'')
+            return SearchOutcome('ok' if response.ok else 'failed',SearchIntent('search','unknown',query),response,'')
+        async def read_url_tool(self,*args,**kwargs):return SearchOutcome('failed',SearchIntent('search','unknown',''),SearchResponse(False,error_type='http_error'),'')
     r=owner(Runtime())
     asyncio.run(r.execute('web_search',{'query':'success'},20))
     empty=json.loads(asyncio.run(r.execute('web_search',{'query':'no matching sources'},20)))

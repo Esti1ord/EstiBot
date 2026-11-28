@@ -75,7 +75,6 @@ def test_image_search_tool_available_without_text_memory_permission():
 def test_followup_inspects_two_originals_from_snapshot_in_any_group(monkeypatch, group):
     b = configure_native(monkeypatch)
     monkeypatch.setattr(b, "OCR_ENABLED", True)
-    monkeypatch.setattr(b, "OCR_MODEL_REVIEW_ENABLED", True)
     monkeypatch.setattr(b, "OCR_INCLUDE_IN_PROMPT", True)
     monkeypatch.setattr(b, "IMAGE_MEMORY_ENABLED", False)
     monkeypatch.setattr(b, "ocr_enabled_for_route", lambda _: True)
@@ -156,7 +155,6 @@ def test_text_only_followup_recovers_originals_once_after_restart(monkeypatch):
     b = configure_native(monkeypatch)
     monkeypatch.setattr(b, "OCR_ENABLED", True)
     monkeypatch.setattr(b, "OCR_INCLUDE_IN_PROMPT", True)
-    monkeypatch.setattr(b, "OCR_MODEL_REVIEW_ENABLED", True)
     monkeypatch.setattr(b, "IMAGE_MEMORY_ENABLED", False)
     monkeypatch.setattr(b, "ocr_enabled_for_route", lambda _: True)
     monkeypatch.setattr(b, "cached_ocr_reference_result", lambda *a, **kw: None)

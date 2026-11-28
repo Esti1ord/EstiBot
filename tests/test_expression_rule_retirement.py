@@ -62,6 +62,6 @@ def test_unresolved_is_retained_as_data_without_body_or_word_filter(body):
 @pytest.mark.parametrize("status", ["disabled", "failed"])
 def test_search_status_does_not_prescribe_a_disclaimer_or_question(status):
     from qq_hermes_bridge.search.rendering import render_context
-    text = render_context(status=status, response=None, assessment=None)
+    text = render_context(status=status, response=None)
     assert not any(rule in text for rule in RETIRED)
     assert "不虚构核查结果" in text

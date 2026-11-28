@@ -4,29 +4,26 @@ import asyncio
 from dataclasses import replace
 from datetime import datetime
 import threading
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import httpx
 
-from qq_hermes_bridge import search_config
+from qq_hermes_bridge import page_fetch, search_config
+from qq_hermes_bridge.search.cache import compose_provider_route
 from qq_hermes_bridge.search.contracts import (
     Evidence,
-    EvidenceAssessment,
     SearchExecutionSummary,
     SearchResponse,
     SearchTurn,
 )
-from qq_hermes_bridge.search.orchestrator import OrchestrationResult
-from qq_hermes_bridge.search.rendering import render_context, render_evidence
+from qq_hermes_bridge.search.rendering import evidence_context, render_context, render_evidence
 from qq_hermes_bridge.search.runtime import SearchRuntime
 from qq_hermes_bridge.search.stack import (
-    _PageVerifier,
     RouteReadiness,
     SearchV2Stack,
     build_v2_stack,
 )
-from qq_hermes_bridge.search.cache import compose_provider_route
-from qq_hermes_bridge import page_fetch
 
 
 def _config():
@@ -44,70 +41,6 @@ def _config():
     )
 
 
-class _FakeOrchestrator:
-    def __init__(self, *, raises=False):
-        self.calls = []
-        self.thread_ids = []
-        self.raises = raises
-
-    def execute(self, plan, *, operational_date):
-        self.calls.append((plan, operational_date))
-        self.thread_ids.append(threading.get_ident())
-        if self.raises:
-            raise RuntimeError("private query and provider detail")
-        evidence = Evidence(
-            "2026 MSI 决赛对阵",
-            "https://example.com/msi-final",
-            "7月12日的决赛是 BLG 对阵 HLE。",
-            source="tavily-internal-name",
-            published_at="2026-07-12",
-        )
-        summary = SearchExecutionSummary(
-            primary_attempts=1,
-            primary_outcome="ok",
-            tavily_basic_credit_equivalent_attempts=1,
-            stop_reason="qualified",
-        )
-        response = SearchResponse(True, (evidence,), execution_summary=summary)
-        assessment = EvidenceAssessment(
-            "qualified", "current_event_single_source",
-            frozenset({"independent_source"}), "reply_uncertain", 1, 1, 0,
-        )
-        return OrchestrationResult(response, assessment, ())
-
-
-class _FakeStack:
-    available = True
-
-    def __init__(self, orchestrator):
-        self.orchestrator = orchestrator
-        self.plans = []
-
-    def orchestrator_for(self, plan):
-        self.plans.append(plan)
-        return self.orchestrator
-
-    def admin_status(self):
-        route = {"configured": True, "ready": True, "health": "unknown", "circuit": {"state": "closed", "failure_class": "none", "probe_in_flight": False}}
-        return {
-            "available": True,
-            "provider_count": 3,
-            "primary": dict(route),
-            "assist": dict(route),
-            "fallback": dict(route),
-            "page_fetch": {"enabled": True, "configured": True, "ready": True, "max_page_count": 3},
-            "cache_policy_present": True,
-        }
-
-
-def _runtime(config, stack, *, observer=None):
-    return SearchRuntime(
-        config=config,
-        v2_stack=stack,
-        observer=observer,
-    )
-
-
 def _turn(text="搜一下2026年7月12日英雄联盟MSI决赛对阵", *, group=123, route="direct"):
     return SearchTurn(
         text,
@@ -118,145 +51,108 @@ def _turn(text="搜一下2026年7月12日英雄联盟MSI决赛对阵", *, group=
     )
 
 
-def test_v2_direct_classifies_plans_once_and_hands_whole_execution_off_loop():
-    orchestrator = _FakeOrchestrator()
-    runtime = _runtime(_config(), _FakeStack(orchestrator))
+class _Provider:
+    name = "fake"
+
+    def __init__(self, *, ok=True, raises=False):
+        self.calls = []
+        self.thread_ids = []
+        self.ok = ok
+        self.raises = raises
+
+    @staticmethod
+    def normalize_request(request):
+        return request
+
+    def search(self, request):
+        self.calls.append(request)
+        self.thread_ids.append(threading.get_ident())
+        if self.raises:
+            raise RuntimeError("private query and provider detail")
+        if not self.ok:
+            return SearchResponse(False, error_type="http_status")
+        return SearchResponse(
+            True,
+            (Evidence(
+                "2026 MSI 决赛对阵",
+                "https://example.com/msi-final",
+                "7月12日的决赛是 BLG 对阵 HLE。",
+                source="tavily-internal-name",
+                published_at="2026-07-12",
+            ),),
+            execution_summary=SearchExecutionSummary(
+                tavily_basic_credit_equivalent_attempts=1,
+            ),
+        )
+
+
+def _stack(primary=None, assist=None, fallback=None, *, available=True):
+    roles = {role: RouteReadiness(True, True) for role in ("primary", "assist", "fallback")}
+    return SearchV2Stack(
+        available,
+        primary=primary,
+        assist=assist,
+        fallback=fallback,
+        roles=roles,
+        cache_policy_present=True,
+    )
+
+
+def test_search_tool_runs_off_loop_and_stops_after_primary_success():
+    raw_primary, raw_assist, raw_fallback = _Provider(), _Provider(), _Provider()
+    primary = compose_provider_route(raw_primary, provider_identity=("primary",), request_normalizer=raw_primary.normalize_request)
+    assist = compose_provider_route(raw_assist, provider_identity=("assist",), request_normalizer=raw_assist.normalize_request)
+    fallback = compose_provider_route(raw_fallback, provider_identity=("fallback",), request_normalizer=raw_fallback.normalize_request)
+    runtime = SearchRuntime(config=_config(), v2_stack=_stack(primary, assist, fallback))
     loop_thread = threading.get_ident()
 
-    outcome = asyncio.run(runtime.search_direct(_turn()))
+    outcome = asyncio.run(runtime.search_tool(_turn(), "2026 MSI 决赛对阵", 5.0))
 
     assert outcome.status == "ok"
-    assert outcome.assessment.status == "qualified"
-    assert len(orchestrator.calls) == 1
-    assert orchestrator.thread_ids == [orchestrator.thread_ids[0]]
-    assert orchestrator.thread_ids[0] != loop_thread
+    assert len(raw_primary.calls) == 1
+    assert raw_assist.calls == []
+    assert raw_fallback.calls == []
+    assert raw_primary.thread_ids[0] != loop_thread
+    assert outcome.execution_summary.primary_attempts == 1
+    assert outcome.execution_summary.tavily_basic_credit_equivalent_attempts == 1
     assert "BLG 对阵 HLE" in outcome.rendered_context
     assert "tavily" not in outcome.rendered_context.casefold()
 
 
-def test_v2_direct_runs_real_route_composition_and_stops_after_one_primary():
-    class Provider:
-        name = "fake"
+def test_search_tool_fails_over_when_primary_fails():
+    raw_primary = _Provider(ok=False)
+    raw_fallback = _Provider(ok=True)
+    runtime = SearchRuntime(config=_config(), v2_stack=_stack(primary=raw_primary, fallback=raw_fallback))
 
-        def __init__(self):
-            self.calls = []
-
-        @staticmethod
-        def normalize_request(request):
-            return request
-
-        def search(self, request):
-            self.calls.append(request)
-            return SearchResponse(
-                True,
-                (Evidence(
-                    "Python programming language",
-                    "https://python.org/about",
-                    "Python is a readable general-purpose programming language.",
-                    published_at="2026-06-01",
-                ),),
-                execution_summary=SearchExecutionSummary(
-                    tavily_basic_credit_equivalent_attempts=1,
-                ),
-            )
-
-    raw_primary, raw_assist, raw_fallback = Provider(), Provider(), Provider()
-    primary = compose_provider_route(raw_primary, provider_identity=("primary",), request_normalizer=raw_primary.normalize_request)
-    assist = compose_provider_route(raw_assist, provider_identity=("assist",), request_normalizer=raw_assist.normalize_request)
-    fallback = compose_provider_route(raw_fallback, provider_identity=("fallback",), request_normalizer=raw_fallback.normalize_request)
-    roles = {role: RouteReadiness(True, True) for role in ("primary", "assist", "fallback")}
-    stack = SearchV2Stack(True, primary, assist, fallback, roles=roles, cache_policy_present=True)
-    runtime = _runtime(_config(), stack)
-
-    outcome = asyncio.run(runtime.search_direct(_turn("搜一下 Python 是什么")))
+    outcome = asyncio.run(runtime.search_tool(_turn(), "MSI 决赛", 5.0))
 
     assert outcome.status == "ok"
-    assert outcome.assessment.status == "sufficient"
     assert len(raw_primary.calls) == 1
-    assert raw_assist.calls == []
-    assert raw_fallback.calls == []
-    assert outcome.execution_summary.primary_attempts == 1
-    assert outcome.execution_summary.tavily_basic_credit_equivalent_attempts == 1
+    assert len(raw_fallback.calls) == 1
+    assert outcome.execution_summary.fallback_attempts == 1
 
 
-def test_v2_proactive_uses_same_single_execution_without_shadow_v1():
-    orchestrator = _FakeOrchestrator()
-    runtime = _runtime(_config(), _FakeStack(orchestrator))
+def test_disabled_search_returns_disabled_without_provider_call():
+    raw_primary = _Provider()
+    runtime = SearchRuntime(config=replace(_config(), enabled=False), v2_stack=_stack(primary=raw_primary))
 
-    outcome = asyncio.run(runtime.search_proactive(_turn(route="proactive")))
-
-    assert outcome.status == "ok"
-    assert len(orchestrator.calls) == 1
-
-
-def test_disabled_v2_returns_disabled_without_provider_call():
-    orchestrator = _FakeOrchestrator()
-    runtime = _runtime(
-        replace(_config(), enabled=False),
-        _FakeStack(orchestrator),
-    )
-
-    outcome = asyncio.run(runtime.search_direct(_turn()))
-
-    assert outcome.status == "disabled"
-    assert orchestrator.calls == []
-
-
-def test_v2_exception_returns_fixed_failure_without_content_or_retry():
-    orchestrator = _FakeOrchestrator(raises=True)
-    runtime = _runtime(_config(), _FakeStack(orchestrator))
-
-    outcome = asyncio.run(runtime.search_direct(_turn("搜一下 private-query")))
+    outcome = asyncio.run(runtime.search_tool(_turn(), "MSI 决赛", 5.0))
 
     assert outcome.status == "failed"
-    assert len(orchestrator.calls) == 1
+    assert outcome.response is not None and outcome.response.error_type == "disabled"
+    assert raw_primary.calls == []
+
+
+def test_search_tool_exception_returns_fixed_failure_without_leaking_content():
+    raw_primary = _Provider(raises=True)
+    runtime = SearchRuntime(config=_config(), v2_stack=_stack(primary=raw_primary))
+
+    outcome = asyncio.run(runtime.search_tool(_turn(), "private-query", 5.0))
+
+    assert outcome.status == "failed"
+    assert len(raw_primary.calls) == 1
     assert "private-query" not in outcome.rendered_context
     assert "provider" not in outcome.rendered_context.casefold()
-
-
-def test_v2_stack_or_planner_boundary_exception_returns_fixed_failure():
-    class RaisingStack:
-        available = True
-
-        def orchestrator_for(self, _plan):
-            raise RuntimeError("private plan and endpoint")
-
-    outcome = asyncio.run(_runtime(_config(), RaisingStack()).search_direct(
-        _turn("搜一下 private-query"),
-    ))
-
-    assert outcome.status == "failed"
-    assert "private-query" not in outcome.rendered_context
-    assert "endpoint" not in outcome.rendered_context
-
-
-def test_v2_cancellation_returns_one_fixed_failure_without_second_attempt():
-    started = threading.Event()
-    release = threading.Event()
-
-    class BlockingOrchestrator(_FakeOrchestrator):
-        def execute(self, plan, *, operational_date):
-            started.set()
-            release.wait(timeout=1.0)
-            return super().execute(plan, operational_date=operational_date)
-
-    orchestrator = BlockingOrchestrator()
-    runtime = _runtime(_config(), _FakeStack(orchestrator))
-
-    async def scenario():
-        task = asyncio.create_task(runtime.search_direct(_turn()))
-        while not started.is_set():
-            await asyncio.sleep(0)
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
-        finally:
-            release.set()
-
-    asyncio.run(scenario())
-    assert len(orchestrator.calls) == 1
 
 
 def test_typed_renderer_neutralizes_boundaries_and_hides_internal_metadata():
@@ -281,19 +177,15 @@ def test_typed_context_keeps_exact_boundary_when_tightly_bounded():
     response = SearchResponse(True, (Evidence(
         "title", "https://example.com/result", "x" * 1000,
     ),))
-    assessment = EvidenceAssessment(
-        "qualified", "current_event_single_source",
-        frozenset({"independent_source"}), "reply_uncertain", 1, 1, 0,
-    )
 
-    rendered = render_context(
-        status="ok", response=response, assessment=assessment, max_chars=240,
-    )
+    rendered = render_context(status="ok", response=response, max_chars=240)
+    ev_ctx = evidence_context(response, attempted=True)
 
     assert len(rendered) <= 240
     assert rendered.count("<<<外部搜索证据开始>>>") == 1
     assert rendered.count("<<<外部搜索证据结束>>>") == 1
     assert rendered.endswith("<<<外部搜索证据结束>>>")
+    assert "https://example.com/result" in ev_ctx
 
 
 def test_observer_gets_only_fixed_summaries_and_cannot_break_search():
@@ -304,8 +196,8 @@ def test_observer_gets_only_fixed_summaries_and_cannot_break_search():
         if stat == "web_search_stage":
             raise RuntimeError("observer failed")
 
-    runtime = _runtime(_config(), _FakeStack(_FakeOrchestrator()), observer=observer)
-    outcome = asyncio.run(runtime.search_direct(_turn()))
+    runtime = SearchRuntime(config=_config(), v2_stack=_stack(primary=_Provider()), observer=observer)
+    outcome = asyncio.run(runtime.search_tool(_turn(), "2026 MSI", 5.0))
 
     assert outcome.status == "ok"
     assert events[0][0] == "web_search_result"
@@ -317,11 +209,10 @@ def test_observer_gets_only_fixed_summaries_and_cannot_break_search():
 
 
 def test_read_url_failure_keeps_operation_and_safe_page_error():
-    from types import SimpleNamespace
     events = []
     stack = SimpleNamespace(fetcher=SimpleNamespace(fetch=lambda *a, **kw:
         page_fetch.PageFetchResult(ok=False, error_type="unsafe_address")))
-    runtime = _runtime(_config(), stack, observer=lambda stat, fields: events.append((stat, fields)))
+    runtime = SearchRuntime(config=_config(), v2_stack=stack, observer=lambda stat, fields: events.append((stat, fields)))
     outcome = asyncio.run(runtime.read_url_tool(_turn(), "https://example.com/", 1))
     assert outcome.status == "failed"
     result = events[0][1]
@@ -329,29 +220,28 @@ def test_read_url_failure_keeps_operation_and_safe_page_error():
     assert "https://" not in repr(events)
 
 
-def test_unavailable_stack_observer_reports_v2_unavailable_without_content():
+def test_unavailable_stack_observer_reports_failed_without_content():
     events = []
-    runtime = _runtime(
-        _config(), SearchV2Stack(False),
+    runtime = SearchRuntime(
+        config=_config(),
+        v2_stack=SearchV2Stack(False),
         observer=lambda stat, fields: events.append((stat, fields)),
     )
 
-    outcome = asyncio.run(runtime.search_direct(_turn("搜一下 private-query")))
+    outcome = asyncio.run(runtime.search_tool(_turn(), "private-query", 5.0))
 
     assert outcome.status == "failed"
     orchestration = next(fields for stat, fields in events if stat == "web_search_orchestration")
-    assert orchestration["orchestrator_mode"] == "v2"
-    assert orchestration["orchestrator_status"] == "v2_unavailable"
+    assert orchestration["stop_reason"] == "failed"
     assert "private-query" not in repr(events)
 
 
-def test_v2_admin_is_safe_and_has_only_canonical_roles():
-    runtime = _runtime(_config(), _FakeStack(_FakeOrchestrator()))
+def test_admin_status_is_safe_and_has_only_canonical_roles():
+    runtime = SearchRuntime(config=_config(), v2_stack=_stack(primary=_Provider(), assist=_Provider(), fallback=_Provider()))
 
     status = runtime.admin_status()
 
-    assert status["orchestrator_mode"] == "v2"
-    assert status["orchestrator_status"] == "selected_v2"
+    assert status["available"] is True
     assert status["provider_count"] == 3
     assert "secondary" not in status
     serialized = repr(status).casefold()
@@ -375,10 +265,7 @@ def test_admin_fail_closes_hostile_builder_and_stack_fields():
                 "query": "private query",
             }
 
-    runtime = SearchRuntime(
-        config=_config(),
-        v2_stack=HostileStack(),
-    )
+    runtime = SearchRuntime(config=_config(), v2_stack=HostileStack())
 
     status = runtime.admin_status()
 
@@ -390,7 +277,7 @@ def test_admin_fail_closes_hostile_builder_and_stack_fields():
 
 def test_context_states_stay_short_and_natural():
     for status in ("not_required", "disabled", "failed"):
-        context = render_context(status=status, response=None, assessment=None)
+        context = render_context(status=status, response=None)
         assert len(context) < 100
         assert "provider" not in context.casefold()
 
@@ -450,63 +337,3 @@ def test_stack_factory_fails_closed_for_missing_auth_or_duplicate_identity(monke
     monkeypatch.setattr(stack_module.anysearch, "route_identity", lambda _route: ("same", "identity"))
     monkeypatch.setattr(stack_module.searxng, "route_identity", lambda _route: ("same", "identity"))
     assert build_v2_stack(_config()).available is False
-
-
-def test_page_verifier_maps_fetcher_exceptions_to_fixed_failure():
-    class RaisingFetcher:
-        def fetch(self, *_args, **_kwargs):
-            raise RuntimeError("private URL and query")
-
-    verification = _PageVerifier(RaisingFetcher(), "private query")(
-        Evidence("title", "https://example.com/item", "snippet"),
-        deadline=__import__("time").monotonic() + 1.0,
-        timeout_seconds=1.0,
-    )
-
-    assert verification.status == "failed"
-    assert verification.error_type == "fetch_failed"
-    assert "private" not in repr(verification)
-
-
-def test_page_verifier_rejects_expired_deadline_before_fetch():
-    calls = []
-
-    class Fetcher:
-        def fetch(self, *_args, **_kwargs):
-            calls.append(True)
-            raise AssertionError("must not fetch")
-
-    verification = _PageVerifier(Fetcher(), "群号 123456789 搜一下比赛")(
-        Evidence("title", "https://example.com/item", "snippet"),
-        deadline=0.0,
-        timeout_seconds=1.0,
-    )
-
-    assert verification.status == "timeout"
-    assert calls == []
-
-
-def test_page_verifier_uses_bound_subject_deadline_and_verified_text_only():
-    seen = []
-
-    def handler(request):
-        seen.append(str(request.url))
-        return httpx.Response(
-            200,
-            headers={"content-type": "text/html"},
-            text="<html><body><p>2026 MSI 决赛在 7 月 12 日进行，BLG 对阵 HLE，这是一段足够长的核实正文。</p></body></html>",
-        )
-
-    fetcher = page_fetch.SafePageFetcher(
-        page_fetch.PageFetchConfig(enabled=True),
-        transport=httpx.MockTransport(handler),
-        resolver=lambda *_args, **_kwargs: [(2, 1, 6, "", ("8.8.8.8", 443))],
-    )
-    verifier = _PageVerifier(fetcher, "2026 MSI 决赛对阵")
-    evidence = Evidence("MSI", "https://example.com/final", "short snippet")
-
-    verification = verifier(evidence, deadline=__import__("time").monotonic() + 2.0, timeout_seconds=1.0)
-
-    assert verification.status == "verified"
-    assert "BLG 对阵 HLE" in verification.excerpt
-    assert seen == ["https://example.com/final"]

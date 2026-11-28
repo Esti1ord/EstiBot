@@ -141,7 +141,7 @@ def test_long_model_query_keeps_final_requirements_without_projection():
     class Runtime:
         async def search_tool(self,turn,query,timeout):
             captured.append(query)
-            return SearchOutcome('failed',SearchIntent('search','unknown',query),SearchResponse(False,error_type='empty_results'),None,'')
+            return SearchOutcome('failed',SearchIntent('search','unknown',query),SearchResponse(False,error_type='empty_results'),'')
     question='[CQ:at,qq=123456789] '+('公开问题背景。'*1500)+' FINAL_PUBLIC_REQUIREMENT'
     owner=answer_tools.PublicResearch(question,SearchTurn('','direct',datetime.now()),search_runtime=Runtime())
     query='600000 '+('检索背景 '*120)+'FINAL_PUBLIC_REQUIREMENT'
@@ -154,7 +154,6 @@ def test_native_entry_does_not_send_two_hundred_character_subject_as_full_questi
     from test_direct_reply_inflight import configure_bridge,load_bridge_module,make_at_event
     bridge=load_bridge_module();configure_bridge(bridge)
     monkeypatch.setattr(bridge,'DIRECT_ANSWER_AGENT_ENABLED',True)
-    monkeypatch.setattr(bridge,'WEB_SEARCH_MODEL_PLANNER_ENABLED',False)
     seen=[]
     async def generate(prompt,group,event,queued,question,**kwargs):
         seen.append(question);return {'ok':True,'generation_failed':False,'reply':'完整回答。'},{}

@@ -14,7 +14,7 @@ def test_web_source_one_is_bound_to_each_owner_not_parent():
     class Runtime:
         async def search_tool(self,turn,query,timeout):
             return SearchOutcome('ok',SearchIntent('search','unknown',''),
-                SearchResponse(True,(Evidence(query,'https://example.org/'+query,'body-'+query),)),None,'')
+                SearchResponse(True,(Evidence(query,'https://example.org/'+query,'body-'+query),)),'')
     runtime=Runtime(); clock=SearchTurn('', 'direct',datetime(2026,10,28))
     parent=answer_tools.PublicResearch('',clock,search_runtime=runtime,group_id=101)
     def child():

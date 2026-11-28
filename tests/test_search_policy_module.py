@@ -1,33 +1,11 @@
 import ast
 from dataclasses import FrozenInstanceError
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from qq_hermes_bridge.search import contracts, policy
-from qq_hermes_bridge.search.runtime import SearchRuntime
-
-
-
-
-@pytest.mark.parametrize(
-    ("text", "expected_reason"),
-    [
-        ("帮我搜一下刚才群里谁说了这句话", "local_or_transform"),
-        ("帮我搜一下这家公司最新营收", "high_risk_metric"),
-        ("帮我搜一下2026 MSI决赛对阵", "event_schedule"),
-        ("你觉得现在股价怎么样", "subjective"),
-        ("最新营收是多少", "high_risk_metric"),
-        ("今天决赛谁打谁", "event_schedule"),
-        ("今天的消息", "current"),
-        ("上海天气", "volatile"),
-        ("这个说法是真的吗", "external_fact"),
-        ("解释概念：定义是什么", "stable_knowledge"),
-    ],
-)
-def test_search_decision_precedence_is_explicit_and_adversarial(text, expected_reason):
-    assert policy.classify_search_intent(text).reason == expected_reason
 
 
 def test_policy_module_is_pure_and_intents_are_frozen_and_repr_safe():
@@ -49,69 +27,29 @@ def test_policy_module_is_pure_and_intents_are_frozen_and_repr_safe():
             "qq_hermes_bridge.runtime",
             "qq_hermes_bridge.search_service",
             "qq_hermes_bridge.search_provider",
-            "qq_hermes_bridge.search.ranking",
-            "qq_hermes_bridge.search.assessment",
         ))
         for name in imported
     )
 
-    intent = policy.classify_search_intent("搜一下2026 MSI决赛对阵")
+    intent = contracts.SearchIntent("search", "unknown", "2026 MSI决赛对阵")
     assert isinstance(intent, contracts.SearchIntent)
     assert "MSI" not in repr(intent)
     with pytest.raises(FrozenInstanceError):
         intent.subject = "changed"
 
 
-
-
-def test_private_prefix_is_removed_before_outbound_bound_and_late_signal_survives():
+def test_sanitize_and_normalize_model_query_strip_qq_private_prefixes():
     private_prefix = ("[CQ:at,qq=3975680980] QQ: 123456789 群号 975805598 " * 12)
     raw = private_prefix + "搜一下2026英雄联盟MSI决赛对阵"
 
-    intent = policy.classify_search_intent(raw)
+    sanitized = policy.sanitize_search_query(raw)
+    normalized = policy.normalize_model_query(raw)
 
     assert len(private_prefix) > 200
-    assert intent.action == "search"
-    assert intent.reason == "event_schedule"
-    assert intent.subject == "2026英雄联盟MSI决赛对阵"
-    assert len(intent.subject) <= 200
-    assert all(value not in intent.subject for value in ("CQ:", "3975680980", "123456789", "975805598"))
-
-
-def test_raw_turn_scan_is_bounded_independently_from_outbound_subject():
-    raw = ("无" * policy.RAW_TURN_SCAN_CHARS) + "搜一下不能越界的消息"
-    intent = policy.classify_search_intent(raw)
-
-    assert intent.action == "answer"
-    assert intent.reason == "no_search_signal"
-    assert intent.subject == ""
-
-
-@pytest.mark.parametrize(
-    ("text", "volatility", "risk", "slot", "source_requested"),
-    [
-        ("2026 MSI决赛谁打谁", "live", "external_fact", "event_matchup", False),
-        ("这家公司最新营收多少", "current", "high_risk_metric", "metric", False),
-        ("搜一下Project官宣", "current", "external_fact", "announcement", False),
-        ("这个软件现在最新版本是什么", "current", "external_fact", "version", False),
-        ("这个官宣是真的吗", "stable", "external_fact", "announcement", False),
-        ("搜一下Project最新消息，给我来源链接", "current", "external_fact", "source", True),
-        ("解释一下递归定义", "stable", "ordinary", "general", False),
-    ],
-)
-def test_typed_intent_semantics_are_canonical(
-    text, volatility, risk, slot, source_requested,
-):
-    intent = policy.classify_search_intent(
-        text,
-        operational_date=date(2026, 7, 12),
-        timezone_name="Asia/Shanghai",
-    )
-
-    assert intent.volatility == volatility
-    assert intent.risk == risk
-    assert intent.answer_slot == slot
-    assert intent.source_requested is source_requested
+    assert sanitized == "搜一下2026英雄联盟MSI决赛对阵"
+    assert len(sanitized) <= 200
+    assert "CQ:" not in normalized
+    assert all(value not in sanitized for value in ("CQ:", "3975680980", "123456789", "975805598"))
 
 
 def test_source_request_matching_preserves_income_source_false_positive_boundary():
@@ -122,71 +60,9 @@ def test_source_request_matching_preserves_income_source_false_positive_boundary
     assert policy.explicit_source_requested({"message": "给我来源"}) is False
 
 
-@pytest.mark.parametrize(
-    ("text", "target", "date_range"),
-    [
-        ("查一下2026-07-12的赛程", date(2026, 7, 12), None),
-        ("查一下20260712的赛程", date(2026, 7, 12), None),
-        ("查一下7月12日的赛程", date(2026, 7, 12), None),
-        ("查一下7-12 MSI决赛", date(2026, 7, 12), None),
-        ("查一下07-12发生了什么", date(2026, 7, 12), None),
-        ("查一下明天的赛程", date(2026, 7, 13), None),
-        ("查一下昨天的赛果", date(2026, 7, 11), None),
-        ("look up tomorrow's MSI final", date(2026, 7, 13), None),
-        ("look up YESTERDAY's MSI result", date(2026, 7, 11), None),
-        ("查一下2026年7月12日至2026年7月14日的赛程", None, (date(2026, 7, 12), date(2026, 7, 14))),
-        ("查一下7-12到7-14的MSI赛程", None, (date(2026, 7, 12), date(2026, 7, 14))),
-        ("查一下2026-02-30的赛程", None, None),
-        ("查一下2026-02-30到2026-03-01的赛程", None, None),
-        ("查一下下周的赛程", None, None),
-        ("查一下去年的营收", None, None),
-        ("查一下MSI决赛对阵", None, None),
-        ("对比2025和2026的7月12日赛程", None, None),
-    ],
-)
-def test_exact_dates_resolve_once_and_imprecise_dates_never_become_today(text, target, date_range):
-    intent = policy.classify_search_intent(
-        text,
-        operational_date=date(2026, 7, 12),
-        timezone_name="Asia/Shanghai",
-    )
-
-    assert intent.target_date == target
-    assert intent.date_range == date_range
-
-
-def test_missing_operational_date_never_falls_back_to_host_local_calendar():
-    relative = policy.classify_search_intent("查一下今天的比赛", operational_date=None, timezone_name="UTC")
-    month_day = policy.classify_search_intent("查一下7月12日的比赛", operational_date=None, timezone_name="UTC")
-    invalid = policy.classify_search_intent("查一下今天的比赛", operational_date="2026-07-12")
-    unresolved_datetime = policy.classify_search_intent(
-        "查一下今天的比赛",
-        operational_date=datetime(2026, 7, 12, 12, 0),
-    )
-
-    assert relative.target_date is None
-    assert month_day.target_date is None
-    assert invalid.target_date is None
-    assert unresolved_datetime.target_date is None
-    assert relative.timezone_name == "UTC"
-    assert policy.classify_search_intent("查一下今天的比赛", timezone_name="not/a-zone").timezone_name == "Asia/Shanghai"
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "搜一下v1-20最新版本",
-        "营收增长10-20%",
-        "比分2-10谁赢了",
-        "价格区间7-12元",
-        "版本1-20更新内容",
-    ],
-)
-def test_numeric_versions_scores_and_metric_ranges_are_not_calendar_dates(text):
-    intent = policy.classify_search_intent(text, operational_date=date(2026, 7, 12))
-
-    assert intent.target_date is None
-    assert intent.date_range is None
+def test_normalize_timezone_name_rejects_invalid_zone():
+    assert policy.normalize_timezone_name("UTC") == "UTC"
+    assert policy.normalize_timezone_name("not/a-zone") == "Asia/Shanghai"
 
 
 def test_subject_memory_isolated_bounded_and_uses_injected_operational_calendar():
@@ -200,7 +76,7 @@ def test_subject_memory_isolated_bounded_and_uses_injected_operational_calendar(
 
     assert memory.remember(1, 2, "搜一下2026英雄联盟MSI决赛对阵") is True
     assert memory.resolve(1, 2, "今天的呢") == (
-        "2026英雄联盟MSI决赛对阵 2026-07-13", True,
+        "搜一下2026英雄联盟MSI决赛对阵 2026-07-13", True,
     )
     assert memory.resolve(1, 3, "今天的呢") == ("今天的呢", False)
     assert memory.resolve(2, 2, "今天的呢") == ("今天的呢", False)
@@ -222,27 +98,25 @@ def test_subject_memory_calendar_failure_never_falls_back_to_host_date():
     resolved, inherited = memory.resolve(1, 2, "今天的呢")
 
     assert inherited is True
-    assert resolved == "2026英雄联盟MSI决赛对阵 最新"
+    assert resolved == "搜一下2026英雄联盟MSI决赛对阵 最新"
 
 
-def test_model_owned_subject_memory_keeps_short_public_questions_without_legacy_classification(monkeypatch):
-    monkeypatch.setattr(policy, "classify_search_intent", lambda *a, **k: pytest.fail("legacy rules must not run"))
+def test_model_owned_subject_memory_keeps_short_public_questions():
     memory = policy.SearchSubjectMemory(today_fn=lambda: date(2026, 9, 23))
 
-    assert memory.remember(975, 42, "6sol上线没", model_owned=True)
-    assert memory.resolve(975, 42, "你再查查呢", model_owned=True) == ("6sol上线没 最新", True)
-    assert memory.resolve(975, 42, "esti，核实一下？", model_owned=True) == ("6sol上线没 最新", True)
-    assert memory.resolve(975, 42, "你再查查呢") == ("你再查查呢", False)
-    assert memory.remember(975, 42, "你再查查呢", model_owned=True) is False
-    assert memory.resolve(975, 42, "再搜搜", model_owned=True) == ("6sol上线没 最新", True)
+    assert memory.remember(975, 42, "6sol上线没")
+    assert memory.resolve(975, 42, "你再查查呢") == ("6sol上线没 最新", True)
+    assert memory.resolve(975, 42, "esti，核实一下？") == ("6sol上线没 最新", True)
+    assert memory.remember(975, 42, "你再查查呢") is False
+    assert memory.resolve(975, 42, "再搜搜") == ("6sol上线没 最新", True)
 
 
 def test_model_owned_subject_memory_expires_and_never_crosses_group_or_user():
     now = [10.0]
     memory = policy.SearchSubjectMemory(ttl_seconds=5, now_fn=lambda: now[0])
-    assert memory.remember(975, 42, "6sol和6astra计费对比", model_owned=True)
-    assert memory.resolve(976, 42, "再查查", model_owned=True) == ("再查查", False)
-    assert memory.resolve(975, 43, "再查查", model_owned=True) == ("再查查", False)
-    assert memory.resolve(975, 42, "再查查", model_owned=True)[1]
+    assert memory.remember(975, 42, "6sol和6astra计费对比")
+    assert memory.resolve(976, 42, "再查查") == ("再查查", False)
+    assert memory.resolve(975, 43, "再查查") == ("再查查", False)
+    assert memory.resolve(975, 42, "再查查")[1]
     now[0] = 16.0
-    assert memory.resolve(975, 42, "再查查", model_owned=True) == ("再查查", False)
+    assert memory.resolve(975, 42, "再查查") == ("再查查", False)

@@ -1,11 +1,8 @@
-"""Production construction boundary for the complete Search Runtime v2 stack."""
+"""Production construction boundary for the native search provider stack."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-import math
 import os
-import time
 from typing import Callable, Mapping
 
 import httpx
@@ -14,8 +11,6 @@ from qq_hermes_bridge import page_fetch
 from qq_hermes_bridge.search_config import SearchConfig, SearchProviderConfig
 
 from .cache import ProviderRouteStack, SearchCachePolicy, compose_provider_route
-from .contracts import Evidence, PageVerification, RetrievalPlan
-from .orchestrator import SearchOrchestrator
 from .providers import anysearch, deepseek, searxng, tavily
 
 
@@ -37,7 +32,6 @@ class SearchV2Stack:
     cache_policy_present: bool = False
     health_getters: Mapping[str, Callable[[], object]] = field(default_factory=dict, repr=False)
     readiness_getters: Mapping[str, Callable[[], bool]] = field(default_factory=dict, repr=False)
-
     deepseek: ProviderRouteStack | None = field(default=None, repr=False)
 
     def _role_ready(self, role: str) -> bool:
@@ -46,23 +40,10 @@ class SearchV2Stack:
         except Exception:
             return False
 
-    def orchestrator_for(self, plan: RetrievalPlan) -> SearchOrchestrator | None:
-        if not self.available or self.primary is None or self.fallback is None:
-            return None
-        verifier = _PageVerifier(self.fetcher, plan.intent.subject) if self.fetcher is not None else None
-        return SearchOrchestrator(
-            primary=self.primary,
-            assist=self.assist if self._role_ready("assist") else None,
-            fallback=self.fallback,
-            page_verifier=verifier,
-            assist_authenticated=self.assist is not None and self._role_ready("assist"),
-            monotonic=time.monotonic,
-        )
-
     def admin_status(self) -> dict[str, object]:
         def route(role: str, stack: ProviderRouteStack | None) -> dict[str, object]:
             readiness = self.roles.get(role, RouteReadiness())
-            circuit = stack.circuit_status if stack is not None else None
+            circuit = getattr(stack, "circuit_status", None) if stack is not None else None
             try:
                 health = str(self.health_getters.get(role, lambda: readiness.health)())
             except Exception:
@@ -96,42 +77,10 @@ class SearchV2Stack:
         }
 
 
-class _PageVerifier:
-    def __init__(self, fetcher: page_fetch.SafePageFetcher, query: str) -> None:
-        self._fetcher = fetcher
-        self._query = tavily.sanitize_query(query, max_chars=200)
-
-    def __call__(self, evidence: Evidence, *, deadline: float, timeout_seconds: float) -> PageVerification:
-        try:
-            absolute_deadline = float(deadline)
-            timeout = float(timeout_seconds)
-            now = time.monotonic()
-            if not math.isfinite(absolute_deadline) or not math.isfinite(timeout):
-                return PageVerification(status="failed", error_type="invalid_deadline")
-            if absolute_deadline <= now or timeout <= 0.0:
-                return PageVerification(status="timeout", error_type="timeout")
-            effective_deadline = min(absolute_deadline, now + min(60.0, timeout))
-            result = self._fetcher.fetch(evidence.url, self._query, deadline=effective_deadline)
-            if result.ok and result.excerpt:
-                return PageVerification(
-                    "verified", result.excerpt, result.published_at, "", datetime.now(timezone.utc),
-                )
-            status = "timeout" if result.error_type == "timeout" else "rejected" if result.error_type in {
-                "invalid_url", "dns_error", "unsafe_address",
-            } else "failed"
-            return PageVerification(status=status, error_type=result.error_type)
-        except Exception:
-            return PageVerification(status="failed", error_type="fetch_failed")
-
-
 def _key_ready(route: SearchProviderConfig, *, required: bool) -> bool:
     name = route.api_key_env.strip() if type(route.api_key_env) is str else ""
     if not name:
         return not required
-    # Readiness requires a currently non-empty operator-owned value.  The value
-    # is inspected only for this boolean and is never retained, compared,
-    # hashed, logged, or serialized; providers still reread it at call time so
-    # rotation and revocation remain observable.
     return bool(os.getenv(name, "").strip())
 
 
@@ -185,9 +134,6 @@ def build_v2_stack(
         "fallback": RouteReadiness(fallback_configured, fallback_ready),
         "deepseek": RouteReadiness(deepseek_configured, deepseek_ready),
     }
-    # Runtime availability is structural. The independent feature-enabled flag
-    # is evaluated by SearchRuntime after selection so a disabled but otherwise
-    # valid v2 stack reports `disabled`, not a misleading construction failure.
     if not (primary_ready and fallback_ready):
         return SearchV2Stack(False, roles=roles)
     identities = (

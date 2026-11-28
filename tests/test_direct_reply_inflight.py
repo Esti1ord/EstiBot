@@ -293,70 +293,10 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
 
 
 
-def test_direct_no_search_decision_does_not_execute_provider(monkeypatch):
-    bridge = load_bridge_module()
-    bridge.WEB_SEARCH_ENABLED = True
-
-    monkeypatch.setattr(bridge, "log", lambda _event: None)
-    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
-
-    result = asyncio.run(bridge.orchestrate_direct_search(975688631, "你觉得这个梗好笑吗"))
-
-    assert result["status"] == "not_required"
-    assert result["decision"].action == "answer"
-    assert "无需联网搜索" in result["context"]
-
-
-
-
-
-
-def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    sent = []
-    prompt_inputs = []
-
-    async def fake_search(group_id, user_text):
-        return {
-            "status": "failed",
-            "duration_ms": 4,
-            "context": "状态：本次问题需要外部联网核查，但本次搜索失败，没有可用外部证据。禁止承诺稍后搜索。",
-        }
-
-    def fake_build_prompt(event, user_text, media_context, external_search_context):
-        prompt_inputs.append(external_search_context)
-        return f"最终提示：{external_search_context}"
-
-    def fake_generate(prompt, group_id=None, strong=False):
-        assert "没有可用外部证据" in prompt
-        return {"ok": True, "generation_failed": False, "reply": "这条我现在没法可靠核实，你有官方链接吗？"}
-
-    async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
-
-    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
-    monkeypatch.setattr(bridge, "build_prompt", fake_build_prompt)
-    monkeypatch.setattr(bridge, "generate_direct_reply", fake_generate)
-    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    event = make_at_event(text="Esti 查一下最新官宣", user_id=3, message_id=550)
-
-    result = asyncio.run(
-        bridge.process_direct_reply_intent(
-            975688631,
-            {"kind": "direct", "event": event, "user_text": "Esti 查一下最新官宣", "trigger": "at"},
-        )
-    )
-
-    assert result["replied"] is True
-    assert len(prompt_inputs) == 1
-    assert sent == [(975688631, "[CQ:reply,id=550]这条我现在没法可靠核实，你有官方链接吗？")]
-
-
 def test_direct_typed_search_output_is_naturalized_and_uses_one_real_trace(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
+    monkeypatch.setattr(bridge, "DIRECT_ANSWER_AGENT_ENABLED", True)
     sent = []
     evidence = bridge.search_v2_contracts.Evidence(
         "Project 年报",
@@ -368,35 +308,28 @@ def test_direct_typed_search_output_is_naturalized_and_uses_one_real_trace(monke
         original_source=True,
     )
 
-    async def fake_search(_group_id, user_text):
-        return {
-            "status": "ok",
-            "duration_ms": 1,
-            "decision": bridge.search_v2_contracts.SearchIntent(
-                "search", "high_risk_metric", user_text,
-                risk="high_risk_metric", answer_slot="metric", source_requested=True,
-            ),
-            "response": bridge.search_v2_contracts.SearchResponse(True, (evidence,)),
-            "assessment": bridge.search_v2_contracts.EvidenceAssessment(
-                "sufficient", "adequate_evidence",
-            ),
-            "followup_attempted": False,
-            "context": "bounded evidence",
-        }
+    async def fake_agent_generate(_prompt, _group_id, _event, _queued, _question, **_kwargs):
+        return (
+            {
+                "ok": True,
+                "generation_failed": False,
+                "reply": "根据搜索结果，[S1] 最新营收是 123 亿元。\n来源：https://invented.example/a",
+            },
+            {
+                "status": "ok",
+                "duration_ms": 1,
+                "response": bridge.search_v2_contracts.SearchResponse(True, (evidence,)),
+                "followup_attempted": False,
+                "context": "bounded evidence",
+            },
+        )
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
     monkeypatch.setattr(bridge, "build_prompt", lambda *_args, **_kwargs: "prompt")
-    monkeypatch.setattr(
-        bridge, "generate_direct_reply",
-        lambda *_args, **_kwargs: {
-            "ok": True, "generation_failed": False,
-            "reply": "根据搜索结果，[S1] 最新营收是 123 亿元。\n来源：https://invented.example/a",
-        },
-    )
+    monkeypatch.setattr(bridge, "generate_direct_agent_reply", fake_agent_generate)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     result = asyncio.run(bridge.process_direct_reply_intent(

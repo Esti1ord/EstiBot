@@ -114,7 +114,7 @@ def test_long_current_evidence_can_be_expanded_locally_without_refetch_or_loss()
         async def read_url_tool(self, turn, url, timeout, **kwargs):
             calls.append(url)
             return SearchOutcome("ok", SearchIntent("search", "unknown", ""), SearchResponse(True, (
-                Evidence("fixture", url, text, page_verification=PageVerification("verified", text)),)), None, "")
+                Evidence("fixture", url, text, page_verification=PageVerification("verified", text)),)), "")
     owner = answer_tools.PublicResearch("完整核对", SearchTurn("", "direct", datetime.now()), search_runtime=Runtime(), group_id=101)
     view = json.loads(asyncio.run(owner.execute("read_url", {"url": "https://example.com/fixture"}, 1)))
     assert len(view["results"][0]["text"]) == 2400 and view["results"][0]["projection_truncated"]
@@ -140,7 +140,7 @@ def test_current_evidence_local_read_preserves_prior_success_after_failed_rechec
     class Runtime:
         async def read_url_tool(self, *args):
             response = outcomes.pop(0)
-            return SearchOutcome("ok" if response.ok else "failed", SearchIntent("search", "unknown", ""), response, None, "")
+            return SearchOutcome("ok" if response.ok else "failed", SearchIntent("search", "unknown", ""), response, "")
     owner = answer_tools.PublicResearch("核对", SearchTurn("", "direct", datetime.now()), search_runtime=Runtime())
     for _ in range(2):
         asyncio.run(owner.execute("read_url", {"url": "https://example.com/fixture"}, 1))

@@ -5,8 +5,8 @@ import json
 import re
 import time
 
-from . import answer_agent, text_utils
-from .search import autonomous, contracts, policy, evidence_capsule
+from . import answer_agent, page_fetch, text_utils
+from .search import contracts, policy, evidence_capsule
 
 
 def turn_context(*, current_time: str, images: list, observations: tuple[str, ...],
@@ -50,7 +50,7 @@ class PublicResearch:
                          and type(r.index) is int and r.index > 0 and r.data()}
         self.started = time.monotonic()
         for link in re.findall(r"https?://[^\s<>]+", self.question):
-            url = autonomous.public_url(link.rstrip("。，）)"))
+            url = page_fetch.public_url(link.rstrip("。，）)"))
             if url and not any(s.url == url for s in self.sources):
                 self.sources.append(contracts.Evidence("当前问题提供的公开链接（尚未读取）", url, ""))
 
@@ -80,7 +80,7 @@ class PublicResearch:
             target = {"query": query}
         elif name == "read_url":
             if "url" in args:
-                url = autonomous.public_url(args["url"])
+                url = page_fetch.public_url(args["url"])
                 if not url:
                     return not_executed("invalid_url", "网址不是可读取的公开 HTTP(S) 地址；本次未读取网页。")
             else:
@@ -201,7 +201,7 @@ class PublicResearch:
                 "status": "ok" if evidence else "failed" if self.attempted else "not_executed" if self.requested else "not_required",
                 "decision": contracts.SearchIntent("search" if self.attempted else "answer", "unknown", ""),
                 "response": contracts.SearchResponse(bool(evidence), evidence),
-                "assessment": None, "context": "", "followup_attempted": len(self.observations) > 1,
+                "context": "", "followup_attempted": len(self.observations) > 1,
                 "duration_ms": int((time.monotonic() - self.started) * 1000) if self.attempted else 0}
 
 

@@ -7,11 +7,10 @@ import httpx
 import pytest
 
 from test_search_runtime_v2_integration import _config
-from qq_hermes_bridge import search_config, page_fetch
-from qq_hermes_bridge.search.stack import build_v2_stack
+from qq_hermes_bridge import page_fetch
+from qq_hermes_bridge.search.contracts import SearchTurn
 from qq_hermes_bridge.search.runtime import SearchRuntime
-from qq_hermes_bridge.search.contracts import SearchTurn, SearchIntent
-from qq_hermes_bridge.search.planner import build_retrieval_plan
+from qq_hermes_bridge.search.stack import build_v2_stack
 
 
 @pytest.mark.parametrize('assist_mode', ['absent', 'missing', 'blank', 'disabled', 'bad_endpoint', 'empty_identity', 'ready'])
@@ -44,9 +43,6 @@ def test_optional_assist_matrix_primary_native_and_page(monkeypatch, assist_mode
     transport = httpx.MockTransport(handle)
     stack = build_v2_stack(config, transports={role: transport for role in ('primary', 'assist', 'fallback')})
     assert calls == []
-    engine = stack.orchestrator_for(build_retrieval_plan(SearchIntent('search', 'unknown', 'public release')))
-    assert engine is not None
-    assert engine._assist_authenticated == (assist_mode == 'ready')
     assert stack.available
     assert (stack.assist is not None) == (assist_mode == 'ready')
     status = stack.admin_status()
@@ -60,8 +56,6 @@ def test_optional_assist_matrix_primary_native_and_page(monkeypatch, assist_mode
             assert url == 'https://example.com/release'
             return page_fetch.PageFetchResult(True, excerpt='Public page body')
 
-    # Keep the real URL owner covered by its existing SSRF suite; this test
-    # isolates native tool construction from DNS and network availability.
     stack = replace(stack, fetcher=Fetcher())
     runtime = SearchRuntime(config=config, v2_stack=stack)
     turn = SearchTurn('public release', 'direct', datetime.now(timezone.utc), group_key=101)
@@ -98,7 +92,7 @@ def test_required_routes_remain_required(monkeypatch, missing):
     assert not build_v2_stack(config).available
 
 
-def test_legacy_orchestrator_can_fall_back_without_assist(monkeypatch):
+def test_search_tool_can_fall_back_without_assist(monkeypatch):
     monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
     calls = []
     def primary(request):
@@ -109,10 +103,12 @@ def test_legacy_orchestrator_can_fall_back_without_assist(monkeypatch):
         return httpx.Response(200, json={'results': [{
             'title': 'Release', 'url': 'https://example.com/release',
             'content': 'Public release information'}]})
-    stack = build_v2_stack(replace(_config(), assist=None), transports={
+    config = replace(_config(), assist=None)
+    stack = build_v2_stack(config, transports={
         'primary': httpx.MockTransport(primary), 'fallback': httpx.MockTransport(fallback)})
-    plan = build_retrieval_plan(SearchIntent('search', 'unknown', 'public release'))
-    result = stack.orchestrator_for(plan).execute(plan, operational_date=datetime.now(timezone.utc).date())
+    runtime = SearchRuntime(config=config, v2_stack=stack)
+    turn = SearchTurn('public release', 'direct', datetime.now(timezone.utc), group_key=101)
+    result = asyncio.run(runtime.search_tool(turn, 'public release', 2))
     assert 'fallback' in calls
     assert result.response.results
-    assert result.response.execution_summary.assist_attempts == 0
+    assert result.execution_summary.assist_attempts == 0

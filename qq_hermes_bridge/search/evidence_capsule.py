@@ -5,8 +5,9 @@ from dataclasses import dataclass
 import json
 import math
 
+from .. import page_fetch
 from ..text_utils import contains_authentication_secret
-from . import autonomous, policy
+from . import policy
 
 MAX_SOURCES = 6
 MAX_TEXT = 1000
@@ -42,7 +43,7 @@ def normalize(value: object) -> dict:
         stamp = source.get("retrieved_at")
         published = source.get("published_at", "")
         if (not all(type(v) is str for v in (url, text, title, published))
-                or len(url) > 2000 or not autonomous.public_url(url) or not text.strip()
+                or len(url) > 2000 or not page_fetch.public_url(url) or not text.strip()
                 or type(stamp) not in (int, float) or not 0 < stamp <= 4102444800 or not math.isfinite(stamp)
                 or contains_authentication_secret(url + " " + title + " " + text + " " + published)):
             omitted += 1
@@ -50,7 +51,7 @@ def normalize(value: object) -> dict:
         if len(clean) >= MAX_SOURCES:
             omitted += 1
             continue
-        clean.append({"url": autonomous.public_url(url), "title": title[:200],
+        clean.append({"url": page_fetch.public_url(url), "title": title[:200],
                       "text": text[:MAX_TEXT], "published_at": published[:100],
                       "retrieved_at": stamp,
                       "truncated": source.get("truncated") is True or len(text) > MAX_TEXT})

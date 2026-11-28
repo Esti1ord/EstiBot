@@ -77,7 +77,7 @@ def test_direct_public_query_uses_model_selection_without_another_model():
         async def search_tool(self, turn, query, timeout):
             assert turn.group_key is None and turn.user_key is None
             seen.append(query)
-            return SearchOutcome('ok', SearchIntent('search','unknown',''), SearchResponse(True,(Evidence('公开来源','https://www.python.org/','公开内容'),)),None,'')
+            return SearchOutcome('ok', SearchIntent('search','unknown',''), SearchResponse(True,(Evidence('公开来源','https://www.python.org/','公开内容'),)),'')
     research=answer_tools.PublicResearch('去那个网站试试', SearchTurn('', 'direct', datetime(2026,10,10),group_key=999),search_runtime=Runtime())
     first=asyncio.run(research.execute('web_search',{'query':'2026年10月新番 site:youranimes.tw'},20))
     assert '公开内容' in first
@@ -118,11 +118,8 @@ def test_runtime_native_route_uses_one_conversation_and_sends_once(monkeypatch):
     async def complete(session, schemas, **kwargs):
         calls.append(session)
         return turn('结论明确。\n\n原因与必要条件完整。')
-    async def legacy(*a): raise AssertionError('legacy planner should not run')
     async def send(group_id,message): sent.append(message);return {'status':'ok','retcode':0}
     monkeypatch.setattr(bridge.native_chat,'complete',complete)
-    monkeypatch.setattr(bridge,'orchestrate_direct_search',legacy)
-    monkeypatch.setattr(bridge,'review_direct_images',legacy)
     monkeypatch.setattr(bridge,'send_group_msg',send)
     event=make_at_event(text='Esti 解释',message_id=9765)
     result=asyncio.run(bridge.process_direct_reply_intent(975688631,{'event':event,'user_text':'解释','trigger':'at'}))

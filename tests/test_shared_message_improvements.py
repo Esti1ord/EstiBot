@@ -172,7 +172,6 @@ def configure_native(bridge, monkeypatch):
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: {"base_url":"https://example.com/v1", "model":"fixture", "api_key_env":"INVENTED"})
     monkeypatch.setattr(bridge, "model_fallback_available", lambda *a, **kw:False)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
-    monkeypatch.setattr(bridge, "OCR_MODEL_REVIEW_ENABLED", False)
     monkeypatch.setattr(bridge, "review_generated_reply", lambda text:text)
     monkeypatch.setattr(bridge, "finalize_direct_reply", lambda text:text)
 
@@ -249,7 +248,6 @@ def test_runtime_fetched_body_survives_context_reload_and_next_reply(tmp_path, m
 def test_inline_cached_image_and_same_name_author_labels_need_no_inspection(monkeypatch):
     bridge = load_bridge_module()
     configure_native(bridge, monkeypatch)
-    monkeypatch.setattr(bridge, "OCR_MODEL_REVIEW_ENABLED", True)
     monkeypatch.setattr(bridge, "OCR_INCLUDE_IN_PROMPT", True)
     monkeypatch.setattr(bridge, "ocr_enabled_for_route", lambda *a: True)
     monkeypatch.setattr(bridge, "deep_vision_provider", lambda:object())

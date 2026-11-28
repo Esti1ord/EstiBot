@@ -289,14 +289,12 @@ def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
     stat = runtime_stats.sanitize_stat_fields(
         "web_search_reply_quality",
         {
-            "assessment_status": "sufficient",
             "followup_attempted": True,
             "page_fetched": True,
             "source_count_bucket": "3-5",
             "trace_mode": "requested",
             "trace_attached": True,
             "artifact_stripped": True,
-            "false_refusal_proxy": True,
             "query": "PRIVATE QUERY",
             "url": "https://private.example/item",
             "provider_topology": "private-provider",
@@ -305,14 +303,12 @@ def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
         },
     )
 
-    assert stat["assessment_status"] == "sufficient"
     assert stat["followup_attempted"] is True
     assert stat["page_fetched"] is True
     assert stat["source_count_bucket"] == "3-5"
     assert stat["trace_mode"] == "requested"
     assert stat["trace_attached"] is True
     assert stat["artifact_stripped"] is True
-    assert stat["false_refusal_proxy"] is True
     rendered = repr(stat)
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered
@@ -325,14 +321,12 @@ def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_bool
         "web_search_reply_quality",
         {
             "route": "PRIVATE ROUTE",
-            "assessment_status": "https://private.example/a",
             "source_count_bucket": "9999",
             "trace_mode": "provider-topology",
             "followup_attempted": "yes",
             "page_fetched": 1,
             "trace_attached": True,
             "artifact_stripped": False,
-            "false_refusal_proxy": "yes",
         },
     )
 
@@ -340,14 +334,12 @@ def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_bool
         "type": "runtime_stat",
         "stat": "web_search_reply_quality",
         "route": "unknown",
-        "assessment_status": "unknown",
         "source_count_bucket": "unknown",
         "trace_mode": "unknown",
         "followup_attempted": False,
         "page_fetched": False,
         "trace_attached": True,
         "artifact_stripped": False,
-        "false_refusal_proxy": False,
     }
 
 
@@ -374,8 +366,6 @@ def test_search_stage_and_orchestration_stats_use_explicit_safe_allowlists():
     orchestration = runtime_stats.sanitize_stat_fields(
         "web_search_orchestration",
         {
-            "orchestrator_mode": "v2",
-            "orchestrator_status": "selected_v2",
             "stop_reason": "sufficient",
             "basic_credit_equivalent_attempts": 4,
             "basic_credit_equivalent_bucket": "3-4",
@@ -390,7 +380,6 @@ def test_search_stage_and_orchestration_stats_use_explicit_safe_allowlists():
     }
     assert orchestration == {
         "type": "runtime_stat", "stat": "web_search_orchestration",
-            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
         "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 4,
         "basic_credit_equivalent_bucket": "3-4",
     }
@@ -427,7 +416,6 @@ def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
             "operation": "read_url",
             "status": "ok",
             "result_count": 3,
-            "assessment_status": "sufficient",
             "duration_ms": 120,
         },
     )
@@ -439,7 +427,6 @@ def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
         "operation": "read_url",
         "status": "ok",
         "result_count": 3,
-        "assessment_status": "sufficient",
         "duration_ms": 120,
     }
 
@@ -542,128 +529,6 @@ def test_ocr_scheduler_stats_use_fixed_allowlists_enums_and_bounded_numbers():
     assert "975688631" not in repr((wait, task, hostile))
 
 
-def test_local_ocr_stats_are_fixed_bounded_and_content_free():
-    local = runtime_stats.sanitize_stat_fields(
-        "ocr_local_result",
-        {
-            "route": "direct",
-            "status": "ok",
-            "error_type": "none",
-            "duration_ms": 10**12,
-            "line_count_bucket": "5-16",
-            "result_len_bucket": "121-400",
-            "confidence_bucket": "high",
-            "prewarmed": True,
-            "ocr_text": "PRIVATE OCR",
-            "image_hash": "PRIVATE_HASH",
-            "endpoint": "https://private.example",
-            "group_id": 975688631,
-        },
-    )
-    direct = runtime_stats.sanitize_stat_fields(
-        "ocr_local_direct_result",
-        {
-            "status": "included",
-            "inclusion_source": "local",
-            "local_limit": 10**9,
-            "result_count": -1,
-            "semantic_continuation": True,
-            "semantic_overlapped": True,
-            "message_id": "PRIVATE_MESSAGE",
-        },
-    )
-    continuation = runtime_stats.sanitize_stat_fields(
-        "ocr_semantic_continuation",
-        {
-            "status": "completed",
-            "pending_count": 10**9,
-            "pending_limit": -1,
-            "result_count": 3,
-            "ok_count": 2,
-            "duration_ms": float("inf"),
-            "result_age_ms": 10**12,
-            "updated": True,
-            "provider": "PRIVATE_PROVIDER",
-            "result_text": "PRIVATE RESULT",
-        },
-    )
-
-    assert local == {
-        "type": "runtime_stat",
-        "stat": "ocr_local_result",
-        "route": "direct",
-        "status": "ok",
-        "error_type": "none",
-        "duration_ms": 3_600_000,
-        "line_count_bucket": "5-16",
-        "result_len_bucket": "121-400",
-        "confidence_bucket": "high",
-        "prewarmed": True,
-    }
-    assert direct == {
-        "type": "runtime_stat",
-        "stat": "ocr_local_direct_result",
-        "status": "included",
-        "inclusion_source": "local",
-        "local_limit": 10_000,
-        "result_count": 0,
-        "semantic_continuation": True,
-        "semantic_overlapped": True,
-    }
-    assert continuation == {
-        "type": "runtime_stat",
-        "stat": "ocr_semantic_continuation",
-        "status": "completed",
-        "pending_count": 10_000,
-        "pending_limit": 0,
-        "result_count": 3,
-        "ok_count": 2,
-        "duration_ms": 0,
-        "result_age_ms": 3_600_000,
-        "updated": True,
-    }
-    rendered = repr((local, direct, continuation))
-    assert "PRIVATE" not in rendered
-    assert "975688631" not in rendered
-    assert "private.example" not in rendered
-
-
-def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
-    local = runtime_stats.sanitize_stat_fields(
-        "ocr_local_result",
-        {
-            "route": "private-route",
-            "status": "private-status",
-            "error_type": "private-error",
-            "line_count_bucket": "private-lines",
-            "result_len_bucket": "private-length",
-            "confidence_bucket": "private-confidence",
-            "prewarmed": "yes",
-        },
-    )
-    direct = runtime_stats.sanitize_stat_fields(
-        "ocr_local_direct_result",
-        {
-            "status": "private-status",
-            "inclusion_source": "private-source",
-            "semantic_continuation": "yes",
-            "semantic_overlapped": "yes",
-        },
-    )
-
-    assert local["route"] == "unknown"
-    assert local["status"] == "unknown"
-    assert local["error_type"] == "unknown"
-    assert local["line_count_bucket"] == "unknown"
-    assert local["result_len_bucket"] == "unknown"
-    assert local["confidence_bucket"] == "unknown"
-    assert local["prewarmed"] is False
-    assert direct["status"] == "unknown"
-    assert direct["inclusion_source"] == "unknown"
-    assert direct["semantic_continuation"] is False
-    assert direct["semantic_overlapped"] is False
-
-
 def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free():
     preprocess = runtime_stats.sanitize_stat_fields(
         "ocr_preprocess_result",
@@ -750,7 +615,7 @@ def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free(
     assert "private.example" not in repr((preprocess, cache, hostile))
 
 
-def test_ocr_scheduler_stats_accept_preprocess_and_local_stages_as_fixed_enums():
+def test_ocr_scheduler_stats_accept_preprocess_stage_as_fixed_enum():
     safe = runtime_stats.sanitize_stat_fields(
         "ocr_scheduler_wait",
         {
@@ -760,59 +625,4 @@ def test_ocr_scheduler_stats_accept_preprocess_and_local_stages_as_fixed_enums()
             "queue_wait_ms": 5,
         },
     )
-
-    local = runtime_stats.sanitize_stat_fields(
-        "ocr_scheduler_wait",
-        {
-            "stage": "local",
-            "route": "direct",
-            "status": "admitted",
-            "queue_wait_ms": 2,
-        },
-    )
-
     assert safe["stage"] == "preprocess"
-    assert local["stage"] == "local"
-
-
-def test_phase9_local_context_update_stats_are_bounded_and_content_free():
-    safe = runtime_stats.sanitize_stat_fields(
-        "ocr_local_context_update",
-        {
-            "status": "updated",
-            "semantic_scheduled": True,
-            "result_len_bucket": "41-120",
-            "result_age_ms": 10**12,
-            "duration_ms": float("inf"),
-            "ocr_text": "PRIVATE LOCAL",
-            "semantic_text": "PRIVATE SEMANTIC",
-            "group_id": 975688631,
-            "message_id": "PRIVATE_MESSAGE",
-            "endpoint": "https://private.example",
-        },
-    )
-    hostile = runtime_stats.sanitize_stat_fields(
-        "ocr_local_context_update",
-        {
-            "status": "private-status",
-            "semantic_scheduled": "yes",
-            "result_len_bucket": "private-bucket",
-        },
-    )
-
-    assert safe == {
-        "type": "runtime_stat",
-        "stat": "ocr_local_context_update",
-        "status": "updated",
-        "semantic_scheduled": True,
-        "result_len_bucket": "41-120",
-        "result_age_ms": 3_600_000,
-        "duration_ms": 0,
-    }
-    assert hostile["status"] == "unknown"
-    assert hostile["semantic_scheduled"] is False
-    assert hostile["result_len_bucket"] == "unknown"
-    rendered = repr((safe, hostile))
-    assert "PRIVATE" not in rendered
-    assert "975688631" not in rendered
-    assert "private.example" not in rendered

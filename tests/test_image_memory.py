@@ -128,30 +128,24 @@ def test_runtime_store_default_capacity_is_not_clamped_to_ocr_integer_limit(monk
     assert b.image_memory_store(101).max_bytes == 32 * 1024 * 1024
 
 
-def test_runtime_persists_late_semantic_completion_without_second_provider(monkeypatch):
-    from test_vision_review import bridge
-    b = bridge(monkeypatch)
-    monkeypatch.setattr(b, "OCR_LOCAL_ENABLED", True)
+def test_runtime_persists_semantic_recognition_for_direct_event(monkeypatch):
+    from test_reply_to_bot import load_bridge_module
+    b = load_bridge_module()
+    monkeypatch.setattr(b, "OCR_ENABLED", True)
+    monkeypatch.setattr(b, "OCR_TRIGGER_MODE", "direct_only")
     monkeypatch.setattr(b, "image_memory_sources", lambda *args: {0: "a" * 64})
     refs = [media.MediaRef(0, "image", file_id="invented")]
     monkeypatch.setattr(b, "media_refs_for_event", lambda *args, **kw: refs)
+    monkeypatch.setattr(b, "build_ocr_provider", lambda: b.vision.MockVisionProvider(text="语义识图文字"))
+    async def fetch_cached(ref, provider, **kw):
+        return media.MediaRecognition(ref.index, "image", "ok", text="语义识图文字")
+    monkeypatch.setattr(b, "fetch_and_recognize_one_media_cached", fetch_cached)
     saved = []
     async def persist(gid, sources, results, **kw):
         saved.extend(r.text for r in results)
     monkeypatch.setattr(b, "persist_image_results", persist)
-    async def run():
-        async def later():
-            await asyncio.sleep(.01)
-            return [media.MediaRecognition(0, "image", "ok", text="晚到语义结果")]
-        task = asyncio.create_task(later())
-        async def progressive(*args, **kw):
-            return {"results": [media.MediaRecognition(0, "image", "ok", text="本地文字")],
-                    "_semantic_task": task, "media_context": "本地文字"}
-        monkeypatch.setattr(b, "recognize_direct_media_progressive", progressive)
-        await b.recognize_media_for_event({"group_id": 101, "message_type": "group"}, route="direct")
-        await asyncio.gather(*list(b._ocr_context_tasks))
-    asyncio.run(run())
-    assert saved == ["本地文字", "晚到语义结果"]
+    asyncio.run(b.recognize_media_for_event({"group_id": 101, "message_type": "group"}, route="direct"))
+    assert saved == ["语义识图文字"]
 
 
 def test_runtime_write_failure_is_nonfatal(monkeypatch):

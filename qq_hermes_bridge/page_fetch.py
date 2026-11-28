@@ -242,6 +242,13 @@ def _normalized_public_url(value: object) -> tuple[str, str, int] | None:
     return urlunsplit((scheme, netloc, parsed.path or "/", parsed.query, "")), host, effective_port
 
 
+def public_url(value: object) -> str:
+    if type(value) is not str:
+        return ""
+    normalized = _normalized_public_url(value)
+    return normalized[0] if normalized else ""
+
+
 def _addresses_are_public(
     host: str,
     port: int,

@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from qq_hermes_bridge.search import cache, contracts, orchestrator
+from qq_hermes_bridge.search import cache, contracts
 
 
 def evidence(label: str = "one") -> contracts.Evidence:
@@ -84,8 +84,8 @@ def test_cache_import_boundary_is_pure_and_private():
         + [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     )
     for forbidden in (
-        "runtime", "search_service", "orchestrator", "planner", "ranking",
-        "assessment", "prompt", "config", "tavily", "anysearch", "searxng",
+        "runtime", "search_service", "prompt", "config",
+        "tavily", "anysearch", "searxng",
         "subprocess", "asyncio", "hermes", "session", "httpx",
     ):
         assert forbidden not in imported
@@ -629,149 +629,3 @@ def test_distinct_inflight_keys_are_bounded_under_hostile_contention():
         release.set()
         assert first.result(timeout=1).ok
         assert second.result(timeout=1).ok
-
-
-def test_orchestrator_marks_only_trusted_hits_cached_and_refunds_attempt_cost():
-    provider = Provider([success("orchestrated")])
-    cached_provider = wrapper(provider)
-    intent = contracts.SearchIntent(
-        "search", "external_fact", "Acme public fact orchestrated",
-        volatility="stable", risk="external_fact",
-    )
-    plan = contracts.RetrievalPlan(
-        "cache-integration",
-        intent,
-        (contracts.QueryVariant("one", intent.subject, "primary"),),
-        budget=contracts.RetrievalBudget(
-            tavily_basic_request_limit=1,
-            anysearch_call_limit=0,
-            searxng_call_limit=0,
-            page_fetch_limit=0,
-        ),
-    )
-
-    def execute():
-        return orchestrator.execute_plan(
-            plan,
-            primary=cached_provider,
-            operational_date=date(2026, 7, 12),
-            monotonic=time.monotonic,
-        )
-
-    owner = execute()
-    hit = execute()
-    assert owner.response.execution_summary.primary_attempts == 1
-    assert owner.response.execution_summary.tavily_basic_credit_equivalent_attempts == 1
-    assert owner.response.results[0].provenance[0].cached is False
-    assert hit.response.execution_summary.primary_attempts == 0
-    assert hit.response.execution_summary.primary_outcome == "cache_hit"
-    assert hit.response.execution_summary.tavily_basic_credit_equivalent_attempts == 0
-    assert hit.response.results[0].provenance[0].cached is True
-    assert len(provider.calls) == 1
-
-
-def test_unusable_cache_hit_still_has_zero_attempts_and_cache_hit_outcome():
-    unsafe = contracts.Evidence(
-        "Acme public fact unsafe",
-        "ftp://private.example.invalid/result",
-        "Acme public fact unsafe detailed information",
-    )
-    provider = Provider([contracts.SearchResponse(True, (unsafe,))])
-    cached_provider = wrapper(provider)
-    request = contracts.SearchRequest("Acme public fact unsafe", max_results=50)
-    cached_provider.search(request)
-    intent = contracts.SearchIntent(
-        "search", "external_fact", request.query,
-        volatility="stable", risk="external_fact",
-    )
-    plan = contracts.RetrievalPlan(
-        "unusable-cache-hit",
-        intent,
-        (contracts.QueryVariant("one", request.query, "primary"),),
-        budget=contracts.RetrievalBudget(
-            tavily_basic_request_limit=1,
-            anysearch_call_limit=0,
-            searxng_call_limit=0,
-            page_fetch_limit=0,
-        ),
-    )
-    result = orchestrator.execute_plan(
-        plan,
-        primary=cached_provider,
-        operational_date=date(2026, 7, 12),
-        monotonic=time.monotonic,
-    )
-    summary = result.response.execution_summary
-    assert not result.response.results
-    assert summary.primary_attempts == 0
-    assert summary.primary_outcome == "cache_hit"
-    assert summary.tavily_basic_credit_equivalent_attempts == 0
-    assert len(provider.calls) == 1
-
-
-def test_orchestrator_policy_mapping_uses_strictest_current_or_live_class():
-    assert orchestrator.SearchOrchestrator._cache_policy(
-        contracts.SearchIntent("search", "external_fact", "x", risk="high_risk_metric")
-    ) == "high_risk"
-    assert orchestrator.SearchOrchestrator._cache_policy(
-        contracts.SearchIntent("search", "current", "x", volatility="current", risk="high_risk_metric")
-    ) == "current"
-    assert orchestrator.SearchOrchestrator._cache_policy(
-        contracts.SearchIntent("search", "event_schedule", "x", volatility="live", risk="high_risk_metric")
-    ) == "live"
-
-
-def test_cached_targeted_followup_has_zero_role_and_followup_attempts():
-    weak = contracts.Evidence(
-        "HLE vs BLG final",
-        "https://one.example.org/article",
-        "2026-07-11 HLE vs BLG final schedule",
-        published_at="2026-07-11",
-    )
-    strong = contracts.Evidence(
-        "HLE vs BLG final",
-        "https://two.example.org/article",
-        "2026-07-12 HLE vs BLG final schedule",
-        published_at="2026-07-12",
-    )
-    provider = Provider([
-        contracts.SearchResponse(True, (weak,)),
-        contracts.SearchResponse(True, (strong,)),
-    ])
-    cached_provider = wrapper(provider)
-    target = contracts.RetrievalPlan(
-        "cached-followup",
-        contracts.SearchIntent(
-            "search", "event_schedule", "HLE vs BLG final",
-            volatility="live", answer_slot="event_matchup",
-            target_date=date(2026, 7, 12),
-        ),
-        (contracts.QueryVariant(
-            "base", "HLE vs BLG final", "primary",
-            target_date=date(2026, 7, 12),
-        ),),
-        budget=contracts.RetrievalBudget(
-            tavily_basic_request_limit=2,
-            anysearch_call_limit=0,
-            searxng_call_limit=0,
-            page_fetch_limit=0,
-        ),
-    )
-
-    def execute():
-        return orchestrator.execute_plan(
-            target,
-            primary=cached_provider,
-            operational_date=date(2026, 7, 12),
-            monotonic=time.monotonic,
-        )
-
-    first = execute()
-    second = execute()
-    assert first.response.execution_summary.followup_attempts == 1
-    assert len(provider.calls) == 2
-    summary = second.response.execution_summary
-    assert summary.primary_attempts == 0
-    assert summary.primary_outcome == "cache_hit"
-    assert summary.followup_attempts == 0
-    assert summary.followup_outcome == "cache_hit"

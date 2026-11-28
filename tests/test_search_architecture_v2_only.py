@@ -1,20 +1,19 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime
+from datetime import datetime
 import importlib.util
 from pathlib import Path
 
 import httpx
 
 from qq_hermes_bridge import search_config
-from qq_hermes_bridge.search import assessment, contracts, planner, policy, ranking
+from qq_hermes_bridge.search import contracts
 from qq_hermes_bridge.search.providers import anysearch, searxng, tavily
 from qq_hermes_bridge.search.runtime import SearchRuntime
 from qq_hermes_bridge.search.stack import SearchV2Stack
 
 
-TODAY = date(2026, 7, 13)
 BRIDGE_PATH = Path(__file__).parents[1] / "bridge.py"
 
 
@@ -29,38 +28,15 @@ def _config() -> search_config.SearchConfig:
     )
 
 
-def test_current_search_architecture_has_no_legacy_modules_or_selector_storage():
+def test_current_search_architecture_has_only_native_tool_modules():
     root = Path(__file__).parents[1] / "qq_hermes_bridge"
     assert not (root / "search_service.py").exists()
     assert not (root / "search_provider.py").exists()
     assert not (root / "search" / "compat.py").exists()
     fields = search_config.SearchConfig.__dataclass_fields__
     assert set(("primary", "assist", "fallback")) <= set(fields)
-    for obsolete in ("secondary", "orchestrator", "orchestrator_config_status", "v2_canary_enabled", "v2_canary_group_ids", "cache_ttl_seconds"):
+    for obsolete in ("secondary", "v2_canary_enabled", "v2_canary_group_ids", "cache_ttl_seconds"):
         assert obsolete not in fields
-
-
-def test_canonical_policy_plan_rank_and_assessment_form_one_typed_flow():
-    intent = policy.classify_search_intent(
-        "搜一下今天英雄联盟 MSI 决赛谁打谁", operational_date=TODAY,
-    )
-    plan = planner.build_retrieval_plan(intent, plan_id_factory=lambda: "typed-flow")
-    rows = (
-        contracts.Evidence(
-            "MSI 决赛对阵", "https://official.example/final",
-            "2026-07-13 MSI 决赛由 BLG 对阵 HLE。", published_at="2026-07-13",
-            original_source=True,
-            page_verification=contracts.PageVerification(
-                "verified", "2026-07-13 MSI 决赛由 BLG 对阵 HLE。", "2026-07-13",
-            ),
-        ),
-    )
-    ranked = ranking.rank_evidence(rows, plan, today=TODAY, trust_bridge_metadata=True)
-    result = assessment.assess_evidence(ranked, plan, today=TODAY, trust_bridge_metadata=True)
-    assert intent.action == "search"
-    assert plan.intent.target_date == TODAY
-    assert ranked[0].title == "MSI 决赛对阵"
-    assert result.status in {"sufficient", "qualified"}
 
 
 def test_provider_request_compilers_are_bounded_and_role_specific():
@@ -99,9 +75,10 @@ def test_runtime_fails_closed_when_the_only_stack_is_unavailable():
         "搜一下今天的比赛", "direct", datetime(2026, 7, 13, 12, 0),
         group_key=1, user_key=2,
     )
-    outcome = asyncio.run(runtime.search_direct(turn))
+    outcome = asyncio.run(runtime.search_tool(turn, "今天的比赛", 5.0))
     assert outcome.status == "failed"
-    assert outcome.response is None
+    assert outcome.response is not None and not outcome.response.ok
+    assert outcome.response.results == ()
     assert "provider" not in outcome.rendered_context.casefold()
 
 
@@ -124,20 +101,5 @@ def test_bridge_exec_namespace_preserves_base_dir_and_runtime_replacement():
     bridge = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(bridge)
-    calls = []
-
-    class Replacement:
-        async def search_direct(self, turn):
-            calls.append(turn)
-            intent = contracts.SearchIntent("answer", "not_required", "")
-            return contracts.SearchOutcome(
-                "not_required", intent, None, None, "replacement-context",
-                execution_summary=contracts.SearchExecutionSummary(stop_reason="no_search"),
-            )
-
-    bridge.WEB_SEARCH_RUNTIME = Replacement()
-    result = asyncio.run(bridge.orchestrate_direct_search(1, "普通问题"))
-
     assert bridge.BASE_DIR == BRIDGE_PATH.parent
-    assert result["context"] == "replacement-context"
-    assert len(calls) == 1
+    assert isinstance(bridge.WEB_SEARCH_RUNTIME, SearchRuntime)

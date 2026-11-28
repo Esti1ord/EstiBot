@@ -113,10 +113,6 @@ def test_runtime_starts_and_stops_context_recovery(monkeypatch):
         def stop(self):
             calls.append('stop')
     monkeypatch.setattr(bridge.context_watchdog, 'ContextWatchdog', Watchdog)
-    async def noop(*args, **kwargs):
-        pass
-    for name in ('warm_local_ocr_runtime', 'wait_ocr_semantic_tasks'):
-        monkeypatch.setattr(bridge, name, noop)
     async def scenario():
         async with bridge.app_lifespan(bridge.app):
             assert calls == ['start']

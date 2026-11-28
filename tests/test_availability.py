@@ -193,11 +193,6 @@ def test_lifespan_records_without_dashboard_and_stops_writer(owner, monkeypatch)
     monkeypatch.setattr(bridge, "AVAILABILITY_STORE", store)
     monkeypatch.setattr(bridge, "ONEBOT_REVERSE_WS_ENABLED", True)
 
-    async def noop():
-        pass
-
-    monkeypatch.setattr(bridge, "warm_local_ocr_runtime", noop)
-
     async def run():
         async with bridge.app_lifespan(bridge.app):
             assert bridge.ONEBOT_REVERSE_WS.on_status is not None

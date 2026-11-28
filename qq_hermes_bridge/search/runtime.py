@@ -1,22 +1,18 @@
-"""Single production facade for the independent typed Search Runtime v2."""
+"""Single production facade for native web_search and read_url tools."""
 from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
-from datetime import datetime
 import time
 from typing import Callable
-from uuid import uuid4
-from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import search_config
 
-from . import autonomous, planner, policy, rendering
+from . import policy, rendering
 from .contracts import (
-    Evidence, EvidenceAssessment, PageVerification, RetrievalPlan, SearchExecutionSummary, SearchIntent, SearchRequest,
-    SearchOutcome, SearchResponse, SearchTurn,
+    Evidence, PageVerification, SearchExecutionSummary, SearchIntent, SearchOutcome,
+    SearchRequest, SearchResponse, SearchTurn,
 )
-from .orchestrator import OrchestrationResult
 from .stack import SearchV2Stack
 
 
@@ -68,8 +64,6 @@ def _safe_admin_status(value: object) -> dict[str, object]:
     return {
         "enabled": raw.get("enabled") is True,
         "available": raw.get("available") is True,
-        "orchestrator_mode": "v2",
-        "orchestrator_status": "selected_v2" if raw.get("available") is True else "v2_unavailable",
         "provider_count": sum(1 for role in ("primary", "assist", "fallback", "deepseek") if route(role)["configured"]),
         "primary": route("primary"),
         "assist": route("assist"),
@@ -86,7 +80,7 @@ def _safe_admin_status(value: object) -> dict[str, object]:
 
 
 class SearchRuntime:
-    """Own classification, planning, execution, rendering, memory and telemetry."""
+    """Own native tool execution, rendering, short-lived subject memory and telemetry."""
 
     def __init__(
         self, *, config: search_config.SearchConfig, v2_stack: SearchV2Stack,
@@ -102,21 +96,11 @@ class SearchRuntime:
     def subject_memory(self) -> policy.SearchSubjectMemory:
         return self._subject_memory
 
-    def resolve_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> tuple[str, bool]:
+    def resolve_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True) -> tuple[str, bool]:
         return self._subject_memory.resolve(group_key, user_key, text, model_owned=model_owned)
 
-    def remember_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> bool:
+    def remember_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True) -> bool:
         return self._subject_memory.remember(group_key, user_key, text, model_owned=model_owned)
-
-    async def search_direct(self, turn: SearchTurn) -> SearchOutcome:
-        return await self._search(turn, route="direct")
-
-    async def search_proactive(self, turn: SearchTurn) -> SearchOutcome:
-        return await self._search(turn, route="proactive")
-
-    async def search_planned(self, turn: SearchTurn, query: str | None, timeout: float) -> SearchOutcome:
-        """Execute a model-proposed public query using the existing providers."""
-        return await self._search(turn, route="direct", query=query, timeout=timeout)
 
     async def search_tool(self, turn: SearchTurn, query: str, timeout: float) -> SearchOutcome:
         """Keep the model's query; try lower-priority routes only on failure/empty."""
@@ -135,10 +119,6 @@ class SearchRuntime:
                 if remaining <= 0:
                     response = SearchResponse(False, error_type="timeout")
                     break
-                # One request per source, within the same caller deadline. No
-                # scoring/rewriting or extra calls after usable evidence exists.
-                # Preserve the primary allowance; share the remaining time
-                # among backups so slow assists cannot starve the last route.
                 share = remaining if role == "primary" else remaining / (len(routes) - index)
                 budget = min(self._config.timeout_seconds, share)
                 attempted = True
@@ -170,8 +150,9 @@ class SearchRuntime:
         response = replace(response, execution_summary=summary)
         return self._finish(SearchOutcome(
             "ok" if success else "failed",
-            SearchIntent("search", "unknown", query), response, None,
-            autonomous.evidence_context(response, attempted=attempted),
+            SearchIntent("search", "unknown", query),
+            response,
+            rendering.evidence_context(response, attempted=attempted),
             duration_ms=int((time.monotonic() - started) * 1000),
             execution_summary=summary,
         ), "direct")
@@ -204,75 +185,13 @@ class SearchRuntime:
                 response = SearchResponse(False, error_type="transport_error")
         return self._finish(SearchOutcome(
             "ok" if response.ok and response.results else "failed",
-            SearchIntent("search", "unknown", ""), response, None,
-            autonomous.evidence_context(response, attempted=True),
+            SearchIntent("search", "unknown", ""),
+            response,
+            rendering.evidence_context(response, attempted=True),
             duration_ms=int((time.monotonic() - started) * 1000),
         ), "direct", operation="read_url")
 
-    async def _search(self, turn: SearchTurn, *, route: str, query: str | None = None, timeout: float | None = None) -> SearchOutcome:
-        started = time.monotonic()
-        timezone_name = policy.normalize_timezone_name(turn.timezone_name)
-        zone = ZoneInfo(timezone_name)
-        if type(turn.current_time) is not datetime:
-            return self._finish(SearchOutcome(
-                "failed", SearchIntent("clarify", "invalid_input", "", timezone_name=timezone_name),
-                None, None, rendering.render_context(status="failed", response=None, assessment=None),
-                execution_summary=SearchExecutionSummary(stop_reason="failed"),
-            ), route)
-        operational_date = (
-            turn.current_time.replace(tzinfo=zone).date() if turn.current_time.tzinfo is None
-            else turn.current_time.astimezone(zone).date()
-        )
-        intent = policy.classify_search_intent(
-            turn.user_text, operational_date=operational_date, timezone_name=timezone_name,
-        )
-        if query is not None and (public_query := policy.sanitize_search_query(query)):
-            if intent.action != "search":
-                intent = policy.classify_search_intent(
-                    "搜一下 " + public_query,
-                    operational_date=operational_date, timezone_name=timezone_name,
-                )
-            intent = replace(intent, action="search", subject=public_query)
-        if intent.action != "search":
-            return self._finish(SearchOutcome(
-                "not_required", intent, None, None,
-                rendering.render_context(status="not_required", response=None, assessment=None),
-                execution_summary=SearchExecutionSummary(stop_reason="no_search"),
-            ), route)
-        if self._config.enabled is not True:
-            return self._finish(SearchOutcome(
-                "disabled", intent, None, None,
-                rendering.render_context(status="disabled", response=None, assessment=None),
-                execution_summary=SearchExecutionSummary(stop_reason="disabled"),
-            ), route)
-        try:
-            plan = self.build_plan(intent, options=planner.PlannerOptions(
-                max_results=self._config.max_results,
-                candidate_results=self._config.candidate_results,
-                total_budget_seconds=min(self._config.timeout_seconds, timeout) if timeout is not None else self._config.timeout_seconds,
-            ))
-            engine = self._stack.orchestrator_for(plan) if self._stack.available else None
-            result = await asyncio.to_thread(engine.execute, plan, operational_date=operational_date) if engine else None
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            result = None
-        duration = max(0, int((time.monotonic() - started) * 1000))
-        if type(result) is not OrchestrationResult or type(result.response) is not SearchResponse or type(result.assessment) is not EvidenceAssessment:
-            return self._finish(SearchOutcome(
-                "failed", intent, None, None,
-                rendering.render_context(status="failed", response=None, assessment=None),
-                duration_ms=duration, execution_summary=SearchExecutionSummary(stop_reason="failed"),
-            ), route)
-        response = result.response
-        status = "ok" if response.ok and response.results else "failed"
-        return self._finish(SearchOutcome(
-            status, intent, response, result.assessment,
-            rendering.render_context(status=status, response=response, assessment=result.assessment),
-            duration_ms=duration,
-            followup_attempted=response.execution_summary.followup_attempts > 0,
-            execution_summary=response.execution_summary,
-        ), route)
+    fetch_tool = read_url_tool
 
     def _finish(self, outcome: SearchOutcome, route: str, *, operation: str = "search") -> SearchOutcome:
         if callable(self._observer):
@@ -285,7 +204,6 @@ class SearchRuntime:
                     "ok": outcome.status == "ok", "result_count": len(outcome.response.results) if outcome.response else 0,
                     "error_type": _safe_error(outcome.response.error_type) if outcome.response and not outcome.response.ok else "",
                     "cached": bool(outcome.response and outcome.response.cached),
-                    "assessment_status": outcome.assessment.status if outcome.assessment else "",
                     "followup_attempted": outcome.followup_attempted,
                     "source_count": len(outcome.response.results) if outcome.response else 0,
                     "page_fetched_count": sum(1 for item in (outcome.response.results if outcome.response else ()) if item.page_verification.status == "verified"),
@@ -296,15 +214,9 @@ class SearchRuntime:
                     ("assist", summary.assist_attempts, summary.assist_outcome),
                     ("fallback", summary.fallback_attempts, summary.fallback_outcome),
                     ("deepseek", summary.deepseek_attempts, summary.deepseek_outcome),
-                    ("page_fetch", summary.page_fetch_attempts, summary.page_fetch_outcome),
-                    ("followup", summary.followup_attempts, summary.followup_outcome),
                 ):
                     self._observer("web_search_stage", {"stage": stage, "outcome": stage_outcome, "attempt_count": attempts})
                 self._observer("web_search_orchestration", {
-                    "orchestrator_mode": "v2",
-                    "orchestrator_status": (
-                        "selected_v2" if self._stack.available is True else "v2_unavailable"
-                    ),
                     "stop_reason": summary.stop_reason,
                     "basic_credit_equivalent_attempts": summary.tavily_basic_credit_equivalent_attempts,
                 })
@@ -324,10 +236,3 @@ class SearchRuntime:
             raw = dict(raw)
             raw["enabled"] = self._config.enabled is True
         return _safe_admin_status(raw)
-
-    def build_plan(self, intent: SearchIntent, *, options: planner.PlannerOptions | None = None) -> RetrievalPlan:
-        return planner.build_retrieval_plan(intent, options=options, plan_id_factory=self.new_plan_id)
-
-    @staticmethod
-    def new_plan_id() -> str:
-        return uuid4().hex

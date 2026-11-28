@@ -31,7 +31,7 @@ def bridge(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("unexpected_external_effect")
 
-    for name in ("generate_text_raw", "send_group_msg", "orchestrate_search"):
+    for name in ("generate_text_raw", "send_group_msg"):
         monkeypatch.setattr(module, name, forbidden)
     return module
 

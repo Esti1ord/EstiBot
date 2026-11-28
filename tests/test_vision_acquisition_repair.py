@@ -5,7 +5,21 @@ from types import SimpleNamespace
 import pytest
 
 from qq_hermes_bridge import image_preprocess, media, media_fetch, ocr_scheduler, vision
-from test_vision_review import bridge
+from test_reply_to_bot import load_bridge_module
+
+
+def bridge(monkeypatch):
+    b = load_bridge_module()
+    monkeypatch.setattr(b, 'OCR_ENABLED', True)
+    monkeypatch.setattr(b, 'OCR_EXTERNAL_PROVIDER_ALLOWED', True)
+    monkeypatch.setattr(b, 'OCR_INCLUDE_IN_PROMPT', True)
+    monkeypatch.setattr(b, 'OCR_PROVIDER', 'custom')
+    monkeypatch.setattr(b, 'OCR_MODEL', 'invented')
+    monkeypatch.setattr(b, 'OCR_PROVIDER_BASE_URL', 'https://invented.test/v1')
+    monkeypatch.setattr(b, 'OCR_API_KEY_ENV', 'INVENTED_KEY')
+    monkeypatch.setenv('INVENTED_KEY', 'unused-token')
+    monkeypatch.setattr(b, 'ALLOWED_GROUP_IDS', {101})
+    return b
 
 
 @pytest.fixture

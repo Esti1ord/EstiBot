@@ -110,7 +110,6 @@ def test_native_answer_reads_forward_then_opens_its_image_without_rearchiving_au
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: {"base_url": "https://example.com/v1", "model": "fixture", "api_key_env": "INVENTED"})
     monkeypatch.setattr(bridge, "model_fallback_available", lambda *a, **kw: False)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
-    monkeypatch.setattr(bridge, "OCR_MODEL_REVIEW_ENABLED", True)
     monkeypatch.setattr(bridge, "OCR_INCLUDE_IN_PROMPT", True)
     monkeypatch.setattr(bridge, "ocr_enabled_for_route", lambda *a: True)
     monkeypatch.setattr(bridge, "deep_vision_provider", lambda: object())

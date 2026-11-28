@@ -296,3 +296,17 @@ def _data_url_content_type(content_type: str) -> str:
     if normalized.startswith("image/"):
         return normalized
     return "image/png"
+
+
+def parse_open_images_args(args: object, image_count: int) -> tuple[tuple[int, ...], str] | None:
+    """Validate native open_images arguments against bounded directory indices."""
+    if type(args) is not dict or set(args) != {"images", "question"}:
+        return None
+    ids, question = args["images"], args["question"]
+    if type(ids) is not list or not ids or len(ids) > image_count:
+        return None
+    if any(type(i) is not int or not 1 <= i <= image_count for i in ids):
+        return None
+    if type(question) is not str or not question.strip() or len(question) > 2000:
+        return None
+    return tuple(dict.fromkeys(ids)), question.strip()

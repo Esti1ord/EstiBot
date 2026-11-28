@@ -35,16 +35,16 @@ def configure_direct_success(bridge, monkeypatch, calls):
     monkeypatch.setattr(bridge, "replace_last_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
+    def fake_resolve_subject(group_id, user_id, text, **_kwargs):
+        calls["search"].append((group_id, text))
+        return text, False
+
     monkeypatch.setattr(
         bridge.WEB_SEARCH_RUNTIME,
         "resolve_subject",
-        lambda group_id, user_id, text: (text, False),
+        fake_resolve_subject,
     )
-    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, "remember_subject", lambda *args: None)
-
-    async def fake_search(group_id, text):
-        calls["search"].append((group_id, text))
-        return {"status": "not_required", "duration_ms": 0, "context": ""}
+    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, "remember_subject", lambda *args, **kwargs: None)
 
     async def fake_send(group_id, message, once=False):
         calls["send"].append((group_id, message, once))
@@ -66,7 +66,6 @@ def configure_direct_success(bridge, monkeypatch, calls):
             "guard_reason": "none",
         }
 
-    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
     monkeypatch.setattr(bridge, "search_fact_mode_for_result", lambda result: "normal")
     monkeypatch.setattr(bridge, "build_prompt", fake_prompt)
     monkeypatch.setattr(bridge, "direct_profile_for_intent", lambda *args, **kwargs: "standard")

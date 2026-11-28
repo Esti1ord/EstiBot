@@ -348,16 +348,12 @@ def test_direct_runtime_emits_one_trace_without_changing_reply(monkeypatch):
         "resolve_subject",
         lambda group_id, user_id, text: (text, False),
     )
-    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, "remember_subject", lambda *args: None)
-
-    async def fake_search(group_id, text):
-        return {"status": "not_required", "duration_ms": 0, "context": ""}
+    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, "remember_subject", lambda *args, **kwargs: None)
 
     async def fake_send(group_id, message, once=False):
         sent.append((group_id, message, once))
         return {"ok": True}, False
 
-    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
     monkeypatch.setattr(bridge, "search_fact_mode_for_result", lambda result: "normal")
     monkeypatch.setattr(bridge, "build_prompt", lambda *args, **kwargs: "PRIVATE PROMPT")
     monkeypatch.setattr(bridge, "direct_profile_for_intent", lambda *args, **kwargs: "standard")

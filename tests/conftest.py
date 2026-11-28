@@ -55,8 +55,6 @@ for _auxiliary_key in ("AUXILIARY_MODEL", "AUXILIARY_MODEL_PROVIDER", "AUXILIARY
 os.environ["AVAILABILITY_ENABLED"] = "false"
 os.environ["EVENT_LOOP_WATCHDOG_SECONDS"] = "0"
 os.environ["GROUP_ALLOW_ALL"] = "false"
-os.environ["WEB_SEARCH_MODEL_PLANNER_ENABLED"] = "false"
-os.environ["OCR_MODEL_REVIEW_ENABLED"] = "false"
 os.environ["IMAGE_MEMORY_ENABLED"] = "false"
 
 

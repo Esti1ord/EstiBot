@@ -46,12 +46,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import scheduled_speech
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import glm_group_reply
 from qq_hermes_bridge import conversation_candidate, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
-from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import atmosphere_observer
@@ -67,7 +66,6 @@ from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipli
 from qq_hermes_bridge import image_memory
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
-from qq_hermes_bridge.search import autonomous as search_autonomous
 from qq_hermes_bridge.search import stack as search_v2_stack
 from qq_hermes_bridge.search import provenance as search_provenance, evidence_capsule
 
@@ -134,7 +132,6 @@ AVAILABILITY_STORE = availability.AvailabilityStore(
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
-WEB_SEARCH_MODEL_PLANNER_ENABLED = config_utils.parse_bool(os.getenv("WEB_SEARCH_MODEL_PLANNER_ENABLED", "false"))
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
 WEB_SEARCH_V2_STACK = search_v2_stack.build_v2_stack(WEB_SEARCH_CONFIG)
 PRIMARY_MODEL = MODEL_ROUTING_CONFIG.primary_model
@@ -192,7 +189,7 @@ DIRECT_MAX_OUTPUT_CHARS = MODEL_ROUTING_CONFIG.direct_max_output_chars
 DIRECT_MAX_OUTPUT_TOKENS = MODEL_ROUTING_CONFIG.direct_max_output_tokens
 DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 GLM_RESOLVED_REPLY_ENABLED = config_utils.parse_bool(os.getenv("GLM_RESOLVED_REPLY_ENABLED", "false"))
-DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
+DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "true"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
@@ -273,7 +270,6 @@ OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "20"))
 OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
 OCR_MAX_RESULT_CHARS = int(os.getenv("OCR_MAX_RESULT_CHARS", "800"))
 OCR_INCLUDE_IN_PROMPT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_PROMPT", "true"))
-OCR_MODEL_REVIEW_ENABLED = config_utils.parse_bool(os.getenv("OCR_MODEL_REVIEW_ENABLED", "false"))
 IMAGE_MEMORY_ENABLED = config_utils.parse_bool(os.getenv("IMAGE_MEMORY_ENABLED", "false"))
 OCR_DIRECT_PROMPT_WAIT_MS = max(0, int(os.getenv("OCR_DIRECT_PROMPT_WAIT_MS", "1200")))
 OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTEXT", "true"))
@@ -292,18 +288,6 @@ OCR_CONTEXT_GROUP_IDS: set[int] = set()
 OCR_MAX_CONCURRENT_TASKS = _ocr_env_int("OCR_MAX_CONCURRENT_TASKS", 2, minimum=1)
 OCR_MAX_CONCURRENT_FETCHES = _ocr_env_int("OCR_MAX_CONCURRENT_FETCHES", 4, minimum=1)
 OCR_MAX_CONCURRENT_PREPROCESSES = _ocr_env_int("OCR_MAX_CONCURRENT_PREPROCESSES", 2, minimum=1)
-OCR_LOCAL_MAX_CONCURRENT_TASKS = _ocr_env_int(
-    "OCR_LOCAL_MAX_CONCURRENT_TASKS",
-    1,
-    minimum=1,
-    maximum=4,
-)
-OCR_LOCAL_MAX_CONTEXT_TASKS = _ocr_env_int(
-    "OCR_LOCAL_MAX_CONTEXT_TASKS",
-    1,
-    minimum=1,
-    maximum=4,
-)
 OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = _ocr_env_int("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", 1)
 OCR_DIRECT_RESERVED_PROVIDER_SLOTS = _ocr_env_int("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", 1)
 OCR_CONTEXT_START_DELAY_MS = _ocr_env_int("OCR_CONTEXT_START_DELAY_MS", 100, maximum=60_000)
@@ -345,51 +329,6 @@ OCR_PREPROCESS_JPEG_QUALITY = _ocr_env_int(
 OCR_CONTENT_CACHE_ENABLED = config_utils.parse_bool(os.getenv("OCR_CONTENT_CACHE_ENABLED", "true"))
 OCR_CONTENT_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CONTENT_CACHE_TTL_SECONDS", 3600.0)
 OCR_CONTENT_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CONTENT_CACHE_MAX_ENTRIES", 512)
-OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true"))
-OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
-)
-OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED", "false")
-)
-OCR_LOCAL_PREWARM = config_utils.parse_bool(os.getenv("OCR_LOCAL_PREWARM", "true"))
-OCR_LOCAL_MAX_IMAGES_DIRECT = _ocr_env_int(
-    "OCR_LOCAL_MAX_IMAGES_DIRECT",
-    1,
-    minimum=1,
-    maximum=4,
-)
-OCR_LOCAL_DET_MAX_SIDE = _ocr_env_int(
-    "OCR_LOCAL_DET_MAX_SIDE",
-    1024,
-    minimum=256,
-    maximum=4096,
-)
-OCR_LOCAL_USE_ANGLE_CLS = config_utils.parse_bool(
-    os.getenv("OCR_LOCAL_USE_ANGLE_CLS", "false")
-)
-OCR_LOCAL_MIN_CONFIDENCE = _ocr_env_float(
-    "OCR_LOCAL_MIN_CONFIDENCE",
-    0.50,
-    maximum=1.0,
-)
-OCR_LOCAL_MAX_LINES = _ocr_env_int(
-    "OCR_LOCAL_MAX_LINES",
-    64,
-    minimum=1,
-    maximum=256,
-)
-OCR_LOCAL_MAX_RESULT_CHARS = _ocr_env_int(
-    "OCR_LOCAL_MAX_RESULT_CHARS",
-    800,
-    minimum=1,
-    maximum=4000,
-)
-OCR_MAX_PENDING_SEMANTIC_TASKS = _ocr_env_int(
-    "OCR_MAX_PENDING_SEMANTIC_TASKS",
-    16,
-    minimum=1,
-)
 OCR_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CACHE_TTL_SECONDS", 3600.0)
 OCR_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CACHE_MAX_ENTRIES", 512)
 PERSONA_ADMIN_SERVICE = persona_service.PersonaService(
@@ -531,13 +470,9 @@ _ocr_inflight: dict[tuple[str, str], asyncio.Task] = {}
 _ocr_content_inflight: dict[tuple[str, str], asyncio.Task] = {}
 _ocr_context_tasks: set[asyncio.Task] = set()
 _ocr_direct_tasks: set[asyncio.Task] = set()
-_ocr_semantic_tasks: set[asyncio.Task] = set()
-_ocr_semantic_reservations = 0
 _ocr_context_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
-_ocr_semantic_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_scheduler_runtime: ocr_scheduling.OCRScheduler | None = None
-_ocr_local_runtime: local_ocr.RapidOCRLocalEngine | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
 WEB_SEARCH_RUNTIME = search_v2_runtime.SearchRuntime(
@@ -908,23 +843,6 @@ async def initialize_discovered_group(event: dict[str, Any]) -> None:
 
 def ocr_context_enabled_for_group(group_id: int | None) -> bool:
     return type(group_id) is int and group_id > 0
-
-
-def ocr_local_context_active() -> bool:
-    return bool(
-        OCR_LOCAL_ENABLED
-        and OCR_LOCAL_CONTEXT_ENABLED
-        and OCR_INCLUDE_IN_CONTEXT
-        and ocr_enabled_for_route("context")
-    )
-
-
-def ocr_direct_semantic_overlap_active() -> bool:
-    return bool(
-        OCR_LOCAL_ENABLED
-        and OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED
-        and ocr_enabled_for_route("direct")
-    )
 
 
 def persona_file_for_group(group_id: int) -> Path:
@@ -2561,49 +2479,6 @@ def build_prompt(
     return attach_naturalness_context(rendered.text, context=naturalness_context, voice_context=voice_context)
 
 
-async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> dict[str, Any]:
-    """Execute one direct or proactive search through the canonical facade."""
-    turn = search_v2_contracts.SearchTurn(
-        user_text=user_text,
-        route="proactive" if route == "proactive" else "direct",
-        current_time=datetime.now(ZoneInfo("Asia/Shanghai")),
-        timezone_name="Asia/Shanghai",
-        group_key=group_id,
-    )
-    if route == "direct" and WEB_SEARCH_MODEL_PLANNER_ENABLED and WEB_SEARCH_CONFIG.enabled:
-        async def decide(prompt: str, timeout: float) -> str:
-            config = direct_text_http_config_for_group(group_id)
-            if config is None:
-                return ""
-            result = await asyncio.to_thread(
-                run_text_http_result, prompt, config=config, group_id=group_id,
-                purpose="search_planning", timeout_s=max(1, int(timeout)),
-                max_reply_chars=320,
-            )
-            return str(result.get("text") or "") if result.get("ok") else ""
-
-        outcome = await search_autonomous.search_autonomous(
-            turn, decide=decide, search=WEB_SEARCH_RUNTIME.search_tool,
-            read_url=WEB_SEARCH_RUNTIME.read_url_tool,
-        )
-    else:
-        outcome = (
-            await WEB_SEARCH_RUNTIME.search_proactive(turn)
-            if route == "proactive"
-            else await WEB_SEARCH_RUNTIME.search_direct(turn)
-        )
-    result = {
-        "decision": outcome.intent,
-        "response": outcome.response,
-        "status": outcome.status,
-        "assessment": outcome.assessment,
-        "followup_attempted": outcome.followup_attempted,
-        "context": outcome.rendered_context,
-        "duration_ms": outcome.duration_ms,
-    }
-    return result
-
-
 def image_memory_store(group_id: int) -> image_memory.ImageMemory | None:
     if not IMAGE_MEMORY_ENABLED or type(group_id) is not int or group_id <= 0:
         return None
@@ -2762,72 +2637,6 @@ async def inspect_selected_images(
     return result.text
 
 
-async def review_direct_images(
-    group_id: int, event: dict[str, Any], queued_intent: dict[str, Any],
-    question: str, overview: str,
-) -> str:
-    if (not OCR_MODEL_REVIEW_ENABLED or not OCR_INCLUDE_IN_PROMPT
-            or not ocr_enabled_for_route("direct") or event.get("message_type") == "private"
-            or group_id_from_event(event) != group_id):
-        return overview
-    if deep_vision_provider() is None:
-        return overview
-    refs = media_refs_for_event(event, max_refs=OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=True)
-    if not refs:
-        return overview
-    # Reuse the exact initial tasks. Never launch a duplicate basic OCR request.
-    started = runtime_now()
-    results = []
-    try:
-        async with asyncio.timeout(4):
-            initial_task = queued_intent.get("ocr_task")
-            if isinstance(initial_task, asyncio.Task):
-                data = await asyncio.shield(initial_task)
-                if type(data) is dict:
-                    results = data.get("results") or []
-                    continuation = data.get("_review_semantic_task")
-                    if isinstance(continuation, asyncio.Task):
-                        results = await asyncio.shield(continuation)
-    except Exception:
-        pass
-    primary_policy = ocr_recognition_policy_key(build_ocr_provider())
-    cached = [cached_ocr_reference_result(ref, policy_key=primary_policy, route="direct") for ref in refs]
-    usable = [r for r in cached if isinstance(r, media.MediaRecognition) and r.status == "ok"]
-    by_index = {r.index: r for r in results if isinstance(r, media.MediaRecognition) and r.status == "ok"}
-    by_index.update({r.index: r for r in usable})
-    if by_index:
-        overview = media.format_media_context(list(by_index.values()), max_chars=10000, include_failures=False)
-    async def decide(prompt: str, timeout: float) -> str:
-        config = direct_text_http_config_for_group(group_id)
-        if config is None:
-            return ""
-        result = await asyncio.to_thread(
-            run_text_http_result, prompt, config=config, group_id=group_id,
-            purpose="vision_planning", timeout_s=max(1, int(timeout)), max_reply_chars=1200,
-        )
-        return str(result.get("text") or "") if result.get("ok") else ""
-    async def inspect(ids: tuple[int, ...], focus: str, timeout: float) -> str:
-        selected = [refs[i - 1] for i in ids]
-        sources = image_memory_sources(event, selected)
-        bound_focus = "需核对：" + focus[:1000] + "\n用户当前问题：" + question[:4000]
-        detail = await inspect_selected_images(group_id, selected, bound_focus, timeout)
-        if detail:
-            if len(sources) == len(selected):
-                await persist_image_results(group_id, sources,
-                    [media.MediaRecognition(selected[0].index, "image", "ok", text=detail)],
-                    kind="deep", question=bound_focus)
-        return ("本次所附图片对应原编号：" + ",".join(map(str, ids)) + "\n" + detail) if detail else ""
-    result = await vision_review.review(question, overview, len(refs), decide=decide, inspect=inspect)
-    log({"type": "vision_model_review", "status": result.status,
-         "image_count": len(refs), "selected_count": result.selected_count,
-         "duration_ms": runtime_elapsed_ms(started)})
-    return result.context
-
-
-async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:
-    return await orchestrate_search(group_id, user_text, route="direct")
-
-
 def naturalize_search_backed_reply(
     reply: str,
     *,
@@ -2844,16 +2653,12 @@ def naturalize_search_backed_reply(
         or not response.results
     ):
         return reply
-    decision = search_result.get("decision")
     rendered = search_reply.render_natural_search_reply(
         reply,
         user_text=user_text,
-        decision_reason=str(getattr(decision, "reason", "") or ""),
-        assessment=search_result.get("assessment"),
         evidence=response.results,
         route=route,
         max_chars=max_chars,
-        model_owned=search_result.get("model_owned") is True,
     )
     source_count = len(response.results)
     source_count_bucket = (
@@ -2863,21 +2668,15 @@ def naturalize_search_backed_reply(
         "3-5" if source_count <= 5 else
         "6-10"
     )
-    false_refusal = search_reply.visible_false_refusal_proxy(
-        rendered.text,
-        search_result.get("assessment"),
-    )
     emit_perf_stat(
         "web_search_reply_quality",
         route=route,
-        assessment_status=str(getattr(search_result.get("assessment"), "status", "") or "unknown"),
         followup_attempted=bool(search_result.get("followup_attempted")),
         page_fetched=any(item.page_verification.status == "verified" for item in response.results),
         source_count_bucket=source_count_bucket,
         trace_mode=rendered.trace_mode,
         trace_attached=rendered.trace_attached,
         artifact_stripped=rendered.artifact_stripped,
-        false_refusal_proxy=false_refusal,
     )
     return rendered.text
 
@@ -3307,140 +3106,10 @@ def ocr_preprocess_config() -> image_preprocess.ImagePreprocessConfig:
     )
 
 
-def ocr_local_config() -> local_ocr.LocalOCRConfig:
-    return local_ocr.LocalOCRConfig(
-        det_max_side=OCR_LOCAL_DET_MAX_SIDE,
-        use_angle_cls=OCR_LOCAL_USE_ANGLE_CLS,
-        min_confidence=OCR_LOCAL_MIN_CONFIDENCE,
-        max_lines=OCR_LOCAL_MAX_LINES,
-        max_result_chars=min(
-            OCR_LOCAL_MAX_RESULT_CHARS,
-            max(1, OCR_MAX_RESULT_CHARS),
-        ),
-    )
-
-
-def ocr_local_runtime() -> local_ocr.RapidOCRLocalEngine:
-    global _ocr_local_runtime
-    if _ocr_local_runtime is None:
-        _ocr_local_runtime = local_ocr.RapidOCRLocalEngine(ocr_local_config())
-    return _ocr_local_runtime
-
-
-def _ocr_local_line_bucket(value: int) -> str:
-    count = max(0, int(value or 0))
-    if count <= 1:
-        return str(count)
-    if count <= 4:
-        return "2-4"
-    if count <= 16:
-        return "5-16"
-    if count <= 64:
-        return "17-64"
-    return "65+"
-
-
-def _ocr_local_result_bucket(value: int) -> str:
-    count = max(0, int(value or 0))
-    if count <= 0:
-        return "0"
-    if count <= 40:
-        return "1-40"
-    if count <= 120:
-        return "41-120"
-    if count <= 400:
-        return "121-400"
-    if count <= 800:
-        return "401-800"
-    return "801+"
-
-
-def _ocr_local_confidence_bucket(value: float, line_count: int) -> str:
-    if line_count <= 0:
-        return "none"
-    try:
-        confidence = float(value)
-    except (TypeError, ValueError, OverflowError):
-        return "unknown"
-    if not math.isfinite(confidence):
-        return "unknown"
-    if confidence < 0.60:
-        return "low"
-    if confidence < 0.80:
-        return "medium"
-    return "high"
-
-
-def emit_ocr_local_result(
-    result: local_ocr.LocalOCRResult,
-    *,
-    route: str,
-    duration_ms: int,
-) -> None:
-    emit_perf_stat(
-        "ocr_local_result",
-        route=ocr_inflight_lane(route),
-        status=result.status,
-        error_type=result.error or "none",
-        duration_ms=max(0, int(duration_ms)),
-        line_count_bucket=_ocr_local_line_bucket(result.line_count),
-        result_len_bucket=_ocr_local_result_bucket(len(result.text)),
-        confidence_bucket=_ocr_local_confidence_bucket(
-            result.mean_confidence,
-            result.line_count,
-        ),
-        prewarmed=result.prewarmed,
-    )
-
-
-def emit_ocr_local_context_update(
-    *,
-    status: str,
-    semantic_scheduled: bool,
-    result_chars: int,
-    result_age_ms: int,
-    duration_ms: int,
-) -> None:
-    emit_perf_stat(
-        "ocr_local_context_update",
-        status=status,
-        semantic_scheduled=semantic_scheduled,
-        result_len_bucket=_ocr_local_result_bucket(result_chars),
-        result_age_ms=max(0, int(result_age_ms)),
-        duration_ms=max(0, int(duration_ms)),
-    )
-
-
-async def warm_local_ocr_runtime() -> local_ocr.LocalOCRResult:
-    if not OCR_LOCAL_ENABLED or not OCR_LOCAL_PREWARM:
-        result = local_ocr.LocalOCRResult(
-            status="disabled",
-            error="disabled",
-        )
-        emit_ocr_local_result(result, route="direct", duration_ms=0)
-        return result
-    started = runtime_now()
-    try:
-        result = await asyncio.to_thread(ocr_local_runtime().warmup)
-    except Exception:
-        result = local_ocr.LocalOCRResult(
-            status="error",
-            error="internal_error",
-        )
-    emit_ocr_local_result(
-        result,
-        route="direct",
-        duration_ms=runtime_elapsed_ms(started),
-    )
-    return result
-
-
 def ocr_scheduler_config() -> ocr_scheduling.OCRSchedulerConfig:
     return ocr_scheduling.OCRSchedulerConfig(
         fetch_limit=OCR_MAX_CONCURRENT_FETCHES,
         preprocess_limit=OCR_MAX_CONCURRENT_PREPROCESSES,
-        local_limit=OCR_LOCAL_MAX_CONCURRENT_TASKS,
-        background_local_limit=OCR_LOCAL_MAX_CONTEXT_TASKS,
         provider_limit=OCR_MAX_CONCURRENT_TASKS,
         direct_reserved_preprocess_slots=OCR_DIRECT_RESERVED_PREPROCESS_SLOTS,
         direct_reserved_provider_slots=OCR_DIRECT_RESERVED_PROVIDER_SLOTS,
@@ -3601,84 +3270,6 @@ async def prepare_fetched_ocr_image(
         duration_ms=runtime_elapsed_ms(timing.get("started")),
     )
     return prepared
-
-
-async def recognize_local_prepared_ocr_image(
-    prepared: image_preprocess.PreparedImage,
-    *,
-    route: str,
-    scheduled_at: float | None,
-    result_observer: Any = None,
-) -> media.MediaRecognition:
-    if not OCR_LOCAL_ENABLED:
-        result = local_ocr.LocalOCRResult(
-            status="disabled",
-            error="disabled",
-        )
-        emit_ocr_local_result(result, route=route, duration_ms=0)
-        return media.MediaRecognition(
-            index=prepared.ref.index,
-            type=prepared.ref.type,
-            status="skipped",
-            provider=local_ocr.LOCAL_PROVIDER_NAME,
-            error="local_disabled",
-        )
-
-    scheduler = ocr_scheduler_runtime()
-    started: dict[str, float] = {}
-
-    async def local_operation() -> local_ocr.LocalOCRResult:
-        started["value"] = runtime_now()
-        return await asyncio.to_thread(
-            ocr_local_runtime().recognize,
-            prepared.content,
-        )
-
-    try:
-        stage = await scheduler.run_local(
-            route,
-            scheduled_at,
-            local_operation,
-        )
-    except Exception:
-        result = local_ocr.LocalOCRResult(
-            status="error",
-            error="internal_error",
-        )
-    else:
-        if stage.status != "admitted" or stage.value is None:
-            result = local_ocr.LocalOCRResult(
-                status="error",
-                error="stale_context_queue",
-            )
-        else:
-            result = stage.value
-
-    emit_ocr_local_result(
-        result,
-        route=route,
-        duration_ms=runtime_elapsed_ms(started.get("value")),
-    )
-    if callable(result_observer):
-        try:
-            result_observer(result)
-        except Exception:
-            pass
-    if result.status == "ok" and result.text:
-        return media.MediaRecognition(
-            index=prepared.ref.index,
-            type=prepared.ref.type,
-            status="ok",
-            text=result.text,
-            provider=local_ocr.LOCAL_PROVIDER_NAME,
-        )
-    return media.MediaRecognition(
-        index=prepared.ref.index,
-        type=prepared.ref.type,
-        status="error",
-        provider=local_ocr.LOCAL_PROVIDER_NAME,
-        error=result.error or result.status or "local_error",
-    )
 
 
 async def recognize_prepared_ocr_image(
@@ -4078,71 +3669,6 @@ def store_ocr_reference_result(
     )
 
 
-async def recognize_prepared_ocr_image_cached_reference(
-    prepared: image_preprocess.PreparedImage,
-    provider: vision.VisionProvider,
-    *,
-    route: str,
-    scheduled_at: float | None,
-    policy_key: str,
-) -> media.MediaRecognition:
-    key = ocr_cache_key(prepared.ref, policy_key)
-    lane = ocr_inflight_lane(route)
-    cached = _ocr_cache_lookup(
-        _ocr_result_cache,
-        key,
-        ttl_seconds=OCR_CACHE_TTL_SECONDS,
-    )
-    if cached is not None:
-        emit_ocr_cache_event(
-            "reference",
-            route,
-            "hit",
-            cache_size=len(_ocr_result_cache),
-        )
-        return reindex_media_recognition(cached, prepared.ref)
-    for inflight_key in ocr_inflight_join_keys(key, route):
-        inflight = _ocr_inflight.get(inflight_key)
-        if inflight is None:
-            continue
-        result = reindex_media_recognition(
-            await asyncio.shield(inflight),
-            prepared.ref,
-        )
-        emit_ocr_cache_event(
-            "reference",
-            inflight_key[1],
-            "joined",
-            cache_size=len(_ocr_result_cache),
-        )
-        return result
-
-    async def run() -> media.MediaRecognition:
-        return await recognize_prepared_ocr_image(
-            prepared,
-            provider,
-            route=route,
-            scheduled_at=scheduled_at,
-            policy_key=policy_key,
-        )
-
-    owner_key = (key, lane)
-    task = asyncio.create_task(run())
-    _ocr_inflight[owner_key] = task
-    try:
-        result = await task
-        store_ocr_reference_result(
-            prepared.ref,
-            result,
-            policy_key=policy_key,
-            route=lane,
-        )
-        return result
-    finally:
-        if _ocr_inflight.get(owner_key) is task:
-            _ocr_inflight.pop(owner_key, None)
-
-
 async def fetch_and_recognize_one_media_cached(
     ref: media.MediaRef,
     provider: vision.VisionProvider,
@@ -4292,298 +3818,12 @@ def media_refs_for_event(event: dict[str, Any], *, max_refs: int, include_reply_
     return refs
 
 
-def semantic_ocr_available(
-    provider: vision.VisionProvider,
-) -> bool:
-    if not isinstance(provider, vision.NoopVisionProvider):
-        return True
-    return not isinstance(
-        build_ocr_fallback_provider(),
-        vision.NoopVisionProvider,
-    )
-
-
-async def _collect_progressive_semantic_results(
-    seed_results: list[media.MediaRecognition],
-    operations: list[Any],
-) -> list[media.MediaRecognition]:
-    completed = (
-        await asyncio.gather(*operations)
-        if operations
-        else []
-    )
-    results = [*seed_results, *completed]
-    return sorted(results, key=lambda value: value.index)
-
-
-async def recognize_background_first_media_progressive(
-    ref: media.MediaRef,
-    provider: vision.VisionProvider,
-    *,
-    scheduled_at: float | None,
-    result_observer: Any = None,
-) -> media.MediaRecognition:
-    policy_key = ocr_recognition_policy_key(provider)
-    reference_cached = cached_ocr_reference_result(
-        ref,
-        policy_key=policy_key,
-        route="background",
-    )
-    if reference_cached is not None:
-        return reference_cached
-
-    prepared, existing, effective_policy_key = await fetch_and_prepare_ocr_media(
-        ref,
-        provider,
-        route="background",
-        scheduled_at=scheduled_at,
-        policy_key=policy_key,
-    )
-    if existing is not None:
-        store_ocr_reference_result(
-            ref,
-            existing,
-            policy_key=effective_policy_key,
-            route="background",
-        )
-        return existing
-    if prepared is None:
-        return stale_ocr_recognition(
-            ref,
-            getattr(provider, "name", OCR_PROVIDER),
-            "preprocess_error",
-        )
-
-    semantic_task = asyncio.create_task(
-        recognize_prepared_ocr_image_cached_reference(
-            prepared,
-            provider,
-            route="background",
-            scheduled_at=scheduled_at,
-            policy_key=effective_policy_key,
-        )
-    )
-    try:
-        local_result = await recognize_local_prepared_ocr_image(
-            prepared,
-            route="background",
-            scheduled_at=scheduled_at,
-        )
-        if callable(result_observer):
-            try:
-                result_observer(local_result, True)
-            except Exception:
-                emit_ocr_local_context_update(
-                    status="error",
-                    semantic_scheduled=True,
-                    result_chars=0,
-                    result_age_ms=runtime_elapsed_ms(scheduled_at),
-                    duration_ms=0,
-                )
-        return await semantic_task
-    except BaseException:
-        if not semantic_task.done():
-            semantic_task.cancel()
-        await asyncio.gather(semantic_task, return_exceptions=True)
-        raise
-
-
-async def recognize_direct_media_progressive(
-    refs: list[media.MediaRef],
-    provider: vision.VisionProvider,
-    *,
-    scheduled_at: float | None,
-) -> dict[str, Any]:
-    direct_results: list[media.MediaRecognition] = []
-    semantic_seed: list[media.MediaRecognition] = []
-    semantic_operations: list[Any] = []
-    owned_semantic_tasks: list[asyncio.Task] = []
-    inclusion_source = "none"
-    local_limit = min(
-        len(refs),
-        max(1, OCR_LOCAL_MAX_IMAGES_DIRECT),
-    )
-    semantic_available = semantic_ocr_available(provider)
-    overlap_enabled = ocr_direct_semantic_overlap_active()
-    semantic_overlapped = False
-
-    try:
-        for position, ref in enumerate(refs):
-            if position >= local_limit:
-                if semantic_available:
-                    semantic_operations.append(
-                        fetch_and_recognize_one_media_cached(
-                            ref,
-                            provider,
-                            route="direct",
-                            scheduled_at=scheduled_at,
-                        )
-                    )
-                continue
-
-            policy_key = ocr_recognition_policy_key(provider)
-            reference_cached = cached_ocr_reference_result(
-                ref,
-                policy_key=policy_key,
-                route="direct",
-            )
-            if reference_cached is not None:
-                if reference_cached.status == "ok":
-                    direct_results.append(reference_cached)
-                    semantic_seed.append(reference_cached)
-                    if inclusion_source == "none":
-                        inclusion_source = "semantic_cache"
-                continue
-
-            prepared, existing, effective_policy_key = (
-                await fetch_and_prepare_ocr_media(
-                    ref,
-                    provider,
-                    route="direct",
-                    scheduled_at=scheduled_at,
-                    policy_key=policy_key,
-                )
-            )
-            if existing is not None:
-                store_ocr_reference_result(
-                    ref,
-                    existing,
-                    policy_key=effective_policy_key,
-                    route="direct",
-                )
-                if existing.status == "ok":
-                    direct_results.append(existing)
-                    semantic_seed.append(existing)
-                    if inclusion_source == "none":
-                        inclusion_source = "semantic_cache"
-                continue
-            if prepared is None:
-                continue
-
-            semantic_operation: Any = None
-            if semantic_available and overlap_enabled:
-                semantic_operation = asyncio.create_task(
-                    recognize_prepared_ocr_image_cached_reference(
-                        prepared,
-                        provider,
-                        route="direct",
-                        scheduled_at=scheduled_at,
-                        policy_key=effective_policy_key,
-                    )
-                )
-                semantic_operations.append(semantic_operation)
-                owned_semantic_tasks.append(semantic_operation)
-                semantic_overlapped = True
-
-            local_result = await recognize_local_prepared_ocr_image(
-                prepared,
-                route="direct",
-                scheduled_at=scheduled_at,
-            )
-            if local_result.status == "ok":
-                direct_results.append(local_result)
-                if inclusion_source == "none":
-                    inclusion_source = "local"
-            if semantic_available and semantic_operation is None:
-                semantic_operations.append(
-                    recognize_prepared_ocr_image_cached_reference(
-                        prepared,
-                        provider,
-                        route="direct",
-                        scheduled_at=scheduled_at,
-                        policy_key=effective_policy_key,
-                    )
-                )
-
-        semantic_task = None
-        if semantic_operations:
-            operations = semantic_operations
-            semantic_operations = []
-            semantic_task = asyncio.create_task(
-                _collect_progressive_semantic_results(
-                    semantic_seed,
-                    operations,
-                )
-            )
-            owned_semantic_tasks.append(semantic_task)
-
-        media_context = media.format_media_context(
-            direct_results,
-            max_chars=OCR_MAX_RESULT_CHARS,
-            include_failures=False,
-        )
-        emit_perf_stat(
-            "ocr_local_direct_result",
-            status="included" if direct_results else "empty",
-            inclusion_source=inclusion_source,
-            local_limit=local_limit,
-            result_count=len(direct_results),
-            semantic_continuation=semantic_task is not None,
-            semantic_overlapped=semantic_overlapped,
-        )
-        result = {
-            "refs": refs,
-            "results": direct_results,
-            "media_context": media_context,
-            "inclusion_source": inclusion_source,
-            "_semantic_task": semantic_task,
-        }
-        owned_semantic_tasks.clear()
-        return result
-    except BaseException:
-        for operation in semantic_operations:
-            if isinstance(operation, asyncio.Task):
-                if not operation.done():
-                    operation.cancel()
-            elif asyncio.iscoroutine(operation):
-                operation.close()
-        unique_tasks = tuple(dict.fromkeys(owned_semantic_tasks))
-        for task in unique_tasks:
-            if not task.done():
-                task.cancel()
-        if unique_tasks:
-            await asyncio.gather(*unique_tasks, return_exceptions=True)
-        raise
-
-
-def ocr_semantic_pending_count() -> int:
-    active = sum(1 for task in _ocr_semantic_tasks if not task.done())
-    return active + max(0, _ocr_semantic_reservations)
-
-
-def reserve_ocr_semantic_continuation() -> dict[str, bool] | None:
-    global _ocr_semantic_reservations
-    if ocr_semantic_pending_count() >= OCR_MAX_PENDING_SEMANTIC_TASKS:
-        return None
-    _ocr_semantic_reservations += 1
-    return {"released": False, "transferred": False}
-
-
-def release_ocr_semantic_reservation(token: object) -> None:
-    global _ocr_semantic_reservations
-    if type(token) is not dict:
-        return
-    if token.get("released") or token.get("transferred"):
-        return
-    token["released"] = True
-    _ocr_semantic_reservations = max(0, _ocr_semantic_reservations - 1)
-
-
-def transfer_ocr_semantic_reservation(token: object) -> None:
-    global _ocr_semantic_reservations
-    if type(token) is not dict or token.get("released") or token.get("transferred"):
-        return
-    token["transferred"] = True
-    _ocr_semantic_reservations = max(0, _ocr_semantic_reservations - 1)
-
-
 async def recognize_media_for_event(
     event: dict[str, Any],
     *,
     route: str,
     include_failures: bool = True,
     scheduled_at: float | None = None,
-    local_context_observer: Any = None,
 ) -> dict[str, Any]:
     start = runtime_now()
     refs = media_refs_for_event(event, max_refs=OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=(route == "direct"))
@@ -4604,112 +3844,21 @@ async def recognize_media_for_event(
         return {"refs": refs, "results": [], "media_context": "（当前消息没有图片识别结果）"}
     sources = image_memory_sources(event, refs)
     provider = build_ocr_provider()
-    semantic_reservation = (
-        reserve_ocr_semantic_continuation()
-        if route == "direct" and OCR_LOCAL_ENABLED
-        else None
-    )
-    if semantic_reservation is not None:
-        try:
-            progressive = await recognize_direct_media_progressive(
-                refs,
-                provider,
-                scheduled_at=scheduled_at,
-            )
-        except BaseException:
-            release_ocr_semantic_reservation(semantic_reservation)
-            raise
-        semantic_task = progressive.get("_semantic_task")
-        if isinstance(semantic_task, asyncio.Task):
-            progressive["_semantic_reservation"] = semantic_reservation
-            semantic_task.add_done_callback(
-                lambda _done, token=semantic_reservation:
-                    release_ocr_semantic_reservation(token)
-            )
-        else:
-            release_ocr_semantic_reservation(semantic_reservation)
-        results = list(progressive.get("results") or [])
-        await persist_image_results(group_id_from_event(event), sources, results)
-        if sources and isinstance(semantic_task, asyncio.Task):
-            async def remember_completion():
-                try:
-                    completed = await asyncio.shield(semantic_task)
-                    await persist_image_results(group_id_from_event(event), sources, completed)
-                except Exception:
-                    log({"type": "image_memory_write", "status": "continuation_error"})
-            memory_task = asyncio.create_task(remember_completion())
-            gid = group_id_from_event(event)
-            _register_ocr_task(memory_task, gid, _ocr_context_tasks, _ocr_context_tasks_by_group)
-            memory_task.add_done_callback(lambda task, gid=gid: _consume_ocr_context_task(task, gid))
-        media_context = str(
-            progressive.get("media_context")
-            or "（当前消息没有图片识别结果）"
-        )
-        emit_perf_stat(
-            "ocr_route_result",
-            route=route,
-            group_id=event.get("group_id"),
-            media_count=len(refs),
-            result_count=len(results),
-            ok_count=sum(1 for result in results if result.status == "ok"),
-            error_count=sum(1 for result in results if result.status == "error"),
-            skipped_count=sum(1 for result in results if result.status == "skipped"),
-            provider=local_ocr.LOCAL_PROVIDER_NAME,
-            include_failures=False,
-            result_len=0
-            if media_context == "（当前消息没有图片识别结果）"
-            else len(media_context),
-            duration_ms=runtime_elapsed_ms(start),
-            enabled=True,
-            progressive=True,
-            inclusion_source=progressive.get("inclusion_source") or "none",
-        )
-        return progressive
-    if route == "direct" and OCR_LOCAL_ENABLED:
-        emit_perf_stat(
-            "ocr_semantic_continuation",
-            status="capacity_fallback",
-            pending_count=ocr_semantic_pending_count(),
-            pending_limit=OCR_MAX_PENDING_SEMANTIC_TASKS,
-        )
     if isinstance(provider, vision.NoopVisionProvider):
         fallback_provider = build_ocr_fallback_provider()
         if isinstance(fallback_provider, vision.NoopVisionProvider):
             log({"type": "ocr_skipped", "group_id": event.get("group_id"), "message_id": message_id_from_event(event), "route": route, "reason": "provider_none"})
             emit_perf_stat("ocr_route_result", route=route, group_id=event.get("group_id"), media_count=len(refs), ok_count=0, error_count=0, skipped_count=len(refs), duration_ms=runtime_elapsed_ms(start), enabled=True, provider="none", reason="provider_none")
             return {"refs": refs, "results": [], "media_context": "（当前消息没有图片识别结果）"}
-    operations = []
-    def observe_local_with_memory(result, semantic_scheduled):
-        local_context_observer(result, semantic_scheduled)
-        if sources and result.status == "ok":
-            gid = group_id_from_event(event)
-            memory_task = asyncio.create_task(persist_image_results(gid, sources, [result]))
-            _register_ocr_task(memory_task, gid, _ocr_context_tasks, _ocr_context_tasks_by_group)
-            memory_task.add_done_callback(lambda task, gid=gid: _consume_ocr_context_task(task, gid))
-    for position, ref in enumerate(refs):
-        if (
-            position == 0
-            and route != "direct"
-            and ocr_local_context_active()
-            and callable(local_context_observer)
-        ):
-            operations.append(
-                recognize_background_first_media_progressive(
-                    ref,
-                    provider,
-                    scheduled_at=scheduled_at,
-                    result_observer=observe_local_with_memory,
-                )
-            )
-        else:
-            operations.append(
-                fetch_and_recognize_one_media_cached(
-                    ref,
-                    provider,
-                    route=route,
-                    scheduled_at=scheduled_at,
-                )
-            )
+    operations = [
+        fetch_and_recognize_one_media_cached(
+            ref,
+            provider,
+            route=route,
+            scheduled_at=scheduled_at,
+        )
+        for ref in refs
+    ]
     results = await asyncio.gather(*operations)
     await persist_image_results(group_id_from_event(event), sources, results)
     ok_count = sum(1 for result in results if result.status == "ok")
@@ -4796,147 +3945,12 @@ def _consume_ocr_direct_task(task: asyncio.Task, group_id: int | None = None) ->
         log({"type": "ocr_direct_task_error", "error": type(exc).__name__})
 
 
-def _consume_ocr_semantic_task(
-    task: asyncio.Task,
-    group_id: int | None = None,
-) -> None:
-    _discard_ocr_task(
-        task,
-        group_id,
-        _ocr_semantic_tasks,
-        _ocr_semantic_tasks_by_group,
-    )
-    if task.cancelled():
-        emit_perf_stat(
-            "ocr_semantic_continuation",
-            status="cancelled",
-        )
-        return
-    try:
-        task.result()
-    except Exception:
-        emit_perf_stat(
-            "ocr_semantic_continuation",
-            status="error",
-        )
-
-
-async def complete_direct_semantic_context(
-    results_task: asyncio.Task,
-    *,
-    group_id: int | None,
-    identity: dict[str, str],
-    base_text: str,
-    scheduled_at: float | None,
-) -> None:
-    started = runtime_now()
-    try:
-        results = await results_task
-    except Exception:
-        emit_perf_stat(
-            "ocr_semantic_continuation",
-            status="error",
-            duration_ms=runtime_elapsed_ms(started),
-        )
-        return
-
-    successful = [
-        result
-        for result in results
-        if isinstance(result, media.MediaRecognition)
-        and result.status == "ok"
-    ]
-    if not successful:
-        emit_perf_stat(
-            "ocr_semantic_continuation",
-            status="empty",
-            result_count=len(results),
-            duration_ms=runtime_elapsed_ms(started),
-        )
-        return
-    media_context = media.format_media_context(
-        successful,
-        max_chars=OCR_MAX_RESULT_CHARS,
-        include_failures=False,
-    )
-    updated = update_recent_message_media_context(
-        group_id,
-        identity,
-        media_context,
-        text_without_ocr=base_text,
-    )
-    emit_perf_stat(
-        "ocr_semantic_continuation",
-        status="completed",
-        result_count=len(results),
-        ok_count=len(successful),
-        updated=updated,
-        result_len=0
-        if media_context == "（当前消息没有图片识别结果）"
-        else len(media_context),
-        result_age_ms=runtime_elapsed_ms(scheduled_at),
-        duration_ms=runtime_elapsed_ms(started),
-    )
-
-
-def schedule_direct_semantic_context_update(
-    results_task: asyncio.Task,
-    *,
-    group_id: int | None,
-    identity: dict[str, str],
-    base_text: str,
-    scheduled_at: float | None,
-    reservation: object = None,
-) -> None:
-    worker = asyncio.create_task(
-        complete_direct_semantic_context(
-            results_task,
-            group_id=group_id,
-            identity=dict(identity),
-            base_text=base_text,
-            scheduled_at=scheduled_at,
-        )
-    )
-    transfer_ocr_semantic_reservation(reservation)
-    _register_ocr_task(
-        worker,
-        group_id,
-        _ocr_semantic_tasks,
-        _ocr_semantic_tasks_by_group,
-    )
-    worker.add_done_callback(
-        lambda done_task, gid=group_id: _consume_ocr_semantic_task(
-            done_task,
-            gid,
-        )
-    )
-    emit_perf_stat(
-        "ocr_semantic_continuation",
-        status="scheduled",
-        pending_count=ocr_semantic_pending_count(),
-        pending_limit=OCR_MAX_PENDING_SEMANTIC_TASKS,
-    )
-
-
 async def recognize_and_update_direct_context_for_event(event: dict[str, Any], *, base_text: str, identity: dict[str, str], scheduled_at: float | None = None) -> dict[str, Any]:
     start = runtime_now()
     group_id = group_id_from_event(event)
     media_data = await recognize_media_for_event(event, route="direct", scheduled_at=scheduled_at)
-    semantic_task = media_data.pop("_semantic_task", None)
-    semantic_reservation = media_data.pop("_semantic_reservation", None)
     media_context = str(media_data.get("media_context") or "（当前消息没有图片识别结果）")
     updated = update_recent_message_media_context(group_id, identity, media_context, text_without_ocr=base_text)
-    if isinstance(semantic_task, asyncio.Task):
-        if OCR_MODEL_REVIEW_ENABLED:
-            media_data["_review_semantic_task"] = semantic_task
-        schedule_direct_semantic_context_update(
-            semantic_task,
-            group_id=group_id,
-            identity=identity,
-            base_text=base_text,
-            scheduled_at=scheduled_at,
-            reservation=semantic_reservation,
-        )
     result_chars = 0 if media_context == "（当前消息没有图片识别结果）" else len(media_context)
     log({
         "type": "ocr_direct_context_update" if updated else "ocr_direct_context_update_missed",
@@ -4994,62 +4008,11 @@ async def recognize_and_update_context_for_event(
     if OCR_CONTEXT_START_DELAY_MS > 0:
         await asyncio.sleep(OCR_CONTEXT_START_DELAY_MS / 1000.0)
 
-    def observe_local_context(
-        result: media.MediaRecognition,
-        semantic_scheduled: bool,
-    ) -> None:
-        local_started = runtime_now()
-        status = "error"
-        result_chars = 0
-        try:
-            if (
-                not isinstance(result, media.MediaRecognition)
-                or result.status != "ok"
-                or not str(result.text or "").strip()
-            ):
-                error = str(getattr(result, "error", "") or "")
-                status = "empty" if error in {"no_text", "empty"} else "error"
-            elif ocr_scheduler_runtime().context_result_expired(scheduled_at):
-                status = "stale"
-            else:
-                local_context = media.format_media_context(
-                    [result],
-                    max_chars=OCR_MAX_RESULT_CHARS,
-                    include_failures=False,
-                )
-                result_chars = (
-                    0
-                    if local_context == "（当前消息没有图片识别结果）"
-                    else len(local_context)
-                )
-                updated = update_recent_message_media_context(
-                    group_id,
-                    identity,
-                    local_context,
-                    text_without_ocr=base_text,
-                )
-                status = "updated" if updated else "not_updated"
-        except Exception:
-            status = "error"
-            result_chars = 0
-        emit_ocr_local_context_update(
-            status=status,
-            semantic_scheduled=semantic_scheduled,
-            result_chars=result_chars,
-            result_age_ms=runtime_elapsed_ms(scheduled_at),
-            duration_ms=runtime_elapsed_ms(local_started),
-        )
-
     media_data = await recognize_media_for_event(
         event,
         route="context",
         include_failures=False,
         scheduled_at=scheduled_at,
-        local_context_observer=(
-            observe_local_context
-            if ocr_local_context_active()
-            else None
-        ),
     )
     media_context = str(
         media_data.get("media_context")
@@ -6621,7 +5584,7 @@ async def generate_direct_agent_reply(
     research = answer_tools.PublicResearch(question, turn, search_runtime=WEB_SEARCH_RUNTIME,
         group_id=group_id, previous_records=getattr(prompt, "public_records", ()))
     memory_enabled = direct_memory_tools_enabled(group_id)
-    images_enabled = ((OCR_MODEL_REVIEW_ENABLED or direct_reply_actions_active(event)) and OCR_INCLUDE_IN_PROMPT and ocr_enabled_for_route("direct")
+    images_enabled = (OCR_INCLUDE_IN_PROMPT and ocr_enabled_for_route("direct")
                       and event.get("message_type") != "private" and group_id_from_event(event) == group_id
                       and (direct_reply_actions_active(event) or deep_vision_provider() is not None))
     shared_image_keys: set[tuple] = set()
@@ -6796,10 +5759,10 @@ async def generate_direct_agent_reply(
             return await asyncio.to_thread(owner.execute, {"action": name, **args})
         if name == "open_images":
             image_start = time.monotonic()
-            decision = vision_review.parse_decision(json.dumps({"action": "inspect_images", **args}), len(refs))
-            if not decision or not images_enabled:
+            parsed = vision.parse_open_images_args(args, len(refs))
+            if not parsed or not images_enabled:
                 return "图片编号或问题无效。"
-            _, ids, focus = decision
+            ids, focus = parsed
             recovered_messages = {}
             for i in ids:
                 if i <= len(image_directory):
@@ -6827,7 +5790,7 @@ async def generate_direct_agent_reply(
             primary_policy = ocr_recognition_policy_key(build_ocr_provider())
             initial = [cached_ocr_reference_result(ref, policy_key=primary_policy, route="direct") for ref in selected]
             initial = [r for r in initial if isinstance(r, media.MediaRecognition) and r.status == "ok"]
-            detail = await inspect_selected_images(group_id, selected, focus, timeout) if OCR_MODEL_REVIEW_ENABLED else ""
+            detail = await inspect_selected_images(group_id, selected, focus, timeout)
             if detail:
                 if len(sources) == len(selected) and not any(media_ref_identity(ref) in shared_image_keys for ref in selected):
                     await persist_image_results(group_id, sources,
@@ -7720,40 +6683,17 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         trace_current_stage = "retrieval"
         use_answer_agent = DIRECT_ANSWER_AGENT_ENABLED and event.get("message_type") != "private" and group_id_from_event(event) == group_id
         full_search_question = search_user_text
-        if WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent:
-            search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
-                group_id, event.get("user_id"), search_user_text, model_owned=True,
-            )
-        else:
-            search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
-                group_id, event.get("user_id"), search_user_text,
-            )
+        search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
+            group_id, event.get("user_id"), search_user_text,
+        )
         if use_answer_agent and not inherited_search_subject:
             search_user_text = full_search_question
-        if use_answer_agent:
-            search_result = {}
-        else:
-            # Legacy rollback path: independent search planner.
-            search_result = await orchestrate_direct_search(group_id, search_user_text)
+        search_result: dict[str, Any] = {}
         if not inherited_search_subject and not model_actions:
-            if WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent:
-                WEB_SEARCH_RUNTIME.remember_subject(
-                    group_id, event.get("user_id"), search_user_text, model_owned=True,
-                )
-            else:
-                WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
-        search_ms = int(search_result.get("duration_ms") or 0)
-        search_status = str(search_result.get("status") or "unknown")
-        perf["trace_retrieval_status"] = (
-            "ok" if search_status == "ok"
-            else "skipped" if search_status == "not_required"
-            else "failed"
-        )
+            WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
+        search_ms = 0
+        perf["trace_retrieval_status"] = "skipped"
         trace_current_stage = "planning"
-        if not use_answer_agent:
-            prompt_media_context = await review_direct_images(
-                group_id, event, queued_intent, prompt_user_text, prompt_media_context,
-            )
         prompt_event = dict(event)
         if queued_intent.get("_reply_context_snapshot") is not None:
             prompt_event["_reply_context_snapshot"] = queued_intent["_reply_context_snapshot"]
@@ -7765,8 +6705,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             prompt_event,
             prompt_user_text,
             prompt_media_context,
-            external_search_context=("本轮尚未联网或查档，可由回答模型按需调用工具。" if use_answer_agent
-                                     else str(search_result.get("context") or "")),
+            external_search_context=("本轮尚未联网或查档，可由回答模型按需调用工具。" if use_answer_agent else ""),
         )
         # Off-loop retrieval can finish after deletion/revocation. Do not pass
         # that material to a provider, even if the renderer read a newer epoch.
@@ -7797,7 +6736,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 and type(generated.get("delivery")) is not reply_actions.Delivery):
             generated = _failed_direct_generation(group_id, "direct_delivery_missing")
         if model_actions and generated.get("reply") and not generated.get("generation_failed") and not inherited_search_subject:
-            WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text, model_owned=True)
+            WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
         generation_ms = runtime_elapsed_ms(generation_start)
         perf["trace_generation_status"] = "ok"
     except Exception as exc:
@@ -7994,16 +6933,6 @@ async def wait_ocr_context_tasks(group_id: int | None = None) -> None:
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
-async def wait_ocr_semantic_tasks(group_id: int | None = None) -> None:
-    if group_id is None:
-        tasks = list(_ocr_semantic_tasks)
-    else:
-        tasks = list(_ocr_semantic_tasks_by_group.get(group_id) or ())
-    if not tasks:
-        return
-    await asyncio.gather(*tasks, return_exceptions=True)
-
-
 # Scheduled speech is explicit operator configuration, separate from ambient admission.
 SCHEDULED_SPEECH_ENABLED = config_utils.parse_bool(os.getenv("SCHEDULED_SPEECH_ENABLED", "false"))
 SCHEDULED_SPEECH_FILE = Path(os.getenv("SCHEDULED_SPEECH_FILE", str(GROUP_CONFIG_DIR / "scheduled_speech.json")))
@@ -8082,7 +7011,6 @@ async def app_lifespan(app: FastAPI):
         ONEBOT_REVERSE_WS.on_status = observe_connection
         availability_task = asyncio.create_task(checkpoint_availability())
     try:
-        await warm_local_ocr_runtime()
         watchdog.start()
         context_recovery.start()
         if SCHEDULED_SPEECH_ENABLED:
@@ -8106,7 +7034,6 @@ async def app_lifespan(app: FastAPI):
             availability_task.cancel()
             await asyncio.gather(availability_task, return_exceptions=True)
             await asyncio.to_thread(availability_recorder.stop)
-        await wait_ocr_semantic_tasks()
         if _admin_operation_tasks:
             done, pending = await asyncio.wait(tuple(_admin_operation_tasks), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
             for task in pending:
@@ -8434,9 +7361,6 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
         routes[-1]["native_fallback_supported"] = second_fallback_text_http_config() is not None
     add("vision", "图片识别", OCR_MODEL, OCR_PROVIDER, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
-    add("vision_review", "图片深度识别", OCR_MODEL, OCR_PROVIDER,
-        OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
-        OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_MODEL_REVIEW_ENABLED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
     add("vision_fallback", "图片识别备用", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
         OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_FALLBACK_ENABLED, "VICE_IMAGE_MODEL_SOURCE_LABEL")
@@ -8487,18 +7411,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         if task is not None and not task.done()
     )
     active_ocr_context_tasks = sum(1 for task in _ocr_context_tasks if task is not None and not task.done())
-    active_ocr_semantic_tasks = ocr_semantic_pending_count()
     preprocess_config = ocr_preprocess_config()
-    local_config = ocr_local_config()
-    if _ocr_local_runtime is None:
-        local_status = {
-            "available": local_ocr.dependency_available(),
-            "initialized": False,
-            "prewarmed": False,
-            "last_status": "uninitialized",
-        }
-    else:
-        local_status = _ocr_local_runtime.safe_status()
     runtime_counters = admin_view.safe_counters(_runtime_counters)
     reply_errors = admin_view.build_reply_error_summary(runtime_counters)
     strict_http = True
@@ -8529,8 +7442,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "allowed_group_count": len(ALLOWED_GROUP_IDS),
             "group_allow_all": True,
             "group_permissions": "uniform",
-            "search_model_planner_enabled": WEB_SEARCH_MODEL_PLANNER_ENABLED,
-            "search_tool_mode": "model_owned" if WEB_SEARCH_MODEL_PLANNER_ENABLED else "rules",
+            "search_tool_mode": "native",
             "web_page_max_bytes": WEB_SEARCH_CONFIG.page_fetch_max_bytes,
             "private_messages_enabled": False,
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
@@ -8668,26 +7580,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "preprocess_max_dimension": preprocess_config.max_dimension,
                 "preprocess_max_bytes": preprocess_config.max_output_bytes,
                 "preprocess_jpeg_quality": preprocess_config.jpeg_quality,
-                "local_enabled": OCR_LOCAL_ENABLED,
-                "local_context_enabled": OCR_LOCAL_CONTEXT_ENABLED,
-                "local_context_active": ocr_local_context_active(),
-                "direct_semantic_overlap_enabled": OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED,
-                "direct_semantic_overlap_active": ocr_direct_semantic_overlap_active(),
-                "local_dependency_available": bool(local_status.get("available")),
-                "local_initialized": bool(local_status.get("initialized")),
-                "local_prewarmed": bool(local_status.get("prewarmed")),
-                "local_last_status": str(local_status.get("last_status") or "uninitialized"),
-                "local_limit": scheduler_config.local_limit,
-                "background_local_limit": scheduler_config.background_local_limit,
-                "local_max_context_tasks": OCR_LOCAL_MAX_CONTEXT_TASKS,
-                "local_max_images_direct": OCR_LOCAL_MAX_IMAGES_DIRECT,
-                "local_det_max_side": local_config.det_max_side,
-                "local_use_angle_cls": local_config.use_angle_cls,
-                "local_min_confidence": local_config.min_confidence,
-                "local_max_lines": local_config.max_lines,
-                "local_max_result_chars": local_config.max_result_chars,
-                "semantic_task_count": active_ocr_semantic_tasks,
-                "semantic_task_max": OCR_MAX_PENDING_SEMANTIC_TASKS,
                 "provider_limit": scheduler_config.provider_limit,
                 "fetch_limit": scheduler_config.fetch_limit,
                 "direct_reserved_provider_slots": scheduler_config.direct_reserved_provider_slots,
@@ -8714,14 +7606,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                              "group_scope": "all_connected_groups",
                              "retention_days": _ocr_env_int("IMAGE_MEMORY_RETENTION_DAYS", 90),
                              "max_entries_per_group": _ocr_env_int("IMAGE_MEMORY_MAX_ENTRIES", 10000)},
-            "model_review": {
-                "enabled": OCR_MODEL_REVIEW_ENABLED,
-                "active": OCR_MODEL_REVIEW_ENABLED and OCR_INCLUDE_IN_PROMPT and ocr_enabled_for_route("direct") and deep_vision_provider() is not None,
-                "deep_ready": deep_vision_provider() is not None,
-                "group_scope": "all_connected_groups", "recent_images_selectable": True,
-                "model_decides": True,
-                "max_deep_rounds": 1,
-            },
         },
         "limits": {
             "max_prompt_chars": MAX_PROMPT_CHARS,
