@@ -264,12 +264,20 @@ counting pauses toward loudness. Omit it to preserve legacy audio processing.
 ### Optional singing
 
 In the local engine config, `singing` takes `rvc_root`, `model_name`,
-`index_path` and `songs_dir`. Use a trusted local RVC v2 48 kHz checkpoint.
+`index_path` and optionally `songs_dir`. Use a trusted local RVC v2 48 kHz checkpoint.
 Each entry of `songs_dir/catalog.json` needs `song_id`, `title`, `language`,
 `style` and `vocal_file`; optional `pitch_shift` is in semitones and `inst_file`
 adds accompaniment instead of vocal reverb. Audio paths must stay in `songs_dir`.
-`GET /songs` exposes only IDs and display metadata. `POST /sing` takes only
-`{"song_id":"..."}` and shares the `/tts` worker, WAV bounds and busy response.
+`GET /songs` exposes only IDs and display metadata. `POST /sing` takes either
+`{"song_id":"..."}` or `{"query":"..."}` and shares the `/tts` worker, WAV bounds and busy response.
+
+For live queries, install PyAV and yt-dlp in the voice environment and use an RVC checkout with
+`tools/pymss`. Set `singing.separator_model` and `singing.separator_config` to the matching trusted
+BS-RoFormer checkpoint and YAML. The worker verifies candidate title/artist relevance, duration bounds
+and separated lead-vocal presence, uses CUDA to separate a chorus (`clip_seconds`, default 35), then
+converts the lead with RVC and mixes the backing at 48 kHz. `cache_dir` stores private WAVs
+(`cache_limit`, default 40). NetEase and Bilibili connect directly; `singing.proxy` applies only to
+the SoundCloud fallback. A search without a usable source returns HTTP 404 with `status: not_found`.
 
 In enrolled groups, the model can select `sing_song` for an explicit song
 request. The optional intro and standalone recording are separate messages.

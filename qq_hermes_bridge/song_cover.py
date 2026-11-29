@@ -1,0 +1,746 @@
+"""Live source acquisition, relevance verification and cover mixing for the voice worker."""
+from __future__ import annotations
+
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import html
+import http.cookiejar
+import io
+import json
+import logging
+import math
+import os
+from pathlib import Path
+import re
+import tempfile
+import threading
+import time
+import unicodedata
+from urllib import parse, request
+import wave
+
+import numpy as np
+
+from .voice_output import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS
+
+try:
+    import opencc as _opencc_mod
+    _OPENCC = _opencc_mod.OpenCC('t2s')
+except Exception:
+    _OPENCC = None
+
+_T2S_SRC = '澤鄧陳張學戀愛樂風雲夢淚語聲電動環鳥島時間歲華倫傑國粵詞曲譜鋼琴專輯現場無損純音樂試聽鈴聲說唱維茲爾發開門見過後裏體會頭長書車馬魚頁飛飯飲館駅點齊齒龍龜'
+_T2S_DST = '泽邓陈张学恋爱乐风云梦泪语声电动环鸟岛时间岁华伦杰国粤词曲谱钢琴专辑现场无损纯音乐试听铃声说唱维兹尔发开门见过后里体会头长书车马鱼页飞饭饮馆驿点齐齿龙龟'
+assert len(_T2S_SRC) == len(_T2S_DST)
+_T2S_TABLE = str.maketrans(_T2S_SRC, _T2S_DST)
+
+_MAX_SOURCE = 18 * 1024 * 1024
+_MIN_TRACK_SECONDS = 50.0
+_MAX_TRACK_SECONDS = 420.0
+_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+_STOPWORDS = frozenset({
+    '音乐', '歌曲', '原唱', '原唱版', '官方', '完整版', '高音质', '无损', '无损音质', '纯享', '纯享版',
+    '唱一首', '来一首', '点一首', '点歌', '唱个', '来首', '唱首',
+    'audio', 'official', 'music', 'video', 'mv', 'lyrics', 'lyric', 'hd', 'hq', 'flac', 'hires', 'ver', 'version',
+})
+_MODIFIERS = frozenset({
+    'live', '现场', '现场版', '演唱会', '音乐节', '翻唱', '翻唱版', 'cover',
+    '伴奏', '伴奏版', '纯伴奏', '纯音乐', 'instrumental', 'karaoke', 'dj', 'dj版', 'remix',
+})
+_INST_RE = re.compile(
+    r'伴奏|纯音乐|纯伴奏|无人声|消音|卡拉ok|instrumental|off\s*vocal|backing\s*track|karaoke|'
+    r'钢琴|指弹|吉他谱|吉他版|ギターカバー|电贝司|贝斯版|鼓谱|动态谱|动态鼓谱|完整示范|tab谱|'
+    r'八音盒|唢呐|古筝|二胡|竹笛|口琴|小提琴|大提琴|\bpiano\b|\bcello\b|\bviolin\b|music\s*box|'
+    r'guitar\s*cover|drum\s*cover|bass\s*cover|演奏',
+    re.I,
+)
+_JUNK_RE = re.compile(
+    r'教程|教学|教唱|乐理|解析|解说|评测|锐评|采访|花絮|reaction|串烧|合集|盘点|全收录|精选\d+首|歌单|'
+    r'混剪|鬼畜|人力vocaloid|左右声道|铃声|试听|歌切|未学会|如何在网易云',
+    re.I,
+)
+_REMIX_RE = re.compile(r'\bdj\b|dj版|\bremix\b|慢摇|喊麦|夜店|蹦迪|bootleg|mashup|填词版', re.I)
+_FAKE_ORIG_RE = re.compile(r'[（(【\[]\s*原唱\s*[:：]?\s*[^）)】\]]+[）)】\]]')
+_COVER_RE = re.compile(r'翻唱|\bcover\b|女声版|男声版|粤语版|中文版|日文版|英文版|合唱|填词|翻弹', re.I)
+_LIVE_RE = re.compile(r'\blive\b|现场|演唱会|音乐节|\bmama\b', re.I)
+_QUALITY_RE = re.compile(r'无损|hi-?res|flac|official|官方|录音棚|自投稿|原创歌曲|原盘', re.I)
+
+_BILI_LOCK = threading.Lock()
+_BILI_JAR: http.cookiejar.CookieJar | None = None
+_BILI_READY_AT = 0.0
+
+
+def _norm(value: str) -> str:
+    cleaned = html.unescape(re.sub(r'<[^>]+>', '', value or ''))
+    cleaned = unicodedata.normalize('NFKC', cleaned)
+    if _OPENCC is not None:
+        cleaned = _OPENCC.convert(cleaned)
+    cleaned = cleaned.translate(_T2S_TABLE).casefold()
+    return re.sub(r'\s+', ' ', cleaned).strip()
+
+
+def _compact(value: str) -> str:
+    return re.sub(r'[^a-z0-9\u3040-\u30ff\u3400-\u9fff]+', '', _norm(value))
+
+
+def _key(value: str) -> str:
+    return hashlib.sha256(_norm(value).encode()).hexdigest()[:24]
+
+
+class SongCache:
+    def __init__(self, cache_dir, limit=40):
+        self.directory = Path(cache_dir).resolve()
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.directory.chmod(0o700)
+        self.limit = int(limit)
+        if self.limit < 1:
+            raise ValueError('voice:cache_limit')
+        index = self.directory / 'index.json'
+        self.entries = json.loads(index.read_bytes()) if index.exists() else {}
+        self._trim()
+        for wav_path in self.directory.glob('*.wav'):
+            if re.fullmatch(r'[0-9a-f]{24}', wav_path.stem) and wav_path.stem not in self.entries:
+                wav_path.unlink()
+
+    def _write(self, name, data):
+        with tempfile.NamedTemporaryFile(dir=self.directory, delete=False) as temp:
+            try:
+                temp.write(data)
+                temp.close()
+                os.replace(temp.name, self.directory / name)
+            finally:
+                Path(temp.name).unlink(missing_ok=True)
+
+    def _save(self):
+        self._write('index.json', json.dumps(self.entries).encode())
+
+    def get_by_query(self, query):
+        key = _key(query)
+        for entry in self.entries.values():
+            if key in entry['queries']:
+                return self.get_by_track(entry['track_key'])
+        return None
+
+    def get_by_track(self, track_key):
+        key = _key(track_key)
+        entry = self.entries.get(key)
+        if entry is None:
+            return None
+        try:
+            data = (self.directory / (key + '.wav')).read_bytes()
+        except FileNotFoundError:
+            del self.entries[key]
+            self._save()
+            return None
+        entry.update(last_used=time.time(), uses=entry['uses'] + 1)
+        self._save()
+        return data
+
+    def bind(self, query, track_key):
+        alias = _key(query)
+        for entry in self.entries.values():
+            if alias in entry['queries']:
+                entry['queries'].remove(alias)
+        self.entries[_key(track_key)]['queries'].append(alias)
+        self._save()
+
+    def put(self, query, track_key, wav_bytes):
+        key = _key(track_key)
+        name = key + '.wav'
+        self._write(name, wav_bytes)
+        entry = self.entries.setdefault(key, dict(key=key, track_key=track_key, file=name, queries=[], uses=0))
+        entry.update(last_used=time.time(), uses=entry['uses'] + 1)
+        self.bind(query, track_key)
+        self._trim()
+
+    def _trim(self):
+        evicted = []
+        while len(self.entries) > self.limit:
+            oldest = min(self.entries, key=lambda item: (self.entries[item]['last_used'], self.entries[item]['uses']))
+            del self.entries[oldest]
+            evicted.append(oldest)
+        if evicted:
+            self._save()
+        for old in evicted:
+            (self.directory / (old + '.wav')).unlink(missing_ok=True)
+
+
+def _tokenize(text: str) -> list[str]:
+    parts = re.split(r'[\s\-—–/|｜·・:：,，、《》「」『』【】\[\]()（）"\'“”‘’!！?？~～]+', _norm(text))
+    tokens = []
+    for part in parts:
+        token = _compact(part)
+        if token and token not in _STOPWORDS and token not in tokens:
+            tokens.append(token)
+    non_mod = [tok for tok in tokens if tok not in _MODIFIERS]
+    return non_mod or tokens
+
+
+def _parse_query(query: str) -> dict:
+    norm_q = _norm(query)
+    bracket = re.search(r'[《「『]([^》」』]+)[》」』]', norm_q)
+    core_title = _compact(bracket.group(1)) if bracket else ''
+    remainder = (norm_q[:bracket.start()] + ' ' + norm_q[bracket.end():]) if bracket else norm_q
+    tokens = _tokenize(remainder)
+    if core_title:
+        tokens = [tok for tok in tokens if tok != core_title]
+    search_q = re.sub(r'[《》「」『』]+', ' ', norm_q)
+    search_q = re.sub(r'^(唱一首|来一首|点一首|点歌|唱首|来首)\s*', '', search_q).strip()
+    return {
+        'raw': search_q or norm_q,
+        'core_title': core_title,
+        'tokens': tokens,
+        'allow_inst': bool(_INST_RE.search(norm_q)),
+        'allow_live': bool(_LIVE_RE.search(norm_q)),
+        'allow_cover': bool(_COVER_RE.search(norm_q) or _REMIX_RE.search(norm_q)),
+    }
+
+
+def _has_token(token: str, norm_text: str, compact_text: str) -> bool:
+    if not token:
+        return False
+    if token.isascii() and len(token) <= 3:
+        return bool(re.search(rf'(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])', norm_text))
+    return token in compact_text
+
+
+def candidate_score(
+    query: str | dict,
+    *,
+    title: str,
+    artist: str = '',
+    extra: str = '',
+    duration: float | None = None,
+    structured: bool = False,
+) -> int | None:
+    parsed = query if isinstance(query, dict) else _parse_query(query)
+    if not parsed['core_title'] and not parsed['tokens']:
+        return None
+    if duration is not None and not (_MIN_TRACK_SECONDS <= float(duration) <= _MAX_TRACK_SECONDS):
+        return None
+    norm_title = _norm(title)
+    norm_artist = _norm(artist)
+    norm_extra = _norm(extra)
+    if not norm_title:
+        return None
+    inspect_meta = f'{norm_title} {norm_artist} {norm_extra}'
+    if _JUNK_RE.search(norm_title):
+        return None
+    if not parsed['allow_inst'] and _INST_RE.search(inspect_meta):
+        return None
+    if not parsed['allow_cover'] and (_REMIX_RE.search(norm_title) or _FAKE_ORIG_RE.search(title or '')):
+        return None
+
+    clean_title = _norm(_FAKE_ORIG_RE.sub(' ', title or ''))
+    compact_title = _compact(clean_title)
+    norm_meta = norm_artist if structured else f'{norm_artist} {norm_extra}'.strip()
+    compact_meta = _compact(norm_meta)
+    norm_all = f'{clean_title} {norm_meta}'.strip()
+    compact_all = _compact(norm_all)
+
+    core = parsed['core_title']
+    tokens = parsed['tokens']
+    if core:
+        if not _has_token(core, clean_title, compact_title):
+            return None
+        if tokens:
+            target_norm = norm_meta if structured else norm_all
+            target_compact = compact_meta if structured else compact_all
+            matched = sum(_has_token(tok, target_norm, target_compact) for tok in tokens)
+            needed = len(tokens) if len(tokens) <= 2 else math.ceil(0.75 * len(tokens))
+            if matched < needed:
+                return None
+    else:
+        title_hits = sum(_has_token(tok, clean_title, compact_title) for tok in tokens)
+        min_title_hits = 2 if len(tokens) >= 4 and all(tok.isascii() for tok in tokens[:2]) else 1
+        if title_hits < min_title_hits:
+            return None
+        if structured and len(tokens) >= 2 and not any(_has_token(tok, norm_meta, compact_meta) for tok in tokens):
+            return None
+        all_hits = sum(_has_token(tok, norm_all, compact_all) for tok in tokens)
+        needed = len(tokens) if len(tokens) <= 3 else math.ceil(0.75 * len(tokens))
+        if all_hits < needed:
+            return None
+
+    score = 100
+    if _QUALITY_RE.search(inspect_meta):
+        score += 18
+    primary = core or tokens[0]
+    if f'《{primary}》' in norm_title or clean_title == primary:
+        score += 10
+    if not parsed['allow_cover'] and _COVER_RE.search(inspect_meta):
+        score -= 50
+    elif parsed['allow_cover'] and _COVER_RE.search(inspect_meta):
+        score += 18
+    if not parsed['allow_live'] and _LIVE_RE.search(inspect_meta):
+        score -= 38
+    elif parsed['allow_live'] and _LIVE_RE.search(inspect_meta):
+        score += 32
+    return score
+
+
+def _rank(entries, query, field):
+    parsed = _parse_query(query)
+    scored = []
+    for index, entry in enumerate(entries):
+        title = entry.get(field) or ''
+        artist = '/'.join(a.get('name', '') for a in entry.get('artists', ()) if isinstance(a, dict))
+        if not artist:
+            artist = entry.get('author') or entry.get('uploader') or ''
+        extra = entry.get('tag') or ''
+        dur = entry.get('duration')
+        if isinstance(dur, (int, float)) and field == 'name' and dur > 1000:
+            dur = dur / 1000.0
+        sc = candidate_score(parsed, title=title, artist=artist, extra=extra,
+                             duration=dur if isinstance(dur, (int, float)) else None,
+                             structured=field == 'name' and bool(entry.get('artists')))
+        if sc is not None:
+            scored.append((-sc, index, entry))
+    return [item[2] for item in sorted(scored)]
+
+
+def _parse_duration(value) -> float | None:
+    if isinstance(value, (int, float)) and value > 0:
+        return float(value)
+    if isinstance(value, str) and ':' in value:
+        parts = value.strip().split(':')
+        if 2 <= len(parts) <= 3 and all(part.isdigit() for part in parts):
+            total = 0
+            for part in parts:
+                total = total * 60 + int(part)
+            return float(total)
+    return None
+
+
+def _decoded_duration(data: bytes, *, min_seconds: float = _MIN_TRACK_SECONDS) -> float:
+    import av
+    with av.open(io.BytesIO(data)) as source:
+        duration = 0.0
+        for frame in source.decode(audio=0):
+            duration += frame.samples / frame.sample_rate
+            if duration >= min_seconds + 5.0:
+                return duration
+    return duration
+
+
+def _long_enough(data: bytes, *, expected_seconds: float | None = None) -> bool:
+    duration = _decoded_duration(data, min_seconds=max(_MIN_TRACK_SECONDS, (expected_seconds or 0.0) * 0.72))
+    if duration < _MIN_TRACK_SECONDS:
+        return False
+    if expected_seconds and expected_seconds >= 90.0 and duration < expected_seconds * 0.72:
+        return False
+    return True
+
+
+def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
+    opener = request.build_opener(request.ProxyHandler({}))
+    opener.addheaders = [('Referer', 'https://music.163.com/'), ('User-Agent', _UA)]
+    form = parse.urlencode(dict(s=parsed['raw'], type=1, limit=10)).encode()
+    with opener.open('https://music.163.com/api/search/get/web', form, timeout=5) as response:
+        songs = (json.loads(response.read(512 * 1024)).get('result') or {}).get('songs') or []
+    ranked = []
+    for song in songs[:10]:
+        if song.get('fee') in {1, 4}:
+            continue
+        dur = (song.get('duration') or 0) / 1000.0 if song.get('duration') else None
+        artists = '/'.join(a.get('name', '') for a in song.get('artists', ()) if isinstance(a, dict))
+        album = (song.get('album') or {}).get('name') or ''
+        sc = candidate_score(parsed, title=song.get('name') or '', artist=artists, extra=album,
+                             duration=dur, structured=True)
+        if sc is not None:
+            ranked.append((sc, {**song, '_dur': dur, '_opener': opener}))
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
+def _netease_fetch_item(song: dict) -> tuple[bytes, str] | None:
+    sid = int(song['id'])
+    opener = song['_opener']
+    with opener.open(f'https://music.163.com/song/media/outer/url?id={sid}.mp3', timeout=6) as response:
+        ctype = response.headers.get('Content-Type', '')
+        size = int(response.headers.get('Content-Length') or 0)
+        if 'text/' in ctype or size > _MAX_SOURCE:
+            return None
+        data = response.read(_MAX_SOURCE)
+        if len(data) == _MAX_SOURCE and size != _MAX_SOURCE:
+            return None
+    if len(data) >= 500_000 and _long_enough(data, expected_seconds=song.get('_dur')):
+        return data, f'netease:{sid}'
+    return None
+
+
+def _netease(query: str) -> tuple[bytes, str] | None:
+    parsed = _parse_query(query)
+    for _, song in _netease_search(parsed):
+        try:
+            fetched = _netease_fetch_item(song)
+            if fetched:
+                return fetched
+        except Exception:
+            continue
+    return None
+
+
+def _bili_opener() -> request.OpenerDirector:
+    global _BILI_JAR, _BILI_READY_AT
+    now = time.monotonic()
+    with _BILI_LOCK:
+        if _BILI_JAR is None or now - _BILI_READY_AT > 1800:
+            jar = http.cookiejar.CookieJar()
+            opener = request.build_opener(request.ProxyHandler({}), request.HTTPCookieProcessor(jar))
+            opener.addheaders = [('User-Agent', _UA), ('Referer', 'https://search.bilibili.com/')]
+            with opener.open('https://www.bilibili.com/', timeout=5) as resp:
+                resp.read(4096)
+            _BILI_JAR, _BILI_READY_AT = jar, now
+        opener = request.build_opener(request.ProxyHandler({}), request.HTTPCookieProcessor(_BILI_JAR))
+        opener.addheaders = [('User-Agent', _UA), ('Referer', 'https://search.bilibili.com/')]
+        return opener
+
+
+def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
+    opener = _bili_opener()
+    seen_bvids: set[str] = set()
+    ranked: list[tuple[int, dict]] = []
+    keywords = [f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
+    for keyword in keywords:
+        qs = parse.urlencode({'search_type': 'video', 'keyword': keyword, 'page': 1})
+        with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=5) as resp:
+            payload = json.loads(resp.read(768 * 1024))
+        items = (payload.get('data') or {}).get('result') or []
+        for item in items[:16]:
+            bvid = str(item.get('bvid') or '').strip()
+            if not re.fullmatch(r'BV[0-9A-Za-z]{10}', bvid) or bvid in seen_bvids:
+                continue
+            seen_bvids.add(bvid)
+            dur = _parse_duration(item.get('duration'))
+            extra = f"{item.get('tag') or ''} {(item.get('description') or '')[:240]}"
+            sc = candidate_score(parsed, title=item.get('title') or '', artist=item.get('author') or '',
+                                 extra=extra, duration=dur, structured=False)
+            if sc is not None:
+                ranked.append((sc, {'bvid': bvid, 'duration': dur}))
+        if sum(1 for sc, _ in ranked if sc >= 95) >= 2:
+            break
+    ranked.sort(key=lambda pair: pair[0], reverse=True)
+    return ranked
+
+
+def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 8) -> tuple[bytes, str] | None:
+    from yt_dlp import YoutubeDL
+
+    def check_size(progress):
+        if progress.get('downloaded_bytes', 0) > _MAX_SOURCE:
+            raise ValueError('voice:size')
+
+    logger = logging.Logger('song-download', logging.CRITICAL + 1)
+    with tempfile.TemporaryDirectory() as directory:
+        options = dict(
+            proxy=proxy, socket_timeout=timeout, quiet=True, no_warnings=True,
+            noplaylist=True, playlist_items='1', logger=logger, ignoreerrors=False,
+            retries=1, fragment_retries=1, extractor_retries=0, noprogress=True,
+            fixup='never', cachedir=False, format='bestaudio[filesize<18M]/bestaudio',
+            max_filesize=_MAX_SOURCE, progress_hooks=[check_size],
+            outtmpl=str(Path(directory) / 'audio.%(ext)s'),
+        )
+        with YoutubeDL(options) as downloader:
+            downloader.download([url])
+        files = [p for p in Path(directory).glob('audio.*') if p.is_file() and not p.name.endswith('.part')]
+        if not files:
+            return None
+        data = files[0].read_bytes()
+        if 0 < len(data) <= _MAX_SOURCE and _long_enough(data):
+            return data, track_key
+    return None
+
+
+def _soundcloud_candidates(parsed: dict, proxy: str):
+    from yt_dlp import YoutubeDL
+
+    logger = logging.Logger('song-sc-search', logging.CRITICAL + 1)
+    options = dict(proxy=proxy, socket_timeout=8, quiet=True, no_warnings=True, noplaylist=True,
+                   extract_flat='in_playlist', logger=logger, ignoreerrors=True, retries=0, cachedir=False)
+    with YoutubeDL(options) as downloader:
+        info = downloader.extract_info(f"scsearch6:{parsed['raw']}", download=False) or {}
+    scored = []
+    for entry in info.get('entries') or ():
+        if not entry or not entry.get('url'):
+            continue
+        dur = _parse_duration(entry.get('duration'))
+        sc = candidate_score(parsed, title=entry.get('title') or '',
+                             artist=entry.get('uploader') or entry.get('channel') or '',
+                             duration=dur, structured=False)
+        if sc is not None:
+            scored.append((sc, entry))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    for _, entry in scored[:2]:
+        try:
+            track_id = str(entry.get('id') or _key(entry['url'])[:12])
+            fetched = _ytdlp_download_url(entry['url'], f'sc:{track_id}', proxy=proxy, timeout=9)
+            if fetched:
+                yield fetched
+        except Exception:
+            continue
+
+
+def _download(query: str, tier: str, proxy: str) -> tuple[bytes, str] | None:
+    parsed = _parse_query(query)
+    if tier == 'bili':
+        for _, item in _bili_search(parsed)[:2]:
+            try:
+                url = f"https://www.bilibili.com/video/{item['bvid']}"
+                fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
+                if fetched:
+                    return fetched
+            except Exception:
+                continue
+        return None
+    return next(_soundcloud_candidates(parsed, proxy), None)
+
+
+def _iter_verified_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
+    parsed = _parse_query(query)
+    if not parsed['core_title'] and not parsed['tokens']:
+        return
+    yielded = 0
+    seen_tracks: set[str] = set()
+    deferred: list[tuple[int, str, dict]] = []
+
+    with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
+        try:
+            for sc, item in _bili_search(parsed):
+                if sc >= 95:
+                    try:
+                        url = f"https://www.bilibili.com/video/{item['bvid']}"
+                        fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
+                        if fetched and fetched[1] not in seen_tracks:
+                            seen_tracks.add(fetched[1])
+                            yield fetched
+                            yielded += 1
+                            if yielded >= max_candidates:
+                                return
+                    except Exception:
+                        continue
+                else:
+                    deferred.append((sc, 'bili', item))
+        except Exception:
+            pass
+
+        try:
+            for sc, song in _netease_search(parsed):
+                if sc >= 95:
+                    try:
+                        fetched = _netease_fetch_item(song)
+                        if fetched and fetched[1] not in seen_tracks:
+                            seen_tracks.add(fetched[1])
+                            yield fetched
+                            yielded += 1
+                            if yielded >= max_candidates:
+                                return
+                    except Exception:
+                        continue
+                else:
+                    deferred.append((sc, 'netease', song))
+        except Exception:
+            pass
+
+        deferred.sort(key=lambda row: row[0], reverse=True)
+        for _, kind, item in deferred:
+            try:
+                if kind == 'netease':
+                    fetched = _netease_fetch_item(item)
+                else:
+                    url = f"https://www.bilibili.com/video/{item['bvid']}"
+                    fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
+                if fetched and fetched[1] not in seen_tracks:
+                    seen_tracks.add(fetched[1])
+                    yield fetched
+                    yielded += 1
+                    if yielded >= max_candidates:
+                        return
+            except Exception:
+                continue
+
+        try:
+            for fetched in _soundcloud_candidates(parsed, proxy):
+                if fetched[1] not in seen_tracks:
+                    seen_tracks.add(fetched[1])
+                    yield fetched
+                    yielded += 1
+                    if yielded >= max_candidates:
+                        return
+        except Exception:
+            pass
+
+
+def fetch_song_audio(query: str, *, proxy: str = '') -> tuple[bytes, str]:
+    with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
+        if (_netease is not _DEFAULT_NETEASE or _download is not _DEFAULT_DOWNLOAD):
+            for fetch in (lambda: _netease(query), lambda: _download(query, 'bili', ''), lambda: _download(query, 'sc', proxy)):
+                try:
+                    result = fetch()
+                    if result:
+                        return result
+                except Exception:
+                    continue
+            raise ValueError('voice:not_found')
+    for candidate in _iter_verified_candidates(query, proxy=proxy, max_candidates=1):
+        return candidate
+    raise ValueError('voice:not_found')
+
+
+_DEFAULT_NETEASE = _netease
+_DEFAULT_DOWNLOAD = _download
+_DEFAULT_FETCH = fetch_song_audio
+
+
+def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
+    if fetch_song_audio is not _DEFAULT_FETCH or _netease is not _DEFAULT_NETEASE or _download is not _DEFAULT_DOWNLOAD:
+        yield fetch_song_audio(query, proxy=proxy)
+        return
+    found = False
+    for candidate in _iter_verified_candidates(query, proxy=proxy, max_candidates=max_candidates):
+        found = True
+        yield candidate
+    if not found:
+        raise ValueError('voice:not_found')
+
+
+def has_lead_vocals(voc_mono, inst_mono, sr: int = 44100) -> bool:
+    vocal = np.asarray(voc_mono, dtype=np.float32)
+    backing = np.asarray(inst_mono, dtype=np.float32)
+    if vocal.ndim != 1 or vocal.size < sr * 4:
+        return False
+    frame = max(1, round(sr * 0.05))
+    starts = np.arange(0, vocal.size, frame)
+    counts = np.minimum(frame, vocal.size - starts)
+    voc_rms = np.sqrt(np.add.reduceat(vocal ** 2, starts) / counts)
+    voc_p90, voc_p95 = np.percentile(voc_rms, [90, 95])
+    if voc_p90 < 0.005:
+        return False
+    if backing.size == vocal.size:
+        inst_rms = np.sqrt(np.add.reduceat(backing ** 2, starts) / counts)
+        inst_p90 = float(np.percentile(inst_rms, 90))
+        if inst_p90 > 1e-4 and voc_p90 < 0.065 * inst_p90:
+            return False
+    active_ratio = float(np.mean(voc_rms > max(0.0035, 0.16 * voc_p95)))
+    if active_ratio < 0.10:
+        return False
+    spectrum = np.abs(np.fft.rfft(vocal)) ** 2
+    total_power = float(np.sum(spectrum))
+    if total_power <= 1e-9:
+        return False
+    freqs = np.fft.rfftfreq(vocal.size, 1.0 / sr)
+    vocal_band = (freqs >= 200.0) & (freqs <= 4000.0)
+    return float(np.sum(spectrum[vocal_band])) / total_power >= 0.28
+
+
+def decode_and_select_chorus(raw_bytes: bytes, *, clip_seconds: float = 35.0, target_sr: int = 44100) -> np.ndarray:
+    import av
+    resampler = av.AudioResampler(format='fltp', layout='stereo', rate=target_sr)
+    blocks, total = [], 0
+    try:
+        with av.open(io.BytesIO(raw_bytes)) as source:
+            for frame in source.decode(audio=0):
+                for output in resampler.resample(frame):
+                    total += output.samples
+                    if total > 600 * target_sr:
+                        raise ValueError('voice:not_found')
+                    blocks.append(output.to_ndarray())
+            blocks.extend(output.to_ndarray() for output in resampler.resample(None))
+    except (ValueError, OSError, IndexError) as exc:
+        raise ValueError('voice:not_found') from exc
+    if not blocks or sum(block.shape[1] for block in blocks) < 12 * target_sr:
+        raise ValueError('voice:not_found')
+    stereo = np.concatenate(blocks, axis=1)
+    length = stereo.shape[1]
+    if length <= (clip_seconds + 2) * target_sr:
+        return stereo
+    hop, clip = round(0.5 * target_sr), round(clip_seconds * target_sr)
+    freqs = np.fft.rfftfreq(hop, 1 / target_sr)
+    band = (freqs >= 280) & (freqs <= 3400)
+    scores, breaths = [], []
+    for start in range(0, length - hop + 1, hop):
+        left, right = stereo[:, start:start + hop]
+        mid, side = np.fft.rfft((left + right, left - right))[:, band]
+        energy = np.vdot(mid, mid).real
+        breaths.append(energy)
+        scores.append(max(0., energy - 0.6 * np.vdot(side, side).real))
+    windows = np.convolve(scores, np.ones(max(1, round(clip / hop))), mode='valid')
+    last = min((length - clip) // hop, len(windows) - 1, int(length * .78 / hop))
+    first = min(last, math.ceil(length * .15 / hop))
+    best = first + int(np.argmax(windows[first:last + 1]))
+    start = min(range(max(first, best - 3), min(last, best + 4) + 1), key=lambda pos: (breaths[pos], abs(pos - best))) * hop
+    return stereo[:, start:start + clip]
+
+
+def compute_harmonic_shifts(voc_mono, sr):
+    import librosa
+    samples = np.asarray(voc_mono, dtype=np.float32)
+    pitches = librosa.yin(samples, fmin=65, fmax=800, sr=sr)
+    energy = librosa.feature.rms(y=samples)[0]
+    frames = librosa.util.frame(np.pad(samples, 1024), frame_length=2048, hop_length=512).T
+    voiced = []
+    for pitch, frame, level in zip(pitches, frames, energy):
+        if not np.isfinite(pitch) or level <= max(1e-6, .1 * energy.max()):
+            continue
+        lag = round(sr / pitch)
+        left, right = frame[:-lag], frame[lag:]
+        if np.dot(left, right) > .55 * np.linalg.norm(left) * np.linalg.norm(right):
+            voiced.append(pitch)
+    if not voiced:
+        return 0, 0
+    median, high = np.percentile(voiced, [50, 85])
+    if median < 205:
+        if high * 2 <= 520:
+            return 12, 0
+        shift = max(5, min(11, round(12 * math.log2(465 / high))))
+        return shift, shift - 12
+    if median > 370:
+        shift = max(-5, round(12 * math.log2(320 / median)))
+        return shift, shift
+    return 0, 0
+
+
+def _normalize(samples, sr, target):
+    frame = max(1, round(sr * .05))
+    starts = np.arange(0, samples.size, frame)
+    power = np.add.reduceat(samples ** 2, starts) / np.minimum(frame, samples.size - starts)
+    active = power[power > max(1e-12, power.max() * .12 ** 2)]
+    return samples * (target / np.sqrt(active.mean())) if active.size else samples
+
+
+def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-17.5) -> bytes:
+    import librosa
+    from .voice_service import master_pcm
+    vocal = np.asarray(rvc_pcm)
+    if rvc_sr is None or vocal.ndim != 1 or not vocal.size or not 8000 <= rvc_sr <= 96000:
+        raise ValueError('voice:format')
+    if vocal.size > MAX_AUDIO_SECONDS * rvc_sr:
+        raise ValueError('voice:duration')
+    if vocal.size * 2 + 44 > MAX_AUDIO_BYTES:
+        raise ValueError('voice:size')
+    vocal = vocal.astype(np.float64) / (32768 if vocal.dtype.kind == 'i' else 1)
+    backing = librosa.resample(np.asarray(inst_mono, dtype=np.float32), orig_sr=inst_sr, target_sr=rvc_sr)
+    if inst_shift:
+        backing = librosa.effects.pitch_shift(backing, sr=rvc_sr, n_steps=inst_shift)
+    times = np.arange(round(.38 * rvc_sr)) / rvc_sr
+    impulse = np.random.default_rng(42).normal(size=times.size) * np.exp(-times / .065)
+    spectrum = np.fft.rfft(impulse)
+    spectrum[np.fft.rfftfreq(times.size, 1 / rvc_sr) >= 5500] = 0
+    impulse = np.fft.irfft(spectrum, n=times.size)
+    impulse[times < .015] = 0
+    size = 1 << (vocal.size + times.size - 2).bit_length()
+    wet = np.fft.irfft(np.fft.rfft(vocal, size) * np.fft.rfft(impulse / np.linalg.norm(impulse), size), n=size)
+    mix = _normalize(.89 * vocal + .11 * wet[:vocal.size], rvc_sr, .14)
+    count = min(mix.size, backing.size)
+    if count:
+        mix[:count] += _normalize(backing[:count], rvc_sr, .082)
+    for seconds, view in ((.35, mix), (.65, mix[::-1])):
+        count = min(mix.size, round(seconds * rvc_sr))
+        view[:count] *= np.linspace(0, 1, count)
+    mix /= max(1., np.max(np.abs(mix)))
+    result = io.BytesIO()
+    with wave.open(result, 'wb') as output:
+        output.setparams((1, 2, rvc_sr, 0, 'NONE', 'not compressed'))
+        output.writeframes(master_pcm((mix * 32767).astype('<i2').tobytes(), target_rms_db, rvc_sr, vocal_reverb=False))
+    return result.getvalue()

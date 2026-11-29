@@ -3665,8 +3665,8 @@ async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: s
     return await media_commands_runtime.send_action_tool_result(_rt, event, text, epoch=epoch, tool=tool)
 
 async def execute_group_action_tool(event: dict, name: str, args: dict, *, targets,
-                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None, song_items=()) -> str:
-    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text, song_items=song_items)
+                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
+    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text)
 
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     return await media_commands_runtime.build_stat_command_reply(_rt, group_id, event)

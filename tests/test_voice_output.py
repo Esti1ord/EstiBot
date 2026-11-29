@@ -12,7 +12,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from qq_hermes_bridge import answer_agent, chat_archive, outbound, reply_trace, voice_output, voice_service
+from qq_hermes_bridge import answer_agent, chat_archive, outbound, reply_trace, song_cover, voice_output, voice_service
 from test_answer_agent import turn
 from test_reply_actions import GROUP, configure_native, targets
 from test_direct_reply_inflight import make_at_event
@@ -632,10 +632,13 @@ def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypat
     assert Path.cwd() == cwd and sys.path == paths and sys.argv is argv and sys.modules['tools'] is previous
 
 
-def test_singing_endpoints_share_speech_worker_and_validate_requests():
+@pytest.mark.parametrize('request_body', [{'query': '晴天 周杰伦'}, {'song_id': SONG['song_id']}])
+def test_singing_endpoints_share_speech_worker_and_validate_requests(request_body):
     started, release = threading.Event(), threading.Event()
     def sing(song_id):
-        assert song_id == SONG['song_id']
+        if song_id == 'missing':
+            raise ValueError('voice:not_found')
+        assert song_id == next(iter(request_body.values()))
         started.set()
         assert release.wait(5)
         return wav(rate=48000)
@@ -643,10 +646,12 @@ def test_singing_endpoints_share_speech_worker_and_validate_requests():
         app = voice_service.create_app(lambda _: wav(), songs=[SONG], sing=sing)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://local') as client:
             assert (await client.get('/songs')).json() == {'songs': [SONG]}
-            for payload in ({'song_id': 'missing'}, {'song_id': 1}, {**SONG}, {'song_id': ''}):
+            for payload in ({'song_id': 'missing'}, {'song_id': 1}, {**SONG}, {'song_id': ''}, {'query': ' '}, {'query': 'a' * 101}, {'query': 'a', 'song_id': 'b'}):
                 assert (await client.post('/sing', json=payload)).status_code == 400
             assert (await client.post('/sing', content=b' ' * 4097)).status_code == 413
-            singing = asyncio.create_task(client.post('/sing', json={'song_id': SONG['song_id']}))
+            missing = await client.post('/sing', json={'query': 'missing'})
+            assert missing.status_code == 404 and missing.json() == {'status': 'not_found'}
+            singing = asyncio.create_task(client.post('/sing', json=request_body))
             try:
                 assert await asyncio.to_thread(started.wait, 2)
                 busy = await client.post('/tts', json={'segments': voice_output.script_payload(SCRIPT)})
@@ -686,32 +691,270 @@ def test_song_client_cache_expiry_and_audio_validation(monkeypatch):
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('intro', ['', '那我唱一段。'])
+@pytest.mark.parametrize('intro', ['', '我找下伴奏唱给你听～'])
 def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
     from test_text_sending import scenario
-    label = '[唱歌：《月光》]'
+    query = '晴天 周杰伦'
+    label = f'[唱歌：{query}]'
     transcripts = []
     def setup(bridge):
-        async def songs(): return [SONG]
-        async def sing(song_id, *, available):
-            assert song_id == SONG['song_id'] and available()
-            return voice_output.validate_wav(wav())
+        async def songs(): pytest.fail('unexpected catalog fetch')
+        async def sing(value, *, available):
+            assert available() and len(transcripts) == bool(intro)
+            if value == 'missing':
+                return voice_output.Audio('not_found')
+            assert value == query
+            return voice_output.validate_wav(wav(rate=48000))
         monkeypatch.setattr(bridge, 'speak_tool_active', lambda _: True)
         monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'list_songs', songs)
-        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing', sing)
+        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing_query', sing)
     def transport(index):
         transcripts.append(voice_output.ARCHIVE_TRANSCRIPT.get())
         return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 600 + index}}
-    args = {'song_id': SONG['song_id'], 'text': intro, 'reply_to': 'm1'}
+    args = {'query': query, 'text': intro, 'reply_to': 'm1'}
     bridge, result, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', args)])], setup=setup, transport=transport)
-    assert result['replied'] and len(seen) == 1 and SONG['title'] in str(seen[0][0])
-    assert len(sent) == 1 + bool(intro) and sent[-1] == voice_output.validate_wav(wav()).segments()
+    assert result['replied'] and len(seen) == 1 and '可用唱歌曲目目录' not in str(seen[0][0])
+    assert len(sent) == 1 + bool(intro) and sent[-1] == voice_output.validate_wav(wav(rate=48000)).segments()
     if intro:
         assert [part['type'] for part in sent[0]] == ['reply', 'text'] and transcripts[0] is None
     assert transcripts[-1] == (GROUP, label)
     assert bridge.recent_messages_for_group(GROUP)[-1]['text'] == label
-    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', {**args, 'song_id': 'missing'})]), turn('没有这首歌。')], setup=setup)
-    assert 'unavailable' in str(seen[1][0]) and not any('record' in str(message) for message in sent)
+    transcripts.clear()
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', {**args, 'query': 'missing'})]), turn('没有这首歌。')], setup=setup, transport=transport)
+    if intro:
+        assert len(seen) == 1 and '没找到这首歌的可用音源' in str(sent[-1])
+    else:
+        assert 'not_found' in str(seen[1][0])
+    assert not any('record' in str(message) for message in sent)
+
+
+def test_song_cache_tracks_aliases_and_evicts_oldest(tmp_path):
+    directory = tmp_path / 'cache'
+    cache = song_cover.SongCache(directory)
+    for number in range(40):
+        cache.put(f'Song {number}', f'yt:{number}', bytes([number]))
+    assert cache.get_by_query(' song   0 ') == b'\0'
+    cache.bind('alias', 'yt:1')
+    assert cache.get_by_track('yt:1') == b'\1'
+    cache.put('Song 40', 'yt:40', b'new')
+    cache = song_cover.SongCache(directory)
+    assert cache.get_by_query('Alias') == cache.get_by_query('Song 1') == b'\1'
+    assert cache.get_by_track('yt:2') is None and cache.get_by_query('Song 2') is None
+    assert len(list(directory.glob('*.wav'))) == 40 and directory.stat().st_mode & 0o777 == 0o700
+    assert 'Song' not in (directory / 'index.json').read_text()
+
+
+def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypatch, capsys):
+    import numpy as np
+    import soundfile as sf
+    calls = []
+    t = np.arange(6 * 44100, dtype='float32') / 44100
+    tone = 0.15 * np.sin(2 * np.pi * 330 * t)
+    source = np.stack((tone, tone * 0.5), axis=0)
+    class Separator:
+        def __init__(self, **kwargs):
+            assert kwargs['device'] == 'cuda' and kwargs['model_type'] == 'bs_roformer'
+            assert kwargs['inference_params'] == dict(use_amp=True, chunk_size=352800, overlap_size=88200)
+            assert str(tmp_path / 'tools') in sys.path
+        def separate(self, clip, pbar):
+            assert clip is source and not pbar
+            calls.append('separate')
+            return {'Vocals': np.stack((tone, tone), axis=1), 'Instrumental': np.stack((tone * 0.4, tone * 0.4), axis=1)}
+    class Converter:
+        def __init__(self, config): pass
+        def get_vc(self, name): assert name == 'roxy.pth'
+        def vc_single(self, speaker, path, *params):
+            assert sf.info(path).samplerate == 44100 and sf.info(path).channels == 1
+            assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .72, 0, .30, .33)
+            calls.append('convert')
+            return 'ok', (48000, np.zeros(48000, dtype='<i2'))
+    def fetch(query, *, proxy):
+        print(query, file=sys.stderr)
+        assert proxy == 'test-proxy'
+        calls.append('fetch')
+        return b'source', 'bili:BV1BZbSzZEGT'
+    def mix(samples, rate, backing, source_rate, shift, target):
+        assert (len(samples), rate, backing.shape, source_rate, shift, target) == (48000, 48000, (6 * 44100,), 44100, -5, -17.5)
+        calls.append('mix')
+        return wav(rate=48000)
+    monkeypatch.setattr(song_cover, 'fetch_song_audio', fetch)
+    monkeypatch.setattr(song_cover, 'decode_and_select_chorus', lambda raw, *, clip_seconds: source)
+    monkeypatch.setattr(song_cover, 'compute_harmonic_shifts', lambda samples, rate: (7, -5))
+    monkeypatch.setattr(song_cover, 'mix_cover', mix)
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(cuda=SimpleNamespace(empty_cache=lambda: calls.append('clear'))))
+    real_import = builtins.__import__
+    def modules(name, *args, **kwargs):
+        if name == 'configs.config': return SimpleNamespace(Config=dict)
+        if name == 'infer.vc.modules': return SimpleNamespace(VC=Converter)
+        if name == 'pymss': return SimpleNamespace(MSSeparator=Separator)
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, '__import__', modules)
+    for name in ('weight_root', 'index_root', 'outside_index_root', 'rmvpe_root', 'TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD', 'RVC_CUDA_GRAPH'):
+        monkeypatch.delenv(name, raising=False)
+    asset = tmp_path / 'asset'
+    asset.touch()
+    songs, sing = voice_service.load_singing({'singing': dict(rvc_root=tmp_path, index_path=asset, model_name='roxy.pth',
+        separator_model=asset, separator_config=asset, cache_dir=tmp_path / 'cache', proxy='test-proxy')})
+    assert not songs
+    for query in ('Private Song', ' private  song ', 'private alias', 'PRIVATE ALIAS'):
+        assert sing(query) == wav(rate=48000)
+    assert calls == ['fetch', 'separate', 'clear', 'convert', 'mix', 'fetch']
+    assert capsys.readouterr() == ('', '')
+
+
+def test_fetch_falls_back_privately_and_prefers_studio(monkeypatch, capsys):
+    calls = []
+    def unavailable(query):
+        calls.append('netease')
+        print(query)
+        raise OSError('private source URL')
+    def download(query, tier, proxy):
+        calls.append((tier, proxy))
+        print(query, file=sys.stderr)
+        if tier == 'sc': return b'raw', 'sc:42'
+    monkeypatch.setattr(song_cover, '_netease', unavailable)
+    monkeypatch.setattr(song_cover, '_download', download)
+    assert song_cover.fetch_song_audio('private title', proxy='proxy') == (b'raw', 'sc:42')
+    assert calls == ['netease', ('bili', ''), ('sc', 'proxy')] and capsys.readouterr() == ('', '')
+    entries = [{'title': title} for title in ('晴天 纯伴奏', '晴天 现场版', '晴天 翻唱版', '《晴天》Hi-Res无损')]
+    assert [item['title'] for item in song_cover._rank(entries, '晴天', 'title')] == ['《晴天》Hi-Res无损', '晴天 现场版', '晴天 翻唱版']
+    assert [item['title'] for item in song_cover._rank(entries, '晴天 live', 'title')][:2] == ['晴天 现场版', '《晴天》Hi-Res无损']
+    monkeypatch.setattr(song_cover, '_download', lambda *args: None)
+    with pytest.raises(ValueError, match='^voice:not_found$'):
+        song_cover.fetch_song_audio('private title')
+
+
+def test_candidate_score_rejects_wrong_songs_covers_stubs_and_junk():
+    hi_res = song_cover.candidate_score(
+        '《晴天》 周杰伦',
+        title='【𝐇𝐢-𝐑𝐞𝐬<em class="keyword">无损</em>音质】｜《晴天》- 周杰伦',
+        artist='VV音乐局',
+        duration=270.0,
+    )
+    assert hi_res is not None and hi_res >= 120
+    assert song_cover.candidate_score('《恋爱循环》 花泽香菜', title='恋愛循环', artist='花澤香菜', duration=255.0, structured=True) >= 100
+
+    # Wrong songs by same artist or same title by different artist must be rejected.
+    assert song_cover.candidate_score('晴天 周杰伦', title='花海 - 周杰伦', artist='周杰伦', duration=264.0) is None
+    assert song_cover.candidate_score('周杰伦 晴天', title='周杰伦 - 花海', artist='周杰伦', duration=264.0) is None
+    assert song_cover.candidate_score('See You Again Wiz Khalifa', title='《See You Again》- Tyler, The Creator', duration=181.0) is None
+
+    # NetEase knockoff cover bait & album-spoofing covers must be rejected.
+    assert song_cover.candidate_score('晴天 周杰伦', title='晴天 (原唱 周杰伦)', artist='RyaVocal', duration=270.0, structured=True) is None
+    assert song_cover.candidate_score('春日影 MyGO', title='春日影', artist='炒饭', extra="BanG Dream! It's MyGO!!!!!", duration=256.0, structured=True) is None
+
+    # Instrumentals, remixes, tutorials, 30s VIP trials, and long compilations must be rejected.
+    for bad_title, dur in [
+        ('アイドル (Piano Ver.)', 210.0),
+        ('Wiz Khalifa - See You Again 电贝司版完整示范(含动态谱)', 228.0),
+        ('See You Again (Mike Vallas Remix)', 215.0),
+        ('晴天 周杰伦 DJ慢摇版', 220.0),
+        ('《晴天》周杰伦-钢琴教程', 240.0),
+        ('【周杰伦】50首精选合集 无损音质', 260.0),
+        ('晴天 - 周杰伦 (VIP试听)', 30.0),
+        ('晴天 - 周杰伦', 45.0),
+        ('晴天 - 周杰伦', 600.0),
+    ]:
+        assert song_cover.candidate_score('晴天 周杰伦' if '晴天' in bad_title or '周杰伦' in bad_title else 'See You Again Wiz Khalifa' if 'See' in bad_title else 'アイドル YOASOBI', title=bad_title, artist='周杰伦 YOASOBI Wiz Khalifa', duration=dur) is None
+
+
+def test_vocal_presence_gate_skips_unlabeled_instrumental_and_uses_second_candidate(tmp_path, monkeypatch):
+    import numpy as np
+    t = np.arange(6 * 44100, dtype='float32') / 44100
+    guitar = 0.18 * np.sin(2 * np.pi * 220 * t)
+    singing = 0.16 * np.sin(2 * np.pi * 330 * t)
+    assert not song_cover.has_lead_vocals(guitar * 0.01, guitar, 44100)
+    assert song_cover.has_lead_vocals(singing, guitar * 0.5, 44100)
+
+    seen_Raw = []
+    class Separator:
+        def __init__(self, **kwargs): pass
+        def separate(self, clip, pbar):
+            is_first = len(seen_Raw) == 1
+            voc = guitar * 0.005 if is_first else singing
+            return {'Vocals': np.stack((voc, voc), axis=1), 'Instrumental': np.stack((guitar, guitar), axis=1)}
+    class Converter:
+        def __init__(self, config): pass
+        def get_vc(self, name): pass
+        def vc_single(self, *args):
+            return 'ok', (48000, (singing[:48000] * 12000).astype('<i2'))
+
+    def candidates(query, *, proxy='', max_candidates=2):
+        for raw, key in [(b'inst_only', 'bili:BV0000000001'), (b'real_song', 'bili:BV0000000002')]:
+            seen_Raw.append(key)
+            yield raw, key
+
+    monkeypatch.setattr(song_cover, 'iter_song_candidates', candidates)
+    monkeypatch.setattr(song_cover, 'decode_and_select_chorus', lambda raw, *, clip_seconds: np.stack((guitar, guitar), axis=0))
+    monkeypatch.setattr(song_cover, 'compute_harmonic_shifts', lambda samples, rate: (0, 0))
+    monkeypatch.setattr(song_cover, 'mix_cover', lambda *args: wav(rate=48000))
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(cuda=SimpleNamespace(empty_cache=lambda: None)))
+    real_import = builtins.__import__
+    def modules(name, *args, **kwargs):
+        if name == 'configs.config': return SimpleNamespace(Config=dict)
+        if name == 'infer.vc.modules': return SimpleNamespace(VC=Converter)
+        if name == 'pymss': return SimpleNamespace(MSSeparator=Separator)
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, '__import__', modules)
+    asset = tmp_path / 'asset'
+    asset.touch()
+    cache_dir = tmp_path / 'cache'
+    _, sing = voice_service.load_singing({'singing': dict(
+        rvc_root=tmp_path, index_path=asset, model_name='roxy.pth',
+        separator_model=asset, separator_config=asset, cache_dir=cache_dir,
+    )})
+    assert sing('晴天 周杰伦') == wav(rate=48000)
+    assert seen_Raw == ['bili:BV0000000001', 'bili:BV0000000002']
+    cache = song_cover.SongCache(cache_dir)
+    assert cache.get_by_track('bili:BV0000000001') is None
+    assert cache.get_by_track('bili:BV0000000002') == wav(rate=48000)
+
+
+def test_song_query_client_timeout_validation_and_missing_result():
+    def handle(request):
+        assert request.url.path == '/sing' and json.loads(request.content) == {'query': '晴天 周杰伦'}
+        assert request.extensions['timeout']['read'] >= 55
+        return httpx.Response(404, json={'status': 'not_found'})
+    async def run():
+        client = voice_output.Client(voice_output.Settings(enabled=True, timeout=1), transport=httpx.MockTransport(handle))
+        for invalid in (None, ' ', 'x' * 101):
+            assert (await client.sing_query(invalid)).status == 'input'
+        assert (await client.sing(' 晴天 周杰伦 ', by_query=True)).status == 'not_found'
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(('low', 'high', 'expected'), [(130, 150, (12, 0)), (160, 310, (7, -5)), (270, 290, (0, 0)), (455, 455, (-5, -5))])
+def test_harmonic_shift_keeps_stems_locked(low, high, expected):
+    import numpy as np
+    rate = 16000
+    time = np.arange(rate) / rate
+    vocal = np.concatenate([np.sin(2*np.pi*freq*time) for freq in (low, low, high)])
+    assert song_cover.compute_harmonic_shifts(vocal, rate) == expected
+
+
+def test_chorus_and_accompaniment_mix():
+    import numpy as np
+    import soundfile as sf
+    rate = 8000
+    tone = np.sin(np.arange(60 * rate) * 2*np.pi*440/rate).astype('float32') * .2
+    right = -tone.copy()
+    right[30*rate:40*rate] = tone[30*rate:40*rate]
+    source = io.BytesIO()
+    sf.write(source, np.stack((tone, right), axis=1), rate, format='WAV')
+    clip = song_cover.decode_and_select_chorus(source.getvalue(), clip_seconds=10, target_sr=rate)
+    assert clip.shape == (2, 10*rate) and clip.dtype == np.float32
+    assert np.mean(clip[0]*clip[1]) > .01
+    with pytest.raises(ValueError, match='voice:not_found'):
+        song_cover.decode_and_select_chorus(wav(1), target_sr=rate)
+    assert song_cover.decode_and_select_chorus(wav(12), target_sr=rate).shape == (2, 12*rate)
+    backing = clip[1, :rate]
+    data = song_cover.mix_cover(np.zeros(48000, dtype='<i2'), 48000, backing, rate, -2)
+    assert voice_output.validate_wav(data).duration == 1
+    with wave.open(io.BytesIO(data)) as output:
+        pcm = np.frombuffer(output.readframes(48000), '<i2').astype(float) / 32768
+        assert output.getframerate() == 48000 and .04 < abs(pcm).max() <= .8911
+        spectrum = abs(np.fft.rfft(pcm))
+        assert abs(spectrum.argmax() - 440 * 2**(-2/12)) < 3
 
 
 def test_spontaneous_voice_cooldown_and_explicit_bypass(monkeypatch):

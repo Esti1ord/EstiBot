@@ -11,7 +11,7 @@ from .search import contracts, policy, evidence_capsule
 
 
 def turn_context(*, current_time: str, images: list, observations: tuple[str, ...],
-                 links: list, shared: list, files: Sequence = (), memes: str = '', songs: str = '') -> str:
+                 links: list, shared: list, files: Sequence = (), memes: str = '') -> str:
     """Only present supporting data; the current message follows this block."""
     blocks = []
     if images:
@@ -31,8 +31,6 @@ def turn_context(*, current_time: str, images: list, observations: tuple[str, ..
         blocks.append("本轮可读群文件目录（编号供 read_group_file）：\n" + json.dumps(files, ensure_ascii=False, separators=(",", ":")))
     if memes:
         blocks.append('本群可用表情包目录（编号供 send_meme 使用；仅当语境与「含义」及「适用」高度契合时按需选用，拿不准或严肃问答不用）：\n' + memes)
-    if songs:
-        blocks.append('可用唱歌曲目目录（编号供 sing_song 使用；仅在群友明确要求唱歌或点歌时选用）：\n' + songs)
     blocks.append("当前时间：" + current_time)
     return "\n\n".join(blocks)
 

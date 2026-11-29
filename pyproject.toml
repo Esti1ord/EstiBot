@@ -13,6 +13,9 @@ dependencies = [
     "soundfile",
 ]
 
+[project.optional-dependencies]
+singing-tests = ["av", "librosa", "yt-dlp"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "tests"]

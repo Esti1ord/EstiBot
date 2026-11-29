@@ -683,15 +683,16 @@ async def send_meme(rt, event, group, args, targets, epoch, marker, accept_text)
     return {'status': 'sent', 'message_id': receipt, 'meme_id': meme_id, 'end_turn': args.get('end_turn', True) is not False}
 
 
-async def sing_song_action(rt, event, group, args, targets, epoch, marker, accept_text, song_items):
-    song_id = args['song_id']
-    meta = next((item for item in song_items if item['song_id'] == song_id), None)
+async def sing_song_action(rt, event, group, args, targets, epoch, marker, accept_text):
+    query = args['query'].strip()
+    if not 1 <= len(query) <= 100 or rt.text_utils.contains_authentication_secret(query):
+        return {'status': 'invalid_arguments'}
 
     def available():
         return (rt._reply_trace_epochs.get(group, 0) == epoch and rt.speak_tool_active(event)
                 and rt.sender_access_permitted(event))
 
-    if not meta or not available():
+    if not available():
         return {'status': 'unavailable'}
     reply = []
     if 'reply_to' in args:
@@ -719,19 +720,24 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
     try:
         text = args.get('text', '').strip()
         if text:
-            if not accept_text or not accept_text(text):
+            if rt.text_utils.contains_authentication_secret(text) or not accept_text or not accept_text(text):
                 return {'status': 'invalid_text'}
             text = rt.finalize_direct_reply(rt.review_generated_reply(text))
             if not text:
                 return {'status': 'invalid_text'}
-        audio = await rt.VOICE_OUTPUT_CLIENT.sing(song_id, available=available)
-        if audio.status != 'ok':
-            return {'status': audio.status}
-        if text:
+        intro = text and not rt.VOICE_OUTPUT_CLIENT.busy
+        if intro:
             status = await send(reply + [{'type': 'text', 'data': {'text': text}}], text)
             if status != 'sent':
                 return {'status': status}
-        label = f"[唱歌：《{meta['title']}》]"
+        audio = await rt.VOICE_OUTPUT_CLIENT.sing_query(query, available=available)
+        if audio.status != 'ok':
+            if intro and audio.status == 'not_found' and available():
+                note = '没找到这首歌的可用音源，换一首试试吧。'
+                status = await send([{'type': 'text', 'data': {'text': note}}], note)
+                return {'status': 'not_found', 'end_turn': True} if status == 'sent' else {'status': status}
+            return {'status': audio.status}
+        label = f'[唱歌：{query}]'
         transcript = rt.voice_output.ARCHIVE_TRANSCRIPT.set((group, label))
         try:
             status = await send(audio.segments(), label)
@@ -742,11 +748,11 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
     finally:
         rt.text_sending.ARCHIVE_AVAILABLE.reset(token)
     rt.increment_runtime_counter('voice_sing_sent')
-    return {'status': 'sent', 'song_id': song_id, 'title': meta['title'], 'end_turn': args.get('end_turn', True)}
+    return {'status': 'sent', 'query': query, 'end_turn': args.get('end_turn', True) is not False}
 
 
 async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict, *, targets,
-                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None, song_items=()) -> str:
+                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
     group = rt.group_id_from_event(event, default=None)
     def result(**fields):
         return rt.json.dumps(fields, ensure_ascii=False)
@@ -788,7 +794,7 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
     outputs.external.append(marker)
     try:
         if name == 'sing_song':
-            outputs.results[key] = result(**await sing_song_action(rt, event, group, args, targets, epoch, marker, accept_meme_text, song_items))
+            outputs.results[key] = result(**await sing_song_action(rt, event, group, args, targets, epoch, marker, accept_meme_text))
             return outputs.results[key]
         if name == 'send_meme':
             outputs.results[key] = result(**await send_meme(rt, event, group, args, targets, epoch, marker, accept_meme_text))

@@ -8,10 +8,12 @@ from contextlib import asynccontextmanager, contextmanager, redirect_stdout, red
 import io
 from itertools import groupby
 import json
+import logging
 import math
 import os
 from pathlib import Path
 import sys
+import tempfile
 import wave
 
 from fastapi import FastAPI, Request
@@ -99,7 +101,8 @@ class SingleFlight:
         try:
             return validate_wav(fn(arg))
         except ValueError as error:
-            return Audio({"voice:size": "size", "voice:duration": "duration"}.get(str(error), "failed"))
+            return Audio({"voice:size": "size", "voice:duration": "duration", "voice:not_found": "not_found",
+                          "voice:song": "not_found"}.get(str(error), "failed"))
         except Exception:
             return Audio("failed")
 
@@ -248,7 +251,7 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
     if not settings:
         return [], None
     root = Path(settings['rvc_root']).resolve(strict=True)
-    directory = Path(settings['songs_dir']).resolve(strict=True)
+    directory = Path(settings['songs_dir']).resolve() if settings.get('songs_dir') else None
     index = Path(settings['index_path']).resolve(strict=True)
     model_name = settings['model_name']
     index_rate, protect = float(settings.get('index_rate', 0.72)), float(settings.get('protect', 0.33))
@@ -265,7 +268,8 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
         return path
 
     catalog, tracks = [], {}
-    entries = json.loads((directory / 'catalog.json').read_text(encoding='utf-8'))
+    catalog_path = directory / 'catalog.json' if directory else None
+    entries = json.loads(catalog_path.read_bytes()) if catalog_path and catalog_path.exists() else []
     if not isinstance(entries, list):
         raise ValueError('voice:catalog')
     for item in entries:
@@ -294,7 +298,7 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
         previous = detach_modules()
         try:
             os.chdir(root)
-            sys.path.insert(0, str(root))
+            sys.path[:0] = [str(root), str(root / 'tools')]
             sys.argv = argv[:1]
             sys.modules.update(rvc_modules)
             with open(os.devnull, 'w', encoding='utf-8') as sink, redirect_stdout(sink), redirect_stderr(sink):
@@ -306,14 +310,69 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
             sys.argv = argv
             os.chdir(cwd)
 
+    from . import song_cover
+    separator = None
+    live = settings.get('separator_model') and settings.get('separator_config')
+    if live:
+        model_path = Path(settings['separator_model']).resolve(strict=True)
+        config_path = Path(settings['separator_config']).resolve(strict=True)
+        cache = song_cover.SongCache(settings.get('cache_dir', root.parent / 'song-cache'), settings.get('cache_limit', 40))
+        clip_seconds = float(settings.get('clip_seconds', 35))
+        if not 1 <= clip_seconds <= MAX_AUDIO_SECONDS - 2:
+            raise ValueError('voice:clip_seconds')
     with rvc_context():
         from configs.config import Config
         from infer.vc.modules import VC
         vc = VC(Config())
         vc.get_vc(model_name)
+        if live:
+            from pymss import MSSeparator
+            separator = MSSeparator(model_type='bs_roformer', model_path=str(model_path), config_path=str(config_path),
+                                    device='cuda', logger=logging.Logger('song-separator', logging.CRITICAL + 1),
+                                    inference_params=dict(use_amp=True, chunk_size=352800, overlap_size=88200))
+
+    def live_cover(query):
+        cached = cache.get_by_query(query)
+        if cached is not None:
+            return cached
+        import soundfile as sf
+        import torch
+        for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=2):
+            cached = cache.get_by_track(track_key)
+            if cached is not None:
+                cache.bind(query, track_key)
+                return cached
+            try:
+                clip = song_cover.decode_and_select_chorus(raw, clip_seconds=clip_seconds)
+            except ValueError:
+                continue
+            with rvc_context():
+                try:
+                    stems = separator.separate(clip, pbar=False)
+                finally:
+                    torch.cuda.empty_cache()
+            stems = {name.lower(): samples for name, samples in stems.items()}
+            vocal, backing = (stems[name].mean(axis=1) for name in ('vocals', 'instrumental'))
+            if not song_cover.has_lead_vocals(vocal, backing, 44100):
+                continue
+            shift, backing_shift = song_cover.compute_harmonic_shifts(vocal, 44100)
+            with tempfile.TemporaryDirectory() as temp:
+                path = str(Path(temp) / 'vocal.wav')
+                sf.write(path, vocal, 44100)
+                with rvc_context():
+                    _, (rate, samples) = vc.vc_single(0, path, shift, 'rmvpe', str(index), index_rate, 0, 0.30, protect)
+            if rate != 48000:
+                raise ValueError('voice:format')
+            data = song_cover.mix_cover(samples, rate, backing, 44100, backing_shift, target)
+            cache.put(query, track_key, data)
+            return data
+        raise ValueError('voice:not_found')
 
     def sing(song_id: str) -> bytes:
         if song_id not in tracks:
+            if separator is not None and isinstance(song_id, str) and 1 <= len(song_id.strip()) <= 100:
+                with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
+                    return live_cover(song_id.strip())
             raise ValueError('voice:song')
         import numpy as np
         vocal, accompaniment, pitch = tracks[song_id]
@@ -414,12 +473,18 @@ def create_app(synthesize=None, *, songs=(), sing=None):
             payload.extend(chunk)
         try:
             data = json.loads(payload)
-            if (not isinstance(data, dict) or set(data) != {'song_id'} or not isinstance(data['song_id'], str)
-                    or not 1 <= len(data['song_id']) <= 40 or not any(item['song_id'] == data['song_id'] for item in app.state.songs)):
+            if isinstance(data, dict) and set(data) == {'query'} and isinstance(data['query'], str) and 1 <= len(data['query'].strip()) <= 100:
+                value = data['query'].strip()
+            elif (isinstance(data, dict) and set(data) == {'song_id'} and isinstance(data['song_id'], str)
+                  and any(item['song_id'] == data['song_id'] for item in app.state.songs)):
+                value = data['song_id']
+            else:
                 raise ValueError()
         except (ValueError, UnicodeError):
             return JSONResponse({'status': 'input'}, status_code=400)
-        result = await app.state.worker.run_call(app.state.sing, data['song_id'])
+        result = await app.state.worker.run_call(app.state.sing, value)
+        if result.status == 'not_found':
+            return JSONResponse({'status': 'not_found'}, status_code=404)
         if result.status != 'ok':
             return JSONResponse({'status': result.status}, status_code=503 if result.status == 'busy' else 502)
         return Response(result.data, media_type='audio/wav')

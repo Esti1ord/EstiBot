@@ -1225,11 +1225,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                         else:
                             # Images need both bounded acquisition and inference.
                             # Keep the shared turn deadline and final-answer reserve.
-                            tool_timeout = min(45 if name == "open_images" else 22, remaining - 8)
+                            tool_timeout = min(55 if name == "sing_song" else 45 if name == "open_images" else 22, max(5, remaining - 6))
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
                             if name in {'send_meme', 'sing_song'}:
                                 parsed = json.loads(observation)
-                                if parsed.get('status') == 'sent' and parsed.get('end_turn') is True:
+                                if (parsed.get('end_turn') is True and (parsed.get('status') == 'sent'
+                                        or name == 'sing_song' and parsed.get('status') == 'not_found')):
                                     if text_turn is not None:
                                         text_turn.closed = True
                                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)

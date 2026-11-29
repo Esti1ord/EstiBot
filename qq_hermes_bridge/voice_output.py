@@ -175,12 +175,21 @@ class Client:
         self._songs_cache = time.monotonic() + ttl, songs
         return songs
 
-    async def sing(self, song_id: str, *, available=None) -> Audio:
-        if not isinstance(song_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', song_id):
+    async def sing(self, query_or_id: str, *, by_query: bool = False, available=None) -> Audio:
+        if by_query:
+            return await self.sing_query(query_or_id, available=available)
+        if not isinstance(query_or_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', query_or_id):
             return Audio('input')
         if not self.settings.enabled:
             return Audio('unavailable')
-        return await self._request('/sing', {'song_id': song_id}, available)
+        return await self._request('/sing', {'song_id': query_or_id}, available)
+
+    async def sing_query(self, query: str, *, available=None) -> Audio:
+        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100:
+            return Audio('input')
+        if not self.settings.enabled:
+            return Audio('unavailable')
+        return await self._request('/sing', {'query': query.strip()}, available)
 
     async def synthesize(self, script: Script, *, available=None) -> Audio:
         if not parse_script(script_payload(script)):
@@ -197,11 +206,19 @@ class Client:
     async def _stream_audio(self, path, payload) -> Audio:
         self.busy = True
         try:
-            async with asyncio.timeout(self.settings.timeout):
-                async with httpx.AsyncClient(timeout=self.settings.timeout, trust_env=False,
+            timeout = max(self.settings.timeout, 55.0) if path == '/sing' and 'query' in payload else self.settings.timeout
+            async with asyncio.timeout(timeout):
+                async with httpx.AsyncClient(timeout=timeout, trust_env=False,
                                              transport=self.transport, follow_redirects=False) as client:
                     async with client.stream("POST", self.settings.url + path, json=payload) as response:
                         if response.status_code != 200:
+                            if path == '/sing' and response.status_code == 404:
+                                await response.aread()
+                                try:
+                                    if response.json() == {'status': 'not_found'}:
+                                        return Audio('not_found')
+                                except ValueError:
+                                    pass
                             if response.status_code in {413, 502}:
                                 await response.aread()
                                 try:
