@@ -528,3 +528,213 @@ def test_language_profiles_are_independent_and_legacy_values_apply_only_to_japan
 def test_language_profile_rejects_invalid_parameters(key, value):
     with pytest.raises(ValueError):
         voice_service.language_parameters({"language_profiles": {"zh": {key: value}}}, "zh")
+
+
+def test_master_pcm_uses_active_frames_and_preserves_headroom():
+    import numpy as np
+    rate = 16000
+    tone = 1600 * np.sin(2 * np.pi * 440 * np.arange(rate) / rate)
+    samples = np.concatenate((np.zeros(2 * rate), tone, np.zeros(rate))).astype('<i2')
+    dry = voice_service.master_pcm(samples.tobytes(), -18, rate)
+    active = np.frombuffer(dry, '<i2')[2 * rate:3 * rate].astype(float) / 32768
+    assert 20 * np.log10(np.sqrt(np.mean(active ** 2))) == pytest.approx(-18, abs=0.1)
+    samples[2 * rate] = 32767
+    for reverb in (False, True):
+        mastered = voice_service.master_pcm(samples.tobytes(), -18, rate, vocal_reverb=reverb)
+        assert len(mastered) == samples.nbytes
+        assert 0.8 <= np.max(np.abs(np.frombuffer(mastered, '<i2').astype(float))) / 32768 <= 10 ** (-1 / 20)
+        if reverb:
+            assert np.max(np.abs(np.frombuffer(mastered, '<i2')[3 * rate:])) > 80
+            assert mastered == voice_service.master_pcm(samples.tobytes(), -18, rate, vocal_reverb=True)
+    assert voice_service.master_pcm(b'', -18) == b''
+
+
+@pytest.mark.parametrize('key,value', [('batch_size', True), ('parallel_infer', 1), ('fragment_interval', -0.1),
+    ('text_lang', 'en'), ('text_split_method', 'cut6'), ('temperature', float('nan')), ('top_p', float('inf')),
+    ('top_k', 12.0), ('seed', False), ('repetition_penalty', 2.1)])
+def test_extended_profile_rejects_invalid_values(key, value):
+    with pytest.raises(ValueError, match='voice:profile'):
+        voice_service.language_parameters({'language_profiles': {'zh': {key: value}}}, 'zh')
+
+
+def test_long_chinese_span_changes_only_its_own_split(tmp_path, monkeypatch):
+    import numpy as np
+    calls = []
+    class Engine:
+        def run(self, inputs):
+            calls.append(inputs)
+            yield 32000, np.zeros(1600, dtype='<i2')
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, 'path', list(sys.path))
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True)))
+    monkeypatch.setitem(sys.modules, 'GPT_SoVITS.TTS_infer_pack.TTS', SimpleNamespace(TTS=lambda _: Engine(), TTS_Config=dict))
+    profile = dict(text_lang='zh', text_split_method='cut0', temperature=0.72, top_p=0.85, top_k=12, fragment_interval=0)
+    config = dict.fromkeys(('engine_root', 'bert_path', 'hubert_path', 'sovits_weights', 'gpt_weights', 'reference_audio'), str(tmp_path))
+    config.update(version='v2', reference_language='ja', reference_text='あ', language_profiles={'zh': profile}, target_rms_db=-18)
+    path = tmp_path / 'config.json'
+    path.write_text(json.dumps(config))
+    render = voice_service.load_engine(path)
+    assert voice_output.validate_wav(render((('zh', '好' * 121), ('zh', '好' * 120)))).status == 'ok'
+    assert {key: calls[1][key] for key in profile} == profile
+    assert {key: calls[0][key] for key in profile} == {**profile, 'text_split_method': 'cut3', 'fragment_interval': 0.14}
+
+
+SONG = {'song_id': 'test_song', 'title': '月光', 'language': 'zh', 'style': '慢歌'}
+
+
+def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypatch):
+    import os
+    import numpy as np
+    import soundfile as sf
+    from pathlib import Path
+    directory = tmp_path / 'songs'
+    directory.mkdir()
+    index = tmp_path / 'voice.index'
+    index.touch()
+    config = {'singing': dict(rvc_root=str(tmp_path), songs_dir=str(directory), index_path=str(index), model_name='local.pth')}
+    catalog = directory / 'catalog.json'
+    def write_song(**fields):
+        catalog.write_text(json.dumps([{**SONG, **fields}]), encoding='utf-8')
+    assert voice_service.load_singing({}) == ([], None)
+    write_song(vocal_file='../voice.index')
+    with pytest.raises(ValueError, match='voice:catalog'):
+        voice_service.load_singing(config)
+    write_song(vocal_file='vocal.wav', inst_file='backing.wav', pitch_shift=3)
+    (directory / 'vocal.wav').touch()
+    sf.write(directory / 'backing.wav', np.sin(2 * np.pi * 440 * np.arange(1600) / 16000) / 8, 16000)
+    previous = SimpleNamespace()
+    monkeypatch.setitem(sys.modules, 'tools', previous)
+    cwd, paths, argv = Path.cwd(), sys.path[:], sys.argv
+    for key in ('weight_root', 'index_root', 'outside_index_root', 'rmvpe_root', 'TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD', 'RVC_CUDA_GRAPH'):
+        monkeypatch.delenv(key, raising=False)
+    class Converter:
+        def __init__(self, config):
+            assert sys.argv == argv[:1] and sys.path[0] == str(tmp_path) and 'tools' not in sys.modules
+        def get_vc(self, name):
+            assert name == 'local.pth' and os.environ['weight_root'] == str(tmp_path / 'assets/weights')
+        def vc_single(self, *args):
+            assert Path.cwd() == tmp_path and 'tools' not in sys.modules
+            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.72, 0, 0.30, 0.33)
+            return 'ok', (48000, np.zeros(4800, dtype='<i2'))
+    real_import = builtins.__import__
+    def rvc_import(name, *args, **kwargs):
+        if name == 'configs.config': return SimpleNamespace(Config=dict)
+        if name == 'infer.vc.modules': return SimpleNamespace(VC=Converter)
+        return real_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, '__import__', rvc_import)
+    songs, sing = voice_service.load_singing(config)
+    assert songs == [SONG]
+    with pytest.raises(ValueError, match='voice:song'):
+        sing('missing')
+    with wave.open(io.BytesIO(sing(SONG['song_id'])), 'rb') as source:
+        assert source.getframerate() == 48000 and source.getnframes() == 4800
+        assert max(np.frombuffer(source.readframes(4800), '<i2')) > 1000
+    assert Path.cwd() == cwd and sys.path == paths and sys.argv is argv and sys.modules['tools'] is previous
+
+
+def test_singing_endpoints_share_speech_worker_and_validate_requests():
+    started, release = threading.Event(), threading.Event()
+    def sing(song_id):
+        assert song_id == SONG['song_id']
+        started.set()
+        assert release.wait(5)
+        return wav(rate=48000)
+    async def run():
+        app = voice_service.create_app(lambda _: wav(), songs=[SONG], sing=sing)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://local') as client:
+            assert (await client.get('/songs')).json() == {'songs': [SONG]}
+            for payload in ({'song_id': 'missing'}, {'song_id': 1}, {**SONG}, {'song_id': ''}):
+                assert (await client.post('/sing', json=payload)).status_code == 400
+            assert (await client.post('/sing', content=b' ' * 4097)).status_code == 413
+            singing = asyncio.create_task(client.post('/sing', json={'song_id': SONG['song_id']}))
+            try:
+                assert await asyncio.to_thread(started.wait, 2)
+                busy = await client.post('/tts', json={'segments': voice_output.script_payload(SCRIPT)})
+                assert busy.status_code == 503 and busy.json() == {'status': 'busy'}
+            finally:
+                release.set()
+            assert (await singing).content == wav(rate=48000)
+            app.state.sing = None
+            assert (await client.post('/sing', json={'song_id': SONG['song_id']})).json() == {'status': 'unavailable'}
+    asyncio.run(run())
+
+
+def test_song_client_cache_expiry_and_audio_validation(monkeypatch):
+    requests, clock = [], [0]
+    monkeypatch.setattr(voice_output, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
+    def handle(request):
+        requests.append(request.url.path)
+        if request.url.path == '/songs':
+            return (httpx.Response(503) if clock[0] == 30 else
+                    httpx.Response(200, json={'songs': [{**SONG, 'vocal_file': 'private'}, {'title': 'invalid'}]}))
+        assert json.loads(request.content) == {'song_id': SONG['song_id']}
+        return httpx.Response(200, content=wav() if clock[0] == 35 else b'invalid')
+    async def run():
+        transport = httpx.MockTransport(handle)
+        assert await voice_output.Client(voice_output.Settings(), transport=transport).list_songs() == []
+        assert not requests
+        client = voice_output.Client(voice_output.Settings(enabled=True), transport=transport)
+        for clock[0], expected in [(0, [SONG]), (29, [SONG]), (30, []), (34, []), (35, [SONG])]:
+            assert await client.list_songs() == expected
+        assert requests == ['/songs'] * 3
+        assert (await client.sing('../escape')).status == 'input'
+        assert (await client.sing(SONG['song_id'], available=lambda: False)).status == 'cancelled'
+        assert (await client.sing(SONG['song_id'])).data == wav()
+        clock[0] += 1
+        assert (await client.sing(SONG['song_id'])).status == 'format'
+        assert requests.count('/sing') == 2
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('intro', ['', '那我唱一段。'])
+def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
+    from test_text_sending import scenario
+    label = '[唱歌：《月光》]'
+    transcripts = []
+    def setup(bridge):
+        async def songs(): return [SONG]
+        async def sing(song_id, *, available):
+            assert song_id == SONG['song_id'] and available()
+            return voice_output.validate_wav(wav())
+        monkeypatch.setattr(bridge, 'speak_tool_active', lambda _: True)
+        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'list_songs', songs)
+        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing', sing)
+    def transport(index):
+        transcripts.append(voice_output.ARCHIVE_TRANSCRIPT.get())
+        return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 600 + index}}
+    args = {'song_id': SONG['song_id'], 'text': intro, 'reply_to': 'm1'}
+    bridge, result, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', args)])], setup=setup, transport=transport)
+    assert result['replied'] and len(seen) == 1 and SONG['title'] in str(seen[0][0])
+    assert len(sent) == 1 + bool(intro) and sent[-1] == voice_output.validate_wav(wav()).segments()
+    if intro:
+        assert [part['type'] for part in sent[0]] == ['reply', 'text'] and transcripts[0] is None
+    assert transcripts[-1] == (GROUP, label)
+    assert bridge.recent_messages_for_group(GROUP)[-1]['text'] == label
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', {**args, 'song_id': 'missing'})]), turn('没有这首歌。')], setup=setup)
+    assert 'unavailable' in str(seen[1][0]) and not any('record' in str(message) for message in sent)
+
+
+def test_spontaneous_voice_cooldown_and_explicit_bypass(monkeypatch):
+    from test_speak_command import configure
+    bridge, _ = configure(monkeypatch)
+    cooldown = {}
+    monkeypatch.setattr(bridge, '_voice_last_spontaneous_at', cooldown)
+    monkeypatch.setattr(bridge, 'SPEAK_QUEUE', SimpleNamespace(submit=lambda *args, **kwargs: 'queued'))
+    offered = []
+    async def complete(session, tools, **kwargs):
+        offered.append(any(tool['function']['name'] == 'speak' for tool in tools))
+        return turn('好呀。')
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    async def run():
+        for text in ('早上好', '晚安', '发条语音说说', '晚安'):
+            event = make_at_event(text=text)
+            await bridge.generate_direct_agent_reply(text, GROUP, event, {}, text)
+            if text == '早上好':
+                assert json.loads(bridge.submit_speak_tool(event, {'text': '你好。'}, epoch=0))['status'] == 'queued'
+            if text == '发条语音说说':
+                before = cooldown[GROUP]
+                bridge.submit_speak_tool(event, {'text': '晚安。'}, epoch=0)
+                assert cooldown[GROUP] == before
+                cooldown[GROUP] -= bridge.SPONTANEOUS_VOICE_COOLDOWN_SECONDS
+        assert offered == [True, False, True, True]
+    asyncio.run(run())

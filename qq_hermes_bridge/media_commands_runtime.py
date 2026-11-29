@@ -583,6 +583,9 @@ def submit_speak_tool(rt: Any, event: dict[str, Any], args: dict, *, epoch: int)
         return '{"status":"unavailable"}'
     status = rt.SPEAK_QUEUE.submit(event, epoch, rt.process_speak_request, rt.speak_request_failed,
                                 script=script, translation=translation)
+    if status == 'queued' and not rt.voice_output.explicit_voice_request(rt.onebot.message_to_text(
+            event.get('message'), bot_qq=rt.bot_id_for_event(event), include_rich=False)):
+        rt._voice_last_spontaneous_at[group_id] = rt.time.monotonic()
     notes = {"queued": "语音任务已接收，后台合成后自动发送语音；日文语音附中文译文。",
              "busy": "本群上一条语音正在处理，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复合成发送。", "unavailable": "语音当前不可用。"}
@@ -680,8 +683,70 @@ async def send_meme(rt, event, group, args, targets, epoch, marker, accept_text)
     return {'status': 'sent', 'message_id': receipt, 'meme_id': meme_id, 'end_turn': args.get('end_turn', True) is not False}
 
 
+async def sing_song_action(rt, event, group, args, targets, epoch, marker, accept_text, song_items):
+    song_id = args['song_id']
+    meta = next((item for item in song_items if item['song_id'] == song_id), None)
+
+    def available():
+        return (rt._reply_trace_epochs.get(group, 0) == epoch and rt.speak_tool_active(event)
+                and rt.sender_access_permitted(event))
+
+    if not meta or not available():
+        return {'status': 'unavailable'}
+    reply = []
+    if 'reply_to' in args:
+        delivery = targets.resolve_control({'reply_to': args['reply_to']})
+        if delivery is None:
+            return {'status': 'invalid_target'}
+        if delivery.reply_id:
+            reply.append({'type': 'reply', 'data': {'id': delivery.reply_id}})
+
+    async def send(message, label):
+        data, suppressed = await rt.send_group_msg_rate_limited(group, message,
+            before_send=lambda: '' if available() else 'action_source_changed')
+        receipt = rt.chat_archive.outbound_message_id(data)
+        if suppressed or not rt.send_group_msg_succeeded(data) or not receipt:
+            return 'not_sent' if suppressed or rt.outbound.definitely_rejected(data) else 'delivery_unknown'
+        marker.message_id, marker.text = receipt, label
+        if available():
+            rt.remember_bot_reply(group, label, event.get('self_id'))
+            rt.recent_messages_for_group(group)[-1]['message_id'] = receipt
+            if rt.CONTEXT_PERSIST_ENABLED:
+                await rt.save_context_cache_async()
+        return 'sent'
+
+    token = rt.text_sending.ARCHIVE_AVAILABLE.set(available)
+    try:
+        text = args.get('text', '').strip()
+        if text:
+            if not accept_text or not accept_text(text):
+                return {'status': 'invalid_text'}
+            text = rt.finalize_direct_reply(rt.review_generated_reply(text))
+            if not text:
+                return {'status': 'invalid_text'}
+        audio = await rt.VOICE_OUTPUT_CLIENT.sing(song_id, available=available)
+        if audio.status != 'ok':
+            return {'status': audio.status}
+        if text:
+            status = await send(reply + [{'type': 'text', 'data': {'text': text}}], text)
+            if status != 'sent':
+                return {'status': status}
+        label = f"[唱歌：《{meta['title']}》]"
+        transcript = rt.voice_output.ARCHIVE_TRANSCRIPT.set((group, label))
+        try:
+            status = await send(audio.segments(), label)
+        finally:
+            rt.voice_output.ARCHIVE_TRANSCRIPT.reset(transcript)
+        if status != 'sent':
+            return {'status': status}
+    finally:
+        rt.text_sending.ARCHIVE_AVAILABLE.reset(token)
+    rt.increment_runtime_counter('voice_sing_sent')
+    return {'status': 'sent', 'song_id': song_id, 'title': meta['title'], 'end_turn': args.get('end_turn', True)}
+
+
 async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict, *, targets,
-                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
+                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None, song_items=()) -> str:
     group = rt.group_id_from_event(event, default=None)
     def result(**fields):
         return rt.json.dumps(fields, ensure_ascii=False)
@@ -722,6 +787,9 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
     action_event = {**event, "_text_output_receipt": marker}
     outputs.external.append(marker)
     try:
+        if name == 'sing_song':
+            outputs.results[key] = result(**await sing_song_action(rt, event, group, args, targets, epoch, marker, accept_meme_text, song_items))
+            return outputs.results[key]
         if name == 'send_meme':
             outputs.results[key] = result(**await send_meme(rt, event, group, args, targets, epoch, marker, accept_meme_text))
             return outputs.results[key]

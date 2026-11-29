@@ -129,6 +129,8 @@ _meme_curation_semaphore = asyncio.Semaphore(1)
 _meme_write_lock = asyncio.Lock()
 _meme_inflight_tasks: set[asyncio.Task] = set()
 _meme_last_sent_at: dict[int, float] = {}
+_voice_last_spontaneous_at: dict[int, float] = {}
+SPONTANEOUS_VOICE_COOLDOWN_SECONDS = max(0.0, float(os.getenv('SPONTANEOUS_VOICE_COOLDOWN_SECONDS', '720') or 720))
 GROUP_LIST_FILE = Path(os.getenv("GROUP_LIST_FILE", str(GROUP_CONFIG_DIR / "groups.txt")))
 
 
@@ -3663,8 +3665,8 @@ async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: s
     return await media_commands_runtime.send_action_tool_result(_rt, event, text, epoch=epoch, tool=tool)
 
 async def execute_group_action_tool(event: dict, name: str, args: dict, *, targets,
-                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
-    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text)
+                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None, song_items=()) -> str:
+    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text, song_items=song_items)
 
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     return await media_commands_runtime.build_stat_command_reply(_rt, group_id, event)
@@ -3825,6 +3827,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             if _atmosphere_observer is not None:
                 _atmosphere_observer.invalidate(recalled_group)
             SPEAK_QUEUE.invalidate(recalled_group)
+            _voice_last_spontaneous_at.pop(recalled_group, None)
             DRAW_FLIGHT.invalidate(recalled_group)
             FUN_JOBS.invalidate(recalled_group)
             try:

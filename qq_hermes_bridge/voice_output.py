@@ -6,6 +6,8 @@ import base64
 from dataclasses import dataclass, field
 from contextvars import ContextVar
 import io
+import re
+import time
 import unicodedata
 from urllib.parse import urlsplit
 import wave
@@ -34,6 +36,18 @@ POLICY = ("本轮为 /speak 独立语音请求，用 choose_delivery 设置 outp
           "不设置QQ引用或@，不改变交流对象。")
 
 Script = tuple[tuple[str, str], ...]
+
+
+def explicit_voice_request(text: str) -> bool:
+    return bool(re.search(r'语音|用声音|开口说|念一下|读一下|说两句|讲两句|来段台词|日语说|日文说|/speak\b', text, re.I))
+
+
+def public_song(item: object) -> dict | None:
+    keys = ('song_id', 'title', 'language', 'style')
+    if (not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key].strip() for key in keys)
+            or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', item['song_id'])):
+        return None
+    return {key: item[key] for key in keys}
 
 
 def parse_script(value: object) -> Script:
@@ -140,23 +154,53 @@ class Client:
         self.transport = transport
         self.busy = False
         self._gpu_lock = asyncio.Lock()
+        self._songs_cache: tuple[float, list[dict]] | None = None
+
+    async def list_songs(self) -> list[dict]:
+        if not self.settings.enabled:
+            return []
+        if self._songs_cache and time.monotonic() < self._songs_cache[0]:
+            return self._songs_cache[1]
+        try:
+            async with httpx.AsyncClient(timeout=min(2.5, self.settings.timeout), trust_env=False, transport=self.transport) as client:
+                response = await client.get(self.settings.url + '/songs')
+                response.raise_for_status()
+                items = response.json()['songs']
+                if not isinstance(items, list):
+                    raise ValueError('voice:catalog')
+                songs = [meta for item in items if (meta := public_song(item)) is not None]
+                ttl = 30
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            songs, ttl = [], 5
+        self._songs_cache = time.monotonic() + ttl, songs
+        return songs
+
+    async def sing(self, song_id: str, *, available=None) -> Audio:
+        if not isinstance(song_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', song_id):
+            return Audio('input')
+        if not self.settings.enabled:
+            return Audio('unavailable')
+        return await self._request('/sing', {'song_id': song_id}, available)
 
     async def synthesize(self, script: Script, *, available=None) -> Audio:
         if not parse_script(script_payload(script)):
             return Audio("script")
+        return await self._request('/tts', {'segments': script_payload(script)}, available)
+
+    async def _request(self, path, payload, available):
         # Group admission is independent; only the GPU transport is serialized.
         async with self._gpu_lock:
             if available is not None and not available():
                 return Audio("cancelled")
-            return await self._synthesize(script)
+            return await self._stream_audio(path, payload)
 
-    async def _synthesize(self, script: Script) -> Audio:
+    async def _stream_audio(self, path, payload) -> Audio:
         self.busy = True
         try:
             async with asyncio.timeout(self.settings.timeout):
                 async with httpx.AsyncClient(timeout=self.settings.timeout, trust_env=False,
                                              transport=self.transport, follow_redirects=False) as client:
-                    async with client.stream("POST", self.settings.url + "/tts", json={"segments": script_payload(script)}) as response:
+                    async with client.stream("POST", self.settings.url + path, json=payload) as response:
                         if response.status_code != 200:
                             if response.status_code in {413, 502}:
                                 await response.aread()

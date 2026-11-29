@@ -114,9 +114,9 @@ DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具
                     "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
 
 
-SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声音问候、祝贺、安慰、简短角色台词时使用；由你按语境决定，不必要求用户输入指令。默认中文口播；当前请求明确指定日文时选ja并填写中文译文。提交后后台合成并在本群发送语音（日文附中文译文），queued只表示接单，未确认送达；每群一次处理一条、不设等待位；其他群独立接单。每条消息只提交一次，忙碌时告知稍后再试。已实际发出语音或提示后可 finish_reply，无需补充文字或重复台词。", {
+SPEAK_TOOL = schema("speak", "以群友要求语音为主，普通对话仅在极契合气氛的问候、祝贺、安慰或简短台词时偶发使用；由你按语境决定，不必要求用户输入指令。默认中文口播；当前请求明确指定日文时选ja并填写中文译文。提交后后台合成并在本群发送语音（日文附中文译文），queued只表示接单，未确认送达；每群一次处理一条、不设等待位；其他群独立接单。每条消息只提交一次，忙碌时告知稍后再试。已实际发出语音或提示后可 finish_reply，无需补充文字或重复台词。", {
     "text": {"type": "string", "maxLength": 4000,
-             "description": "自然口播，约20秒；日文中的外语名称改为日文读法，不含舞台指示、网址或Markdown。"},
+             "description": "自然口播，约20秒；按真人自然短句口语编写，去掉书面连接词、括号与列表。日文中的外语名称改为日文读法，不含舞台指示、网址或Markdown。"},
     "language": {"type": "string", "enum": ["zh", "ja"], "default": "zh",
                  "description": "默认zh中文；当前请求指定日文才使用ja。"},
     "translation": {"type": "string", "maxLength": 4000,
@@ -1227,7 +1227,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                             # Keep the shared turn deadline and final-answer reserve.
                             tool_timeout = min(45 if name == "open_images" else 22, remaining - 8)
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
-                            if name == 'send_meme':
+                            if name in {'send_meme', 'sing_song'}:
                                 parsed = json.loads(observation)
                                 if parsed.get('status') == 'sent' and parsed.get('end_turn') is True:
                                     if text_turn is not None:

@@ -63,8 +63,8 @@ reference fields. Launch with the dedicated Python and `VOICE_ENGINE_CONFIG`
 pointing to the local config. `run.py` binds only loopback, disables access logs,
 warms the GPU model, and exposes `/health` plus `/tts` accepting only `segments`:
 `{"segments":[{"language":"ja","text":"こんにちは。"}]}`.
-Only ja is accepted; Chinese and mixed zh/ja scripts are rejected; the old text-only payload is rejected. The fixed model
-uses all_ja for each span and joins them into one WAV.
+Chinese, Japanese, and mixed zh/ja scripts are supported; the old text-only payload is rejected.
+The service joins the spans into one WAV and rejects audio over 60 seconds.
 The systemd user unit is a template; installation/enabling is explicit.
 
 Playback pacing is fixed by local engine config, not model tool arguments:
@@ -254,3 +254,24 @@ Existing top-level pacing/gain values remain a Japanese-only fallback. Restart
 the speech service to reload profiles. Model weights and reference voice remain
 the same. Mixed spans receive their own language's gain, with a single lead-in
 based on the first language. GPU jobs across groups still run one at a time.
+
+For continuous short utterances, set `text_split_method: "cut0"` in the
+desired language profile. Chinese spans over 120 characters instead use `cut3`
+and a 0.14-second fragment interval. Optional top-level `target_rms_db` (-36
+to -6) masters the joined utterance using active 50 ms frames rather than
+counting pauses toward loudness. Omit it to preserve legacy audio processing.
+
+### Optional singing
+
+In the local engine config, `singing` takes `rvc_root`, `model_name`,
+`index_path` and `songs_dir`. Use a trusted local RVC v2 48 kHz checkpoint.
+Each entry of `songs_dir/catalog.json` needs `song_id`, `title`, `language`,
+`style` and `vocal_file`; optional `pitch_shift` is in semitones and `inst_file`
+adds accompaniment instead of vocal reverb. Audio paths must stay in `songs_dir`.
+`GET /songs` exposes only IDs and display metadata. `POST /sing` takes only
+`{"song_id":"..."}` and shares the `/tts` worker, WAV bounds and busy response.
+
+In enrolled groups, the model can select `sing_song` for an explicit song
+request. The optional intro and standalone recording are separate messages.
+`SPONTANEOUS_VOICE_COOLDOWN_SECONDS` limits unsolicited spoken replies per
+group (default 720); explicit requests for speech do not start or wait for it.
