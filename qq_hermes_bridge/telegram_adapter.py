@@ -17,6 +17,7 @@ from . import media, media_fetch, message_content, outbound
 
 
 TG_GROUP_NAMESPACE = 800_000_000_000_000
+TG_PRIVATE_NAMESPACE = 850_000_000_000_000
 TG_GROUP_MAX = 900_000_000_000_000
 _SERVICE_MESSAGE_KEYS = frozenset({
     'new_chat_members', 'left_chat_member', 'new_chat_title', 'new_chat_photo',
@@ -26,9 +27,13 @@ _SERVICE_MESSAGE_KEYS = frozenset({
 })
 
 
-def tg_chat_to_group_id(chat_id: object) -> int | None:
-    if type(chat_id) is int and -99_999_999_999_999 <= chat_id < 0:
+def tg_chat_to_group_id(chat_id: object, *, allow_private: bool = False) -> int | None:
+    if type(chat_id) is not int:
+        return None
+    if -49_999_999_999_999 <= chat_id < 0:
         return TG_GROUP_NAMESPACE - chat_id
+    if allow_private and 0 < chat_id <= 49_999_999_999_999:
+        return TG_PRIVATE_NAMESPACE + chat_id
     return None
 
 
@@ -36,9 +41,15 @@ def is_telegram_group(group_id: object) -> bool:
     return type(group_id) is int and TG_GROUP_NAMESPACE <= group_id < TG_GROUP_MAX
 
 
+def is_telegram_private(group_id: object) -> bool:
+    return type(group_id) is int and TG_PRIVATE_NAMESPACE <= group_id < TG_GROUP_MAX
+
+
 def group_id_to_tg_chat_id(group_id: int) -> int:
     if not is_telegram_group(group_id):
         raise ValueError('invalid telegram group')
+    if is_telegram_private(group_id):
+        return group_id - TG_PRIVATE_NAMESPACE
     return TG_GROUP_NAMESPACE - group_id
 
 
@@ -113,10 +124,12 @@ class TelegramError(ValueError):
 
 
 class TelegramRuntime:
-    def __init__(self, token='', *, enabled=False, proxy='', api_base_url='https://api.telegram.org',
-                 allowed_groups=frozenset(), max_image_bytes=10 * 1024 * 1024, transport=None):
+    def __init__(self, token='', *, enabled=False, private_enabled=True, proxy='',
+                 api_base_url='https://api.telegram.org', allowed_groups=frozenset(),
+                 max_image_bytes=10 * 1024 * 1024, transport=None):
         self.token = token
         self.enabled = enabled
+        self.private_enabled = private_enabled
         self.proxy = normalize_proxy_url(proxy)
         self.base = api_base_url.rstrip('/')
         self.transport = transport
@@ -225,9 +238,11 @@ class TelegramRuntime:
         edited = 'edited_message' in update
         msg = update.get('edited_message' if edited else 'message') or {}
         chat = msg.get('chat') or {}
-        group = tg_chat_to_group_id(chat.get('id'))
-        if (chat.get('type') not in {'group', 'supergroup'} or group is None or
-                self.allowed_groups and group not in self.allowed_groups):
+        chat_type = chat.get('type')
+        is_private = chat_type == 'private' and self.private_enabled
+        group = tg_chat_to_group_id(chat.get('id'), allow_private=is_private)
+        if (chat_type not in ({'group', 'supergroup', 'private'} if self.private_enabled else {'group', 'supergroup'})
+                or group is None or (not is_private and self.allowed_groups and group not in self.allowed_groups)):
             return 'ignore', None
         user = msg.get('from') or msg.get('sender_chat') or {}
         self._remember(group, user)
@@ -247,6 +262,8 @@ class TelegramRuntime:
                  'self_id': self.bot_id, 'message_id': msg['message_id'], 'message': parts,
                  'time': msg.get('date'), 'user_id': user.get('id'),
                  'sender': {'user_id': user.get('id'), 'nickname': _name(user)}}
+        if is_private:
+            event['_telegram_private'] = True
         if msg.get('is_topic_message') and type(msg.get('message_thread_id')) is int:
             event['message_thread_id'] = msg['message_thread_id']
         for entity in msg.get('entities') or msg.get('caption_entities') or ():
@@ -260,6 +277,12 @@ class TelegramRuntime:
                     event['_telegram_command'] = command
                     event['_telegram_args'] = source[end:].decode('utf-16-le').strip()
                 break
+        if (is_private and self.bot_id and parts
+                and event.get('_telegram_command') not in {'/draw', '/speak', '/wordcloud', '/daily', '/jrrp', '/stat'}
+                and str(user.get('id') or '') != self.bot_id
+                and not any(p.get('type') == 'at' and str(p['data'].get('qq')) == self.bot_id for p in parts)):
+            insert_at = 1 if parts[0].get('type') == 'reply' else 0
+            parts.insert(insert_at, {'type': 'at', 'data': {'qq': self.bot_id, 'name': self.bot_username or 'Esti'}})
         cache = self.messages.setdefault(group, OrderedDict())
         mid = str(msg['message_id'])
         cache[mid] = event
@@ -396,7 +419,7 @@ class TelegramRuntime:
                     if (await self._api('getWebhookInfo')).get('url'):
                         await self._api('deleteWebhook', {'drop_pending_updates': False})
                     with suppress(TelegramError):
-                        await self._api('setMyCommands', {'scope': {'type': 'all_group_chats'}, 'commands': [
+                        await self._api('setMyCommands', {'commands': [
                             {'command': command, 'description': description} for command, description in
                             [('jrrp', '今日人品'), ('stat', '运行状态'), ('draw', '绘图'),
                              ('speak', '语音回复'), ('daily', '群聊小报'), ('wordcloud', '本群词云')]]})
@@ -435,5 +458,6 @@ class TelegramRuntime:
         self.connected = False
 
     def status(self):
-        return {'enabled': self.enabled, 'configured': bool(self.token), 'connected': self.connected,
+        return {'enabled': self.enabled, 'private_enabled': self.private_enabled,
+                'configured': bool(self.token), 'connected': self.connected,
                 'bot_id': self.bot_id, 'bot_username': self.bot_username}

@@ -150,6 +150,7 @@ BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_herme
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
 TELEGRAM_ENABLED = config_utils.parse_bool(os.getenv("TELEGRAM_ENABLED", "false"))
+TELEGRAM_PRIVATE_ENABLED = config_utils.parse_bool(os.getenv("TELEGRAM_PRIVATE_ENABLED", "true"))
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_PROXY = os.getenv("TELEGRAM_PROXY", "")
 TELEGRAM_API_BASE_URL = os.getenv("TELEGRAM_API_BASE_URL", "https://api.telegram.org")
@@ -322,7 +323,8 @@ OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).st
 # Legacy OCR_CONTEXT_GROUP_IDS is ignored: all connected groups share image access.
 OCR_CONTEXT_GROUP_IDS: set[int] = set()
 TELEGRAM_RUNTIME = telegram_adapter.TelegramRuntime(TELEGRAM_BOT_TOKEN, enabled=TELEGRAM_ENABLED,
-    proxy=TELEGRAM_PROXY, api_base_url=TELEGRAM_API_BASE_URL, allowed_groups=TELEGRAM_ALLOWED_GROUP_IDS,
+    private_enabled=TELEGRAM_PRIVATE_ENABLED, proxy=TELEGRAM_PROXY,
+    api_base_url=TELEGRAM_API_BASE_URL, allowed_groups=TELEGRAM_ALLOWED_GROUP_IDS,
     max_image_bytes=OCR_MAX_BYTES_PER_IMAGE)
 OCR_MAX_CONCURRENT_TASKS = _ocr_env_int("OCR_MAX_CONCURRENT_TASKS", 2, minimum=1)
 OCR_MAX_CONCURRENT_FETCHES = _ocr_env_int("OCR_MAX_CONCURRENT_FETCHES", 4, minimum=1)
@@ -858,6 +860,8 @@ def required_group_id_from_event(event: dict[str, Any]) -> int | None:
 
 def group_access_enabled(group_id: object) -> bool:
     """Uniform capability access; the registry records data owners, not permissions."""
+    if telegram_adapter.is_telegram_private(group_id):
+        return TELEGRAM_PRIVATE_ENABLED
     if telegram_adapter.is_telegram_group(group_id) and TELEGRAM_ALLOWED_GROUP_IDS:
         return group_id in TELEGRAM_ALLOWED_GROUP_IDS
     return type(group_id) is int and 0 < group_id < group_registration.MAX_GROUP_ID
@@ -3852,7 +3856,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     trace_reply_event(event, "input_prepared", quote_status=quote_status,
                       direct_candidate=direct_trigger, text=message_to_text(event.get("message"), bot_qq=bot_id_for_event(event)))
     if (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
-            and conversation_controller_active(event)):
+            and conversation_controller_active(event)
+            and not telegram_adapter.is_telegram_private(group_id)):
         if str(event.get("user_id") or "") == bot_id_for_event(event):
             remember_message_and_schedule_context_ocr(event)
             return {"ok": True, "ignored": "atmosphere_self"}

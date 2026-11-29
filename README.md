@@ -4,7 +4,7 @@
 
 ## 架构概览
 
-Telegram 为可选入口，默认关闭。设置 `TELEGRAM_ENABLED=true` 和 `TELEGRAM_BOT_TOKEN` 后，服务会移除该 bot 已有的 webhook（保留待处理更新），开始长轮询。一个 token 只供一个轮询实例使用。`TELEGRAM_ALLOWED_GROUPS` 接受逗号分隔的负数 chat ID；留空表示允许所有 Telegram 群。私聊和频道不参与。Telegram 管理员单独配置在 `TELEGRAM_ADMIN_IDS`，不会继承 QQ 管理员权限。需要代理时设置 `TELEGRAM_PROXY`。使用入站或 OneBot 访问令牌查询 `/telegram/status`；不要用 Telegram bot token 访问此接口。
+Telegram 为可选入口，默认关闭。设置 `TELEGRAM_ENABLED=true` 和 `TELEGRAM_BOT_TOKEN` 后，服务会移除该 bot 已有的 webhook（保留待处理更新），开始长轮询。一个 token 只供一个轮询实例使用。`TELEGRAM_ALLOWED_GROUPS` 接受逗号分隔的负数 chat ID；留空表示允许所有 Telegram 群。默认同时支持 Telegram 私聊（`TELEGRAM_PRIVATE_ENABLED=true`，会话与群聊严格隔离；QQ 私聊仍保持关闭），频道不参与。Telegram 管理员单独配置在 `TELEGRAM_ADMIN_IDS`，不会继承 QQ 管理员权限。需要代理时设置 `TELEGRAM_PROXY`。使用入站或 OneBot 访问令牌查询 `/telegram/status`；不要用 Telegram bot token 访问此接口。
 
 ```text
 NapCat / OneBot v11 (HTTP Webhook & Reverse WS)

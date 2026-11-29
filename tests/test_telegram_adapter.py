@@ -30,12 +30,14 @@ def runtime(handler=None, **kwargs):
 
 
 def test_namespace_and_config(tmp_path):
-    for chat in (-1, CHAT, -99_999_999_999_999):
+    for chat in (-1, CHAT, -49_999_999_999_999):
         group = tg.tg_chat_to_group_id(chat)
-        assert tg.is_telegram_group(group) and 0 < group < 10**15
+        assert tg.is_telegram_group(group) and not tg.is_telegram_private(group) and 0 < group < 10**15
         assert tg.group_id_to_tg_chat_id(group) == chat
         assert voice_output.Settings(enabled=True, all_groups=True).active(group)
         assert reply_trace.Store(reply_trace.Config(True, tmp_path)).write(group, 'a'*20, 'test', {})
+    priv = tg.tg_chat_to_group_id(USER['id'], allow_private=True)
+    assert tg.is_telegram_group(priv) and tg.is_telegram_private(priv) and tg.group_id_to_tg_chat_id(priv) == USER['id']
     for value in (True, -10**14, 0, 1, '-1'):
         assert tg.tg_chat_to_group_id(value) is None
     assert not tg.is_telegram_group(tg.TG_GROUP_MAX)
@@ -65,8 +67,8 @@ def test_entities_and_admission():
             {'type': 'bot_command', 'offset': 0, 'length': len(command)}]))
         assert event['message'][0] == {'type': 'text', 'data': {'text': expected}}
         assert (event.get('_telegram_command') == '/draw') == (suffix != 'OtherBot')
-    for kind in ('private', 'channel'):
-        assert value.normalize_update(update(chat={'type': kind, 'id': CHAT})) == ('ignore', None)
+    assert value.normalize_update(update(chat={'type': 'channel', 'id': CHAT})) == ('ignore', None)
+    assert runtime(private_enabled=False).normalize_update(update(chat={'type': 'private', 'id': USER['id']}, text='hi')) == ('ignore', None)
     assert value.normalize_update(update(new_chat_members=[BOT])) == ('ignore', None)
     assert runtime(allowed_groups={GROUP+1}).normalize_update(update()) == ('ignore', None)
 
@@ -239,6 +241,13 @@ def test_end_to_end_and_edit(monkeypatch):
         await bridge.apply_edited_group_message(edited)
         assert bridge.recent_message_by_id(GROUP, '23')['text'] == '编辑后'
         assert len(sent) == 1 and not bridge.recent_messages_for_group(975688631)
+        # Telegram private DM works without @mention, while QQ OneBot private remains ignored.
+        priv_group = tg.tg_chat_to_group_id(USER['id'], allow_private=True)
+        _, dm_event = value.normalize_update(update(chat={'id': USER['id'], 'type': 'private'}, message_id=99, text='私聊你好'))
+        assert (await bridge.process_onebot_event(dm_event))['queued']
+        await bridge.wait_reply_worker(priv_group)
+        assert len(sent) == 2 and sent[1]['chat_id'] == USER['id'] and sent[1]['text'] == '合成回答'
+        assert (await bridge.process_qq_event({'post_type': 'message', 'message_type': 'private', 'user_id': 1234, 'message': 'hi'}))['ignored'] == 'not_group_message'
         await value.close()
     asyncio.run(run())
 
