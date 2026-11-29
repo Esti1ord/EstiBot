@@ -25,6 +25,22 @@ _BOT_PREFIX = re.compile(rf"^\s*{_BOT}\s*[:：]\s*", re.I)
 _MENTION = re.compile(r"^\s*(?:@\d{5,12}(?!\d)|\[CQ:(?:at|reply),[^\]\n]*\])\s*")
 _MARK = re.compile(r"^\s*(?:⟦回复\s*(?:#\d{1,4}|更早的消息)⟧|⟦\d{2}-\d{2} \d{2}:\d{2}⟧)\s*")
 _INTERNAL_TAG = re.compile(r"(?:〔成员\d+〕|⟦(?:拥有者|你|同名\d+|依据[:：][^⟧\n]*)⟧)")
+_END_TURN_MARKER = re.compile(
+    r"(?i)^\s*(?:finish_reply(?:\(\s*\{?\s*\}?\s*\))?"
+    r"|[【\[<（(]\s*(?:对话结束|结束对话|本轮结束|回复结束|结束回复"
+    r"|END(?:[_\s-]*OF[_\s-]*(?:TURN|REPLY|CONVERSATION))?)\s*[】\]>）)])\s*$"
+)
+_CONTROL_MARKER_LINE = re.compile(
+    r"(?i)^(?:<\s*SILENT\s*>"
+    r"|[【\[<（(]\s*(?:对话结束|结束对话|本轮结束|回复结束|结束回复"
+    r"|无需回复|无需发言|不需要回复|不回复|不发言|保持沉默|沉默"
+    r"|SILENT|END(?:[_\s-]*OF[_\s-]*(?:TURN|REPLY|CONVERSATION))?)\s*[】\]>）)]"
+    r"|(?:finish_reply|skip_reply)(?:\(\s*\{?\s*\}?\s*\))?)\s*$"
+)
+
+
+def is_end_turn_marker(value: object) -> bool:
+    return type(value) is str and bool(_END_TURN_MARKER.fullmatch(value))
 _TOOL = re.compile(r"<\s*[｜|](?:DSML[｜|])?\s*(?:tool_calls|tool_call|invoke|function_calls)\b|<\s*(?:tool_calls?|function_call|invoke|antml:invoke)\b", re.I)
 _INLINE_CODE = re.compile(r"(`+)(.*?)(?<!`)\1(?!`)")
 _EMPHASIS = re.compile(r"(?<![\w*])(\*{2,3})(?=\S)(.+?)(?<=\S)\1(?![\w*])")
@@ -206,7 +222,7 @@ def review_reply_format(value: object) -> OutputReview:
         if re.fullmatch(r"(?i)\[(?:user|system)\]|<\|(?:user|system)\|>", stripped):
             note("foreign_role_tail")
             break
-        if re.fullmatch(r"(?i)<\s*SILENT\s*>", stripped):
+        if _CONTROL_MARKER_LINE.fullmatch(stripped):
             note("silence_marker")
             continue
         if re.match(r"^⟦检索记录⟧", stripped):

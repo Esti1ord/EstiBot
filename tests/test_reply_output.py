@@ -21,6 +21,13 @@ from test_chat_event_input import event_data
     ("#18 Esti：[CQ:at,qq=123456789]正文", "正文"),
     ("#18 Esti：", ""),
     ("<SILENT>", ""),
+    ("【对话结束】", ""),
+    ("[对话结束]", ""),
+    ("【本轮结束】", ""),
+    ("【无需回复】", ""),
+    ("finish_reply", ""),
+    ("skip_reply({})", ""),
+    ("正文\n【对话结束】", "正文"),
     ("<think>不该发出的分析</think>正常正文", "正常正文"),
     ("<think>未闭合分析", ""),
     ("[assistant]\n#18 Esti：正文", "正文"),
@@ -48,6 +55,7 @@ def test_known_output_machinery(raw, expected):
     "~~~text\n<tool_call>示例</tool_call>\n~~~",
     "    #18 Esti：这是缩进代码", "工具标签是 `<tool_call>`，不是正文。",
     "我引用过 @123456789 的发言", "@1234567890123 不是支持范围内的账号前缀",
+    "等这场对话结束之后再看结果", '“【对话结束】”是原话引文', "结束工具名是 `finish_reply`",
 ])
 def test_legitimate_content_is_preserved(raw):
     result = review_reply_format(raw)
@@ -179,3 +187,60 @@ def test_mocked_actual_inbound_sends_and_remembers_only_clean_body(monkeypatch):
     asyncio.run(run())
     assert sent == ["[CQ:reply,id=900052]正常正文。"]
     assert bridge.recent_messages_for_group(975688631)[-1]["text"] == "正常正文。"
+
+
+def test_plan_optional_end_marker_repairs_when_unsent_and_finishes_when_sent(monkeypatch):
+    from test_conversation_controller_runtime import configure
+    from test_direct_reply_inflight import make_at_event
+    from test_reply_actions import GROUP
+    from test_answer_agent import turn
+
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "context")
+    monkeypatch.setattr(bridge, "TEXT_SEND_TOOL_ENABLED", True)
+    monkeypatch.setattr(bridge, "MIN_SECONDS_BETWEEN_REPLIES", 0)
+    sent = []
+
+    async def send(group, message):
+        sent.append(message)
+        return {"status": "ok", "data": {"message_id": 600 + len(sent)}}
+
+    monkeypatch.setattr(bridge, "send_group_msg", send)
+
+    # 1) Unsent required @ turn: "【对话结束】" is blocked and repaired withSILENCE_CONTRACT hint.
+    prompts_seen = []
+    unsent_turns = iter([
+        turn("【对话结束】"),
+        turn("资阳线起于福田站，止于资阳北站，最高票价8元。"),
+    ])
+
+    async def complete_unsent(messages, schemas, **kwargs):
+        prompts_seen.append("\n".join(str(m.get("content") or "") for m in messages))
+        return next(unsent_turns)
+
+    monkeypatch.setattr(bridge.native_chat, "complete", complete_unsent)
+    res1 = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        "event": make_at_event(message_id=701), "user_text": "搜一搜相关内容", "trigger": "at"}))
+    assert res1["replied"] is True
+    assert len(sent) == 1
+    assert "对话结束" not in str(sent[0])
+    assert "福田站" in str(sent[0])
+    assert "不要解释是否回复、沉默或输出格式" in prompts_seen[-1]
+
+    # 2) Already-sent turn via send_text: "【对话结束】" closes cleanly without sending a second message.
+    sent.clear()
+    sent_turns = iter([
+        turn(calls=[("send_text", {"text": "已经发出的首条正文。"})]),
+        turn("【对话结束】"),
+    ])
+
+    async def complete_sent(messages, schemas, **kwargs):
+        return next(sent_turns)
+
+    monkeypatch.setattr(bridge.native_chat, "complete", complete_sent)
+    res2 = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        "event": make_at_event(message_id=702), "user_text": "接着说", "trigger": "at"}))
+    assert res2["replied"] is True
+    assert len(sent) == 1
+    assert "已经发出的首条正文。" in str(sent[0])
+    assert "对话结束" not in str(sent)

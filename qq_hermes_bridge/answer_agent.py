@@ -10,7 +10,7 @@ import time
 from typing import Awaitable, Callable
 
 from . import conversation_view, conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
-from . import subagent_context, transcript_prompt, voice_output, draw_quota
+from . import subagent_context, transcript_prompt, voice_output, draw_quota, reply_output
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
 from . import text_sending, action_tools
@@ -657,7 +657,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
-        if (not tool_calls and (message.get("content") or "").strip() == "finish_reply"
+        if (not tool_calls and reply_output.is_end_turn_marker(message.get("content") or "")
                 and ((text_turn is not None and text_turn.has_output)
                      or (action_outputs is not None and action_outputs.has_output))):
             if text_turn is not None:
@@ -872,9 +872,17 @@ async def run(messages: list[dict], *, tools: list[dict],
                     best_partial = ""
             else:
                 if controller.plan is None:
-                    if (controller.plan_optional and participation_decided
-                            and body.strip() and not turn.truncated and accept(body)):
-                        return Answer(body, "", rounds, calls, used, delivery=delivery or targets.default_delivery())
+                    if controller.plan_optional and participation_decided:
+                        if body.strip() and not turn.truncated and accept(body):
+                            return Answer(body, "", rounds, calls, used, delivery=delivery or targets.default_delivery())
+                        if body.strip() or turn.truncated:
+                            reason = "controller_truncated" if turn.truncated else "output_guard"
+                            note = ("正文未完整生成，请缩短后输出完整正文，不再读取。"
+                                    if turn.truncated else repair(body))
+                            if reject(note):
+                                pending_finish = True
+                                continue
+                            break
                     reason = "controller_plan_missing"
                     if reject(protocol_rejection(ValueError(reason))):
                         continue

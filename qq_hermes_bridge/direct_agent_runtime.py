@@ -461,6 +461,8 @@ async def generate_direct_agent_reply(rt: Any,
         nonlocal last_reason
         clean = rt.review_generated_reply(raw)
         if not clean or rt._direct_output_is_failure_notice(clean):
+            last_reason = (rt.model_output.NaturalnessReason.SILENCE_CONTRACT
+                           if not clean and raw.strip() else rt.model_output.NaturalnessReason.EMPTY)
             rt.trace_reply_event(event, "guard", accepted=False, reason="empty_or_failure_notice")
             return False
         if context is None:
