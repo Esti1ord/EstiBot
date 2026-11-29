@@ -32,7 +32,7 @@ from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import history_query, memory_tools, history_recovery, telegram_adapter
-from qq_hermes_bridge import model_congestion
+from qq_hermes_bridge import model_congestion, meme_stickers
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import voice_output, voice_private_smoke
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_actions, reply_trace, reply_images
@@ -123,6 +123,12 @@ load_dotenv(BASE_DIR / ".env")
 
 TARGET_GROUP_ID = config_utils.env_int("TARGET_GROUP_ID", config_utils.DEFAULT_TARGET_GROUP_ID)
 GROUP_CONFIG_DIR = Path(os.getenv("GROUP_CONFIG_DIR", str(BASE_DIR / "groups")))
+MEME_STICKERS_ENABLED = config_utils.parse_bool(os.getenv('MEME_STICKERS_ENABLED', 'true'))
+MEME_COOLDOWN_SECONDS = max(0, int(os.getenv('MEME_COOLDOWN_SECONDS', '150') or 150))
+_meme_curation_semaphore = asyncio.Semaphore(1)
+_meme_write_lock = asyncio.Lock()
+_meme_inflight_tasks: set[asyncio.Task] = set()
+_meme_last_sent_at: dict[int, float] = {}
 GROUP_LIST_FILE = Path(os.getenv("GROUP_LIST_FILE", str(GROUP_CONFIG_DIR / "groups.txt")))
 
 
@@ -1194,8 +1200,8 @@ async def resolve_onebot_image(file_id: str) -> object:
         return response.json()
 
 
-async def fetch_group_image(ref):
-    limits = dict(timeout=OCR_DOWNLOAD_TIMEOUT, max_bytes=OCR_MAX_BYTES_PER_IMAGE,
+async def fetch_group_image(ref, *, max_bytes=None):
+    limits = dict(timeout=OCR_DOWNLOAD_TIMEOUT, max_bytes=min(OCR_MAX_BYTES_PER_IMAGE, max_bytes) if max_bytes else OCR_MAX_BYTES_PER_IMAGE,
                   allowed_content_types=OCR_ALLOWED_CONTENT_TYPES)
     if str(getattr(ref, 'file_id', '')).startswith('tgfile:'):
         return await TELEGRAM_RUNTIME.fetch_media(ref, **limits)
@@ -1447,7 +1453,71 @@ def build_memory_tools_for_group(group_id: int) -> memory_tools.MemoryTools:
     return context_runtime.build_memory_tools_for_group(_rt, group_id)
 
 def remember_message(event: dict[str, Any], text_override: str | None = None, *, text_without_ocr: str | None = None, ocr_text_nonpersistent: bool = False) -> dict[str, Any] | None:
-    return context_runtime.remember_message(_rt, event, text_override, text_without_ocr=text_without_ocr, ocr_text_nonpersistent=ocr_text_nonpersistent)
+    item = context_runtime.remember_message(_rt, event, text_override, text_without_ocr=text_without_ocr, ocr_text_nonpersistent=ocr_text_nonpersistent)
+    if (item and MEME_STICKERS_ENABLED and '_reply_trace_epoch' in event and is_allowed_group(event)
+            and not telegram_adapter.is_telegram_private(event.get('group_id'))
+            and str(event.get('user_id') or '') not in ('', bot_id_for_event(event))
+            and meme_stickers.extract_sticker_refs(event.get('message'), max_refs=1)):
+        schedule_meme_learning(event)
+    return item
+
+
+def meme_store(group_id):
+    return meme_stickers.MemeStickerStore(GROUP_CONFIG_DIR / str(int(group_id)))
+
+
+def schedule_meme_learning(event):
+    refs = meme_stickers.extract_sticker_refs(event.get('message'))
+    group, mid = group_id_from_event(event), message_id_from_event(event)
+    if not refs or not mid or len(_meme_inflight_tasks) >= OCR_MAX_PENDING_CONTEXT_TASKS:
+        return
+    sender = runtime_stats.safe_hash(event.get('user_id'), salt=f'{RUNTIME_STATS_USER_HASH_SALT}:{group}')
+    epoch = event.get('_reply_trace_epoch', _reply_trace_epochs.get(group, 0))
+    context = meme_stickers.dialogue_context(list(recent_messages_for_group(group)), event.get('user_id'), mid)
+    store = meme_store(group)
+
+    def current():
+        return _reply_trace_epochs.get(group, 0) == epoch and recent_message_by_id(group, mid) is not None
+
+    async def record_known(digest):
+        async with _meme_write_lock:
+            if not current():
+                return True
+            known = await asyncio.to_thread(store.has_known_or_vetoed, digest)
+            if known in ('active', 'candidate') and current():
+                await asyncio.to_thread(store.record_existing_sighting, digest, sender, mid, time.time())
+            return known != 'none'
+
+    async def learn():
+        try:
+            for ref in refs:
+                if not current():
+                    return
+                fetched = await fetch_group_image(ref, max_bytes=meme_stickers.MAX_STICKER_BYTES)
+                identity = await asyncio.to_thread(meme_stickers.validate_sticker_bytes, fetched.content)
+                if not identity:
+                    continue
+                digest, ext = identity
+                if await record_known(digest):
+                    continue
+                async with _meme_curation_semaphore:
+                    if await record_known(digest):
+                        continue
+                    for build in (build_ocr_provider, build_ocr_fallback_provider):
+                        if not current():
+                            return
+                        verdict = await asyncio.to_thread(meme_stickers.evaluate_sticker_candidate, fetched, context, build())
+                        if verdict is not None:
+                            async with _meme_write_lock:
+                                if current():
+                                    await asyncio.to_thread(store.admit_evaluated, digest, ext, fetched.content, verdict, sender, mid, time.time())
+                            break
+        except Exception as error:
+            log({'type': 'meme_learning_error', 'error_type': type(error).__name__})
+
+    task = asyncio.create_task(learn())
+    _meme_inflight_tasks.add(task)
+    task.add_done_callback(_meme_inflight_tasks.discard)
 
 def format_context_summaries(group_id: int | None = None) -> str:
     return context_runtime.format_context_summaries(_rt, group_id)
@@ -3223,6 +3293,7 @@ async def app_lifespan(app: FastAPI):
                 *list(_reply_workers_by_group.values()),
                 *list(_ocr_direct_tasks),
                 *list(_ocr_context_tasks),
+                *list(_meme_inflight_tasks),
                 *list(_context_compaction_tasks_by_group.values()),
             )
             if isinstance(task, asyncio.Task) and not task.done()
@@ -3591,8 +3662,8 @@ async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: s
     return await media_commands_runtime.send_action_tool_result(_rt, event, text, epoch=epoch, tool=tool)
 
 async def execute_group_action_tool(event: dict, name: str, args: dict, *, targets,
-                                    outputs: action_tools.Outputs, epoch: int) -> str:
-    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch)
+                                    outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
+    return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text)
 
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     return await media_commands_runtime.build_stat_command_reply(_rt, group_id, event)
@@ -3771,6 +3842,12 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
                 if any(str(item.get(k) or "") == recalled_id for k in ("message_id", "id", "message_seq", "real_id")):
                     messages.remove(item)
             _sync_legacy_recent_messages(recalled_group)
+            if MEME_STICKERS_ENABLED:
+                try:
+                    async with _meme_write_lock:
+                        await asyncio.to_thread(meme_store(recalled_group).revoke_message, recalled_id)
+                except (OSError, ValueError, meme_stickers.sqlite3.Error):
+                    log({'type': 'meme_revoke_failed'})
             if CHAT_ARCHIVE_CONFIG.enabled:
                 await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id)
             if CONTEXT_PERSIST_ENABLED:

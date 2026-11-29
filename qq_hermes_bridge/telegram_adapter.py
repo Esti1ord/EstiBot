@@ -343,11 +343,11 @@ class TelegramRuntime:
                 username, name = self.members.get(group_id, {}).get(uid, ('', data.get('name') or uid))
                 text.append('@' + (username or name))
             elif kind in {'record', 'image'}:
-                attachments.append((kind, data.get('file', '')))
+                attachments.append((kind, data.get('file', ''), str(data.get('sub_type')) == '1'))
         caption = ''.join(text)
         receipt = None
         try:
-            for kind, file in attachments:
+            for kind, file, sticker in attachments:
                 if not file.startswith('base64://'):
                     raise TelegramError('unsupported_attachment')
                 raw = base64.b64decode(file[9:], validate=True)
@@ -356,10 +356,16 @@ class TelegramRuntime:
                     receipt = await self._api('sendVoice', params, {'voice': ('voice.ogg', audio, 'audio/ogg')})
                 else:
                     fields = params.copy()
+                    ctype = media_fetch._image_content_type(raw) or 'application/octet-stream'
+                    if sticker and ctype == 'image/webp':
+                        receipt = await self._api('sendSticker', fields, {'sticker': ('sticker.webp', raw, ctype)})
+                        continue
                     if caption and len(caption) <= 1024:
                         fields['caption'], caption = caption, ''
-                    ctype = media_fetch._image_content_type(raw) or 'application/octet-stream'
-                    receipt = await self._api('sendPhoto', fields, {'photo': ('photo', raw, ctype)})
+                    if sticker and ctype == 'image/gif':
+                        receipt = await self._api('sendAnimation', fields, {'animation': ('sticker.gif', raw, ctype)})
+                    else:
+                        receipt = await self._api('sendPhoto', fields, {'photo': ('photo', raw, ctype)})
             for chunk in _chunks(caption):
                 receipt = await self._api('sendMessage', {**params, 'text': chunk, 'link_preview_options': {'is_disabled': True}})
             if not receipt or not receipt.get('message_id'):

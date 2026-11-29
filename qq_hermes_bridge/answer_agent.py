@@ -1188,6 +1188,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                             # Keep the shared turn deadline and final-answer reserve.
                             tool_timeout = min(45 if name == "open_images" else 22, remaining - 8)
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
+                            if name == 'send_meme':
+                                parsed = json.loads(observation)
+                                if parsed.get('status') == 'sent' and parsed.get('end_turn') is True:
+                                    if text_turn is not None:
+                                        text_turn.closed = True
+                                    return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
                     except Exception as exc:
                         retrieved = False
                         tool_error = type(exc).__name__

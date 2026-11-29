@@ -9,6 +9,7 @@ import pytest
 from qq_hermes_bridge import config_utils, log_retention
 
 os.environ["SCHEDULED_SPEECH_ENABLED"] = "false"
+os.environ["MEME_STICKERS_ENABLED"] = "false"
 os.environ["TELEGRAM_ENABLED"] = "false"
 os.environ["TELEGRAM_BOT_TOKEN"] = ""
 os.environ["TELEGRAM_PROXY"] = ""

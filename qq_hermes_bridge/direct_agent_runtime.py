@@ -181,10 +181,20 @@ async def generate_direct_agent_reply(rt: Any,
                                       speak=rt.speak_tool_active(event) and action_entry,
                                       speak_chinese_only=event.get("_atmosphere_entry") == "ambient")
     action_outputs = None
+    meme_items = []
     if targets is not None and rt.is_allowed_group(event) and action_entry and not event.get("_speak_command"):
         action_outputs = rt.action_tools.Outputs()
         queued_intent["_action_outputs"] = action_outputs
         enabled_actions = {"stat", "jrrp", "show_context"}
+        if (rt.MEME_STICKERS_ENABLED and not rt.telegram_adapter.is_telegram_private(group_id)
+                and (rt.time.monotonic() - rt._meme_last_sent_at.get(group_id, -1e9) >= rt.MEME_COOLDOWN_SECONDS
+                     or rt.meme_stickers.cooldown_bypass(event.get('message')))):
+            try:
+                meme_items = await rt.asyncio.to_thread(rt.meme_store(group_id).list_catalog)
+            except (OSError, ValueError, rt.meme_stickers.sqlite3.Error):
+                rt.log({'type': 'meme_catalog_unavailable'})
+            if meme_items:
+                enabled_actions.add('send_meme')
         if rt.fun_group_enabled("wordcloud", group_id):
             enabled_actions.add("wordcloud")
         if rt.DRAW_ENABLED:
@@ -246,8 +256,10 @@ async def generate_direct_agent_reply(rt: Any,
                     or rt._reply_trace_epochs.get(group_id, 0) != understanding_epoch):
                 return '{"status":"unavailable"}'
             if name in rt.action_tools.NAMES:
+                if name == 'send_meme' and not any(item['meme_id'] == args.get('meme_id') for item in meme_items):
+                    return '{"status":"unavailable"}'
                 return await rt.execute_group_action_tool(event, name, args, targets=targets,
-                    outputs=action_outputs, epoch=understanding_epoch)
+                    outputs=action_outputs, epoch=understanding_epoch, **({'accept_meme_text': accept} if name == 'send_meme' else {}))
             submit = rt.submit_draw_tool if name == "draw" else rt.submit_speak_tool
             if name == "draw" and rt.answer_agent.valid_arguments(args, rt.answer_agent.DRAW_TOOL) and "reference_images" in args:
                 if not await hydrate_images(args["reference_images"]) or queued_intent.get("_trigger_recalled"):
@@ -536,7 +548,7 @@ async def generate_direct_agent_reply(rt: Any,
         rt.media.format_media_context(cached_images, max_chars=10000, include_failures=False) if cached_images else "") if v)
     support = rt.answer_tools.turn_context(
         current_time=turn.current_time.isoformat() + "（" + turn.timezone_name + "）",
-        images=image_catalog, observations=observation_blocks,
+        images=image_catalog, observations=observation_blocks, memes=rt.meme_stickers.format_prompt_catalog(meme_items),
         links=rt.json.loads(research.available_links()), shared=shared_owner.catalog(), files=file_owner.catalog())
     messages.insert(max(0, len(messages) - 1), {"role": "user", "content": support})
     speak_request = event.get("_speak_command") is True
