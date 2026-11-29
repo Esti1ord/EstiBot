@@ -254,9 +254,10 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
     directory = Path(settings['songs_dir']).resolve() if settings.get('songs_dir') else None
     index = Path(settings['index_path']).resolve(strict=True)
     model_name = settings['model_name']
-    index_rate, protect = float(settings.get('index_rate', 0.72)), float(settings.get('protect', 0.33))
+    index_rate, protect = float(settings.get('index_rate', 0.15)), float(settings.get('protect', 0.45))
+    rms_mix_rate = float(settings.get('rms_mix_rate', 0.15))
     target = float(settings.get('sing_rms_db', settings.get('target_rms_db', -17.5)))
-    if not (0 <= index_rate <= 1 and 0 <= protect <= 1 and -36 <= target <= -6):
+    if not (0 <= index_rate <= 1 and 0 <= protect <= 1 and 0 <= rms_mix_rate <= 1 and -36 <= target <= -6):
         raise ValueError('voice:singing')
 
     def asset(name):
@@ -325,6 +326,32 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
         from infer.vc.modules import VC
         vc = VC(Config())
         vc.get_vc(model_name)
+        pipe = getattr(vc, 'pipeline', None)
+        if pipe is not None and hasattr(pipe, 'get_f0'):
+            import numpy as _np
+            from scipy import signal as _sig
+            from infer.rmvpe import RMVPE as _RMVPE
+            if not hasattr(pipe, 'model_rmvpe'):
+                pipe.model_rmvpe = _RMVPE(f"{os.environ['rmvpe_root']}/rmvpe.pt", is_half=pipe.is_half, device=pipe.device)
+
+            def _singing_get_f0(x, p_len, f0_up_key, f0_method):
+                f0_min, f0_max = 50.0, 1100.0
+                mel_min = 1127.0 * _np.log(1.0 + f0_min / 700.0)
+                mel_max = 1127.0 * _np.log(1.0 + f0_max / 700.0)
+                f0 = pipe.model_rmvpe.infer_from_audio(x, thred=0.045)
+                voiced = f0 > 0
+                if _np.any(voiced):
+                    sm = _sig.medfilt(f0, kernel_size=3)
+                    f0 = _np.where(voiced, _np.where(sm > 0, sm, f0), 0.0)
+                f0 = f0 * pow(2.0, f0_up_key / 12.0)
+                f0bak = f0.copy()
+                mel = _np.zeros_like(f0)
+                pos = f0 > 0
+                mel[pos] = _np.clip((1127.0 * _np.log(1.0 + f0[pos] / 700.0) - mel_min) * 254.0 / (mel_max - mel_min) + 1.0, 1.0, 255.0)
+                mel[~pos] = 1.0
+                return _np.rint(mel).astype(_np.int32), f0bak
+
+            pipe.get_f0 = _singing_get_f0
         if live:
             from pymss import MSSeparator
             separator = MSSeparator(model_type='bs_roformer', model_path=str(model_path), config_path=str(config_path),
@@ -335,6 +362,7 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
         cached = cache.get_by_query(query)
         if cached is not None:
             return cached
+        import numpy as np
         import soundfile as sf
         import torch
         for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=2):
@@ -355,14 +383,29 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
             vocal, backing = (stems[name].mean(axis=1) for name in ('vocals', 'instrumental'))
             if not song_cover.has_lead_vocals(vocal, backing, 44100):
                 continue
-            shift, backing_shift = song_cover.compute_harmonic_shifts(vocal, 44100)
+            gate = song_cover.vocal_gate_envelope(vocal, 44100)
+            vocal_clean = (vocal * gate).astype(np.float32)
+            rmvpe_model = getattr(getattr(vc, 'pipeline', None), 'model_rmvpe', None)
+            if rmvpe_model is not None:
+                import librosa
+                v16 = librosa.resample(vocal_clean, orig_sr=44100, target_sr=16000)
+                with rvc_context():
+                    f0_vals = rmvpe_model.infer_from_audio(v16, thred=0.05)
+                shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100, f0_values=f0_vals)
+            else:
+                shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100)
             with tempfile.TemporaryDirectory() as temp:
                 path = str(Path(temp) / 'vocal.wav')
-                sf.write(path, vocal, 44100)
+                sf.write(path, vocal_clean, 44100)
                 with rvc_context():
-                    _, (rate, samples) = vc.vc_single(0, path, shift, 'rmvpe', str(index), index_rate, 0, 0.30, protect)
+                    _, (rate, samples) = vc.vc_single(0, path, shift, 'rmvpe', str(index) if index_rate > 0 else '',
+                                                      index_rate, 0, rms_mix_rate, protect)
             if rate != 48000:
                 raise ValueError('voice:format')
+            samples = np.asarray(samples)
+            if samples.size and gate.size:
+                gate_out = np.interp(np.arange(samples.size), np.arange(gate.size) * (rate / 44100.0), gate)
+                samples = (samples.astype(np.float32) * gate_out).astype(samples.dtype)
             data = song_cover.mix_cover(samples, rate, backing, 44100, backing_shift, target)
             cache.put(query, track_key, data)
             return data
@@ -377,7 +420,8 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
         import numpy as np
         vocal, accompaniment, pitch = tracks[song_id]
         with rvc_context():
-            _, (rate, samples) = vc.vc_single(0, str(vocal), pitch, 'rmvpe', str(index), index_rate, 0, 0.30, protect)
+            _, (rate, samples) = vc.vc_single(0, str(vocal), pitch, 'rmvpe', str(index) if index_rate > 0 else '',
+                                              index_rate, 0, rms_mix_rate, protect)
         if rate is None or samples is None or not 8000 <= rate <= 96000:
             raise ValueError('voice:format')
         samples = np.asarray(samples)

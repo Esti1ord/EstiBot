@@ -57,14 +57,20 @@ _INST_RE = re.compile(
 )
 _JUNK_RE = re.compile(
     r'教程|教学|教唱|乐理|解析|解说|评测|锐评|采访|花絮|reaction|串烧|合集|盘点|全收录|精选\d+首|歌单|'
-    r'混剪|鬼畜|人力vocaloid|左右声道|铃声|试听|歌切|未学会|如何在网易云',
+    r'混剪|剪辑|\bmad\b|\bamv\b|movie\s*edit|剧情版|台词版|原声台词|名场面|'
+    r'鬼畜|人力vocaloid|左右声道|铃声|试听|歌切|未学会|如何在网易云',
     re.I,
 )
+_BAD_BILI_TYPES = frozenset({
+    '演奏', '音乐教学', '影视剪辑', 'mad·amv', '短片·手书·配音', '手机游戏',
+    '单机游戏', '网络游戏', '电子竞技', '搞笑', '鬼畜调教', '音mad', '人力vocaloid', '宅舞',
+})
+_PV_PENALTY_RE = re.compile(r'动画pv|电影pv|宣传片|预告|✖', re.I)
 _REMIX_RE = re.compile(r'\bdj\b|dj版|\bremix\b|慢摇|喊麦|夜店|蹦迪|bootleg|mashup|填词版', re.I)
 _FAKE_ORIG_RE = re.compile(r'[（(【\[]\s*原唱\s*[:：]?\s*[^）)】\]]+[）)】\]]')
 _COVER_RE = re.compile(r'翻唱|\bcover\b|女声版|男声版|粤语版|中文版|日文版|英文版|合唱|填词|翻弹', re.I)
 _LIVE_RE = re.compile(r'\blive\b|现场|演唱会|音乐节|\bmama\b', re.I)
-_QUALITY_RE = re.compile(r'无损|hi-?res|flac|official|官方|录音棚|自投稿|原创歌曲|原盘', re.I)
+_QUALITY_RE = re.compile(r'无损|hi-?res|flac|纯享|音频可视化|official|官方|录音棚|自投稿|原创歌曲|原盘', re.I)
 
 _BILI_LOCK = threading.Lock()
 _BILI_JAR: http.cookiejar.CookieJar | None = None
@@ -266,6 +272,8 @@ def candidate_score(
     score = 100
     if _QUALITY_RE.search(inspect_meta):
         score += 18
+    if _PV_PENALTY_RE.search(norm_title):
+        score -= 28
     primary = core or tokens[0]
     if f'《{primary}》' in norm_title or clean_title == primary:
         score += 10
@@ -402,7 +410,7 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
     opener = _bili_opener()
     seen_bvids: set[str] = set()
     ranked: list[tuple[int, dict]] = []
-    keywords = [f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
+    keywords = [f"{parsed['raw']} 无损 纯享", f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
     for keyword in keywords:
         qs = parse.urlencode({'search_type': 'video', 'keyword': keyword, 'page': 1})
         with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=5) as resp:
@@ -412,14 +420,21 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
             bvid = str(item.get('bvid') or '').strip()
             if not re.fullmatch(r'BV[0-9A-Za-z]{10}', bvid) or bvid in seen_bvids:
                 continue
+            typename = _norm(item.get('typename') or '')
+            if not parsed['allow_inst'] and typename in _BAD_BILI_TYPES:
+                continue
             seen_bvids.add(bvid)
             dur = _parse_duration(item.get('duration'))
             extra = f"{item.get('tag') or ''} {(item.get('description') or '')[:240]}"
             sc = candidate_score(parsed, title=item.get('title') or '', artist=item.get('author') or '',
                                  extra=extra, duration=dur, structured=False)
             if sc is not None:
+                if typename == '音乐综合':
+                    sc += 10
+                elif typename == '动画综合':
+                    sc -= 15
                 ranked.append((sc, {'bvid': bvid, 'duration': dur}))
-        if sum(1 for sc, _ in ranked if sc >= 95) >= 2:
+        if sum(1 for sc, _ in ranked if sc >= 105) >= 2:
             break
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     return ranked
@@ -656,47 +671,105 @@ def decode_and_select_chorus(raw_bytes: bytes, *, clip_seconds: float = 35.0, ta
     if length <= (clip_seconds + 2) * target_sr:
         return stereo
     hop, clip = round(0.5 * target_sr), round(clip_seconds * target_sr)
-    freqs = np.fft.rfftfreq(hop, 1 / target_sr)
-    band = (freqs >= 280) & (freqs <= 3400)
+    freqs = np.fft.rfftfreq(hop, 1.0 / target_sr)
+    voc_band = (freqs >= 260) & (freqs <= 3400)
+    other_band = ((freqs >= 60) & (freqs < 260)) | ((freqs > 3400) & (freqs <= 9000))
+    ds = max(1, round(target_sr / 11025))
+    sr_ds = target_sr / ds
+    min_lag, max_lag = max(1, int(sr_ds / 650)), max(2, int(sr_ds / 110))
     scores, breaths = [], []
     for start in range(0, length - hop + 1, hop):
         left, right = stereo[:, start:start + hop]
-        mid, side = np.fft.rfft((left + right, left - right))[:, band]
-        energy = np.vdot(mid, mid).real
-        breaths.append(energy)
-        scores.append(max(0., energy - 0.6 * np.vdot(side, side).real))
+        mid_t = 0.5 * (left + right)
+        side_t = 0.5 * (left - right)
+        mid_f = np.abs(np.fft.rfft(mid_t)) ** 2
+        side_f = np.abs(np.fft.rfft(side_t)) ** 2
+        mv = float(np.sum(mid_f[voc_band]))
+        sv = float(np.sum(side_f[voc_band]))
+        other = float(np.sum(mid_f[other_band]))
+        breaths.append(mv)
+        center_dom = max(0.0, mv - 0.75 * sv) / (mv + sv + 0.35 * other + 1e-9)
+        m_ds = mid_t[::ds]
+        harm = 0.0
+        sub_len = max(1, len(m_ds) // 3)
+        for k in range(3):
+            seg = m_ds[k * sub_len:(k + 1) * sub_len]
+            seg = seg - np.mean(seg)
+            norm = float(np.dot(seg, seg))
+            if norm > 1e-6 and len(seg) > min_lag + 1:
+                ac = np.correlate(seg, seg, mode='full')[len(seg) - 1:]
+                hi = min(max_lag, len(ac))
+                if hi > min_lag:
+                    harm += max(0.0, float(np.max(ac[min_lag:hi])) / norm)
+        harm /= 3.0
+        rms = math.sqrt(float(np.mean(mid_t ** 2)) + 1e-12)
+        hop_score = min(1.0, rms / 0.035) * center_dom * (0.35 + 0.65 * harm)
+        if center_dom < 0.16 or rms < 0.012:
+            hop_score -= 0.18
+        scores.append(hop_score)
     windows = np.convolve(scores, np.ones(max(1, round(clip / hop))), mode='valid')
-    last = min((length - clip) // hop, len(windows) - 1, int(length * .78 / hop))
-    first = min(last, math.ceil(length * .15 / hop))
+    last = min((length - clip) // hop, len(windows) - 1, int(length * .80 / hop))
+    first = min(last, math.ceil(length * .12 / hop))
     best = first + int(np.argmax(windows[first:last + 1]))
     start = min(range(max(first, best - 3), min(last, best + 4) + 1), key=lambda pos: (breaths[pos], abs(pos - best))) * hop
     return stereo[:, start:start + clip]
 
 
-def compute_harmonic_shifts(voc_mono, sr):
+def vocal_gate_envelope(voc_mono, sr: int = 44100) -> np.ndarray:
+    samples = np.asarray(voc_mono, dtype=np.float32)
+    if samples.size == 0:
+        return np.ones(0, dtype=np.float32)
+    hop = max(1, round(sr * 0.01))
+    win = max(hop * 2, round(sr * 0.045))
+    padded = np.pad(samples ** 2, (win // 2, win // 2))
+    csum = np.concatenate(([0.0], np.cumsum(padded, dtype=np.float64)))
+    idx = np.arange(0, samples.size, hop)
+    end = np.minimum(idx + win, csum.size - 1)
+    rms = np.sqrt(np.maximum(0.0, (csum[end] - csum[idx]) / np.maximum(1, end - idx)))
+    p95 = float(np.percentile(rms, 95))
+    if p95 < 1e-4:
+        return np.ones(samples.size, dtype=np.float32)
+    thresh = max(0.0038, 0.055 * p95)
+    env = np.interp(np.arange(samples.size), idx, rms)
+    return (np.clip((env - thresh * 0.45) / (thresh * 0.85), 0.0, 1.0) ** 2).astype(np.float32)
+
+
+def compute_harmonic_shifts(voc_mono, sr, *, f0_values=None):
     import librosa
     samples = np.asarray(voc_mono, dtype=np.float32)
-    pitches = librosa.yin(samples, fmin=65, fmax=800, sr=sr)
-    energy = librosa.feature.rms(y=samples)[0]
-    frames = librosa.util.frame(np.pad(samples, 1024), frame_length=2048, hop_length=512).T
-    voiced = []
-    for pitch, frame, level in zip(pitches, frames, energy):
-        if not np.isfinite(pitch) or level <= max(1e-6, .1 * energy.max()):
-            continue
-        lag = round(sr / pitch)
-        left, right = frame[:-lag], frame[lag:]
-        if np.dot(left, right) > .55 * np.linalg.norm(left) * np.linalg.norm(right):
-            voiced.append(pitch)
-    if not voiced:
+    if f0_values is not None:
+        f0_arr = np.asarray(f0_values, dtype=np.float32)
+        hop = max(1, round(samples.size / max(1, f0_arr.size)))
+        starts = np.minimum(np.arange(f0_arr.size) * hop, max(0, samples.size - 1))
+        counts = np.minimum(hop, samples.size - starts)
+        rms = np.sqrt(np.add.reduceat(samples ** 2, starts) / np.maximum(1, counts))
+        voiced = f0_arr[(f0_arr > 65.0) & (rms > max(0.005, 0.12 * float(np.percentile(rms, 95))))]
+    else:
+        pitches = librosa.yin(samples, fmin=65, fmax=800, sr=sr)
+        energy = librosa.feature.rms(y=samples)[0]
+        frames = librosa.util.frame(np.pad(samples, 1024), frame_length=2048, hop_length=512).T
+        voiced_list = []
+        for pitch, frame, level in zip(pitches, frames, energy):
+            if not np.isfinite(pitch) or level <= max(1e-6, .1 * energy.max()):
+                continue
+            lag = round(sr / pitch)
+            left, right = frame[:-lag], frame[lag:]
+            if np.dot(left, right) > .55 * np.linalg.norm(left) * np.linalg.norm(right):
+                voiced_list.append(pitch)
+        voiced = np.asarray(voiced_list, dtype=np.float32)
+    if not voiced.size:
         return 0, 0
-    median, high = np.percentile(voiced, [50, 85])
-    if median < 205:
-        if high * 2 <= 520:
+    p15, p50, p95 = (float(v) for v in np.percentile(voiced, [15, 50, 95]))
+    if p50 < 325.0 or p15 < 235.0:
+        if p95 * 2.0 <= 575.0 and p50 * 2.0 >= 250.0:
             return 12, 0
-        shift = max(5, min(11, round(12 * math.log2(465 / high))))
-        return shift, shift - 12
-    if median > 370:
-        shift = max(-5, round(12 * math.log2(320 / median)))
+        k_med = round(12.0 * math.log2(355.0 / p50))
+        k_low = math.ceil(12.0 * math.log2(242.0 / max(p15, 80.0)))
+        k_cap = math.floor(12.0 * math.log2(575.0 / p95))
+        k = max(2, min(6, min(max(k_med, min(k_low, 5)), k_cap)))
+        return k, k
+    if p50 > 405.0 or p95 > 650.0:
+        shift = max(-5, min(-1, round(12.0 * math.log2(350.0 / p50))))
         return shift, shift
     return 0, 0
 
@@ -722,7 +795,11 @@ def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-17
     vocal = vocal.astype(np.float64) / (32768 if vocal.dtype.kind == 'i' else 1)
     backing = librosa.resample(np.asarray(inst_mono, dtype=np.float32), orig_sr=inst_sr, target_sr=rvc_sr)
     if inst_shift:
-        backing = librosa.effects.pitch_shift(backing, sr=rvc_sr, n_steps=inst_shift)
+        if backing.size >= rvc_sr // 2:
+            harm, perc = librosa.effects.hpss(backing, margin=1.35)
+            backing = librosa.effects.pitch_shift(harm, sr=rvc_sr, n_steps=inst_shift) + perc
+        else:
+            backing = librosa.effects.pitch_shift(backing, sr=rvc_sr, n_steps=inst_shift)
     times = np.arange(round(.38 * rvc_sr)) / rvc_sr
     impulse = np.random.default_rng(42).normal(size=times.size) * np.exp(-times / .065)
     spectrum = np.fft.rfft(impulse)

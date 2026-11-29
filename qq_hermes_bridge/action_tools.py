@@ -43,7 +43,7 @@ TOOLS = [
            {'meme_id': {'type': 'string', 'maxLength': 16}, 'text': {'type': 'string', 'maxLength': 500},
             'reply_to': {'type': 'string', 'maxLength': 40}, 'end_turn': {'type': 'boolean'}}, ('meme_id',)),
     schema('resend_draw', '要求重新生成或重画时使用 draw。要求再次发送同一张已有图片时使用本工具；只重发本群当前请求人十分钟内保留的图片，不重新生成或扣次数。'),
-    schema('sing_song', '仅在当前发言者明确要求唱歌、来两句歌或点歌时调用：填写 query（推荐格式为“《歌名》 歌手”，如“《晴天》 周杰伦”、“《春日影》 MyGO”；不确定歌手时填“《歌名》”；若群友只说“唱首歌”未指定曲名，由你选一首贴合气氛的经典中文或日漫歌曲按“《歌名》 歌手”填入 query），后台会自动联网检索核验原曲、截取高潮段分离伴奏并用洛琪希声线带真伴奏演唱（约35秒）。建议填一句简短自然的 text 先接话（如“好呀，我找下伴奏唱给你听～”）；平时闲聊绝不主动唱歌。end_turn 默认为 true，发送成功后直接完成本轮。',
+    schema('sing_song', '仅在当前发言者明确要求唱歌、来两句歌或点歌时调用：填写 query（格式为“《歌名》 歌手”，如“《晴天》 周杰伦”、“《春日影》 MyGO”；若为日文或英文歌而群友说的是中文译名或俗称，优先填原语种正式歌名与歌手，如“《愛にできることはまだあるかい》 RADWIMPS”、“《花に亡霊》 ヨルシカ”、“《See You Again》 Wiz Khalifa”；不确定歌手时只填“《歌名》”；若群友只说“唱首歌”未指定曲名，选一首贴合气氛的经典中文或日漫歌填入 query）。后台实时联网搜源分离伴奏并用洛琪希声线演唱（约35秒，无固定曲库限制，接话时不要提“曲库”）。建议填一句简短自然的 text 先接话；平时闲聊绝不主动唱歌。end_turn 默认为 true，发送成功后直接完成本轮。',
            {'query': {'type': 'string', 'minLength': 1, 'maxLength': 100}, 'text': {'type': 'string', 'maxLength': 300},
             'reply_to': {'type': 'string', 'maxLength': 40}, 'end_turn': {'type': 'boolean'}}, ('query',)),
     schema('moderate_user', '机器人管理员明确要求屏蔽/取消屏蔽某位群友时调用，仅当前群有效；目标用本轮people目录标记。屏蔽不是禁言或删除历史。',

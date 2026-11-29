@@ -614,7 +614,7 @@ def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypat
             assert name == 'local.pth' and os.environ['weight_root'] == str(tmp_path / 'assets/weights')
         def vc_single(self, *args):
             assert Path.cwd() == tmp_path and 'tools' not in sys.modules
-            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.72, 0, 0.30, 0.33)
+            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.15, 0, 0.15, 0.45)
             return 'ok', (48000, np.zeros(4800, dtype='<i2'))
     real_import = builtins.__import__
     def rvc_import(name, *args, **kwargs):
@@ -765,7 +765,7 @@ def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypa
         def get_vc(self, name): assert name == 'roxy.pth'
         def vc_single(self, speaker, path, *params):
             assert sf.info(path).samplerate == 44100 and sf.info(path).channels == 1
-            assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .72, 0, .30, .33)
+            assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .15, 0, .15, .45)
             calls.append('convert')
             return 'ok', (48000, np.zeros(48000, dtype='<i2'))
     def fetch(query, *, proxy):
@@ -854,8 +854,13 @@ def test_candidate_score_rejects_wrong_songs_covers_stubs_and_junk():
         ('晴天 - 周杰伦 (VIP试听)', 30.0),
         ('晴天 - 周杰伦', 45.0),
         ('晴天 - 周杰伦', 600.0),
+        ('【4KHDR】周杰伦-晴天 (Movie edit)', 260.0),
+        ('【MAD】晴天 周杰伦 催泪混剪', 260.0),
     ]:
         assert song_cover.candidate_score('晴天 周杰伦' if '晴天' in bad_title or '周杰伦' in bad_title else 'See You Again Wiz Khalifa' if 'See' in bad_title else 'アイドル YOASOBI', title=bad_title, artist='周杰伦 YOASOBI Wiz Khalifa', duration=dur) is None
+    pure = song_cover.candidate_score('《花に亡霊》 ヨルシカ', title='「Hi-Res无损音质」花に亡霊 - ヨルシカ 无损音质纯享', duration=240.0)
+    pv = song_cover.candidate_score('《花に亡霊》 ヨルシカ', title='「花に亡霊」动画PV-【ヨルシカ】✖【想哭的我戴上了猫的面具】', duration=243.0)
+    assert pure > pv + 20
 
 
 def test_vocal_presence_gate_skips_unlabeled_instrumental_and_uses_second_candidate(tmp_path, monkeypatch):
@@ -923,13 +928,21 @@ def test_song_query_client_timeout_validation_and_missing_result():
     asyncio.run(run())
 
 
-@pytest.mark.parametrize(('low', 'high', 'expected'), [(130, 150, (12, 0)), (160, 310, (7, -5)), (270, 290, (0, 0)), (455, 455, (-5, -5))])
+@pytest.mark.parametrize(('low', 'high', 'expected'), [
+    (130, 150, (12, 0)),
+    (235, 390, (6, 6)),
+    (345, 420, (0, 0)),
+    (455, 455, (-5, -5)),
+])
 def test_harmonic_shift_keeps_stems_locked(low, high, expected):
     import numpy as np
     rate = 16000
     time = np.arange(rate) / rate
     vocal = np.concatenate([np.sin(2*np.pi*freq*time) for freq in (low, low, high)])
     assert song_cover.compute_harmonic_shifts(vocal, rate) == expected
+    bleed = np.concatenate([np.zeros(rate, dtype='float32'), 0.2 * np.sin(2 * np.pi * 330 * time).astype('float32')])
+    gate = song_cover.vocal_gate_envelope(bleed, rate)
+    assert float(np.mean(gate[:rate // 2])) < 0.01 and float(np.mean(gate[-rate // 2:])) > 0.95
 
 
 def test_chorus_and_accompaniment_mix():
