@@ -254,9 +254,9 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
     directory = Path(settings['songs_dir']).resolve() if settings.get('songs_dir') else None
     index = Path(settings['index_path']).resolve(strict=True)
     model_name = settings['model_name']
-    index_rate, protect = float(settings.get('index_rate', 0.15)), float(settings.get('protect', 0.45))
-    rms_mix_rate = float(settings.get('rms_mix_rate', 0.15))
-    target = float(settings.get('sing_rms_db', settings.get('target_rms_db', -17.5)))
+    index_rate, protect = float(settings.get('index_rate', 0.12)), float(settings.get('protect', 0.35))
+    rms_mix_rate = float(settings.get('rms_mix_rate', 1.0))
+    target = float(settings.get('sing_rms_db', settings.get('target_rms_db', -18.0)))
     if not (0 <= index_rate <= 1 and 0 <= protect <= 1 and 0 <= rms_mix_rate <= 1 and -36 <= target <= -6):
         raise ValueError('voice:singing')
 
@@ -338,12 +338,18 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
                 f0_min, f0_max = 50.0, 1100.0
                 mel_min = 1127.0 * _np.log(1.0 + f0_min / 700.0)
                 mel_max = 1127.0 * _np.log(1.0 + f0_max / 700.0)
-                f0 = pipe.model_rmvpe.infer_from_audio(x, thred=0.045)
+                f0 = pipe.model_rmvpe.infer_from_audio(x, thred=0.028).astype(_np.float64)
+                idx = _np.where(f0 > 0)[0]
+                if idx.size >= 2:
+                    for a, b in zip(idx[:-1], idx[1:]):
+                        gap = b - a - 1
+                        if 0 < gap <= 8 and abs(12.0 * math.log2(f0[b] / f0[a])) <= 4.5:
+                            f0[a + 1:b] = _np.linspace(f0[a], f0[b], gap + 2)[1:-1]
                 voiced = f0 > 0
                 if _np.any(voiced):
                     sm = _sig.medfilt(f0, kernel_size=3)
                     f0 = _np.where(voiced, _np.where(sm > 0, sm, f0), 0.0)
-                f0 = f0 * pow(2.0, f0_up_key / 12.0)
+                f0 = (f0 * pow(2.0, f0_up_key / 12.0)).astype(_np.float32)
                 f0bak = f0.copy()
                 mel = _np.zeros_like(f0)
                 pos = f0 > 0
@@ -402,10 +408,7 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
                                                       index_rate, 0, rms_mix_rate, protect)
             if rate != 48000:
                 raise ValueError('voice:format')
-            samples = np.asarray(samples)
-            if samples.size and gate.size:
-                gate_out = np.interp(np.arange(samples.size), np.arange(gate.size) * (rate / 44100.0), gate)
-                samples = (samples.astype(np.float32) * gate_out).astype(samples.dtype)
+            samples = song_cover.shape_converted_vocal(samples, rate, vocal_clean, 44100, gate)
             data = song_cover.mix_cover(samples, rate, backing, 44100, backing_shift, target)
             cache.put(query, track_key, data)
             return data

@@ -60,14 +60,15 @@ def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypa
         started.set()
         await release.wait()
     monkeypatch.setattr(bridge, 'process_speak_request', process)
-    replies = iter([turn(calls=[('speak', args)]), turn('好呀。')])
+    replies = iter([turn(calls=[('speak', args)])])
     async def complete(session, tools, **kwargs):
         schemas.append(tools)
         return next(replies)
     monkeypatch.setattr(bridge.native_chat, 'complete', complete)
     async def run():
         result, _ = await bridge.generate_direct_agent_reply('虚构请求', GROUP, event, {}, '用声音跟我打个招呼吧')
-        assert result['ok'] and result['reply'] == '好呀。'
+        assert result['ok'] and result['action'] == 'sent' and result['reply'] == ''
+        assert len(schemas) == 1
         assert 'speak' in {s['function']['name'] for s in schemas[0]}
         speak = next(s['function'] for s in schemas[0] if s['function']['name'] == 'speak')
         assert speak['parameters']['properties']['language']['enum'] == (['zh'] if entry == 'ambient' else ['zh', 'ja'])

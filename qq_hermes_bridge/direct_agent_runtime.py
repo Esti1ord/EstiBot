@@ -762,7 +762,7 @@ async def generate_direct_agent_reply(rt: Any,
         return {"ok": not text_turn.uncertain, "generation_failed": False, "reply": "",
                 "action": "sent", "delivery": rt.reply_actions.Delivery("speak"),
                 "reason": result.reason}, research.outcome()
-    if action_outputs is not None and action_outputs.has_output and (result.completed or not result.text):
+    if action_outputs is not None and (action_outputs.has_output or action_outputs.speak_queued) and (result.completed or not result.text):
         return {"ok": True, "generation_failed": False, "reply": "", "action": "sent",
                 "delivery": rt.reply_actions.Delivery("speak"), "reason": result.reason}, research.outcome()
     silent = result.delivery is not None and result.delivery.action == "silence"
@@ -1301,6 +1301,15 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         if model_actions and not rt.is_at_me(event):
             # A pipeline exception is not a participation decision either.
             generated.update(action="undecided", reply="")
+    outputs = queued_intent.get("_action_outputs")
+    if isinstance(outputs, rt.action_tools.Outputs) and outputs.speak_queued and not generated.get("reply") and (
+            text_turn is None or (not text_turn.has_output and not text_turn.uncertain)):
+        result = rt.reply_processing.direct_reply_success_result(trigger=trigger, queue_remaining=rt.reply_queue_size(group_id))
+        perf["generation_ms"] = generation_ms
+        perf["e2e_ms"] = rt.interaction_e2e_ms(interaction_id, event_received_at)
+        rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
+            output_len=0, duration_start=start, perf=perf)
+        return result
     if text_turn is not None:
         if text_turn.uncertain or text_turn.closed or (text_turn.has_output and
                 (generated.get("generation_failed") or not generated.get("reply") or generated.get("action") in {"silence", "undecided"})):
@@ -1316,7 +1325,6 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
             output_len=sum(len(r["text"]) for r in text_turn.receipts), duration_start=start, perf=perf)
         return result
-    outputs = queued_intent.get("_action_outputs")
     if isinstance(outputs, rt.action_tools.Outputs) and outputs.has_output and (
             generated.get("generation_failed") or not generated.get("reply")
             or generated.get("action") in {"silence", "undecided", "sent"}):

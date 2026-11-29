@@ -65,7 +65,7 @@ _BAD_BILI_TYPES = frozenset({
     '演奏', '音乐教学', '影视剪辑', 'mad·amv', '短片·手书·配音', '手机游戏',
     '单机游戏', '网络游戏', '电子竞技', '搞笑', '鬼畜调教', '音mad', '人力vocaloid', '宅舞',
 })
-_PV_PENALTY_RE = re.compile(r'动画pv|电影pv|宣传片|预告|✖', re.I)
+_PV_PENALTY_RE = re.compile(r'动画pv|电影pv|宣传片|预告|✖|清唱|acappella|a\s*cappella', re.I)
 _REMIX_RE = re.compile(r'\bdj\b|dj版|\bremix\b|慢摇|喊麦|夜店|蹦迪|bootleg|mashup|填词版', re.I)
 _FAKE_ORIG_RE = re.compile(r'[（(【\[]\s*原唱\s*[:：]?\s*[^）)】\]]+[）)】\]]')
 _COVER_RE = re.compile(r'翻唱|\bcover\b|女声版|男声版|粤语版|中文版|日文版|英文版|合唱|填词|翻弹', re.I)
@@ -440,7 +440,7 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
     return ranked
 
 
-def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 8) -> tuple[bytes, str] | None:
+def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 10) -> tuple[bytes, str] | None:
     from yt_dlp import YoutubeDL
 
     def check_size(progress):
@@ -452,7 +452,7 @@ def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 
         options = dict(
             proxy=proxy, socket_timeout=timeout, quiet=True, no_warnings=True,
             noplaylist=True, playlist_items='1', logger=logger, ignoreerrors=False,
-            retries=1, fragment_retries=1, extractor_retries=0, noprogress=True,
+            retries=2, fragment_retries=2, extractor_retries=1, noprogress=True,
             fixup='never', cachedir=False, format='bestaudio[filesize<18M]/bestaudio',
             max_filesize=_MAX_SOURCE, progress_hooks=[check_size],
             outtmpl=str(Path(directory) / 'audio.%(ext)s'),
@@ -720,7 +720,7 @@ def vocal_gate_envelope(voc_mono, sr: int = 44100) -> np.ndarray:
     if samples.size == 0:
         return np.ones(0, dtype=np.float32)
     hop = max(1, round(sr * 0.01))
-    win = max(hop * 2, round(sr * 0.045))
+    win = max(hop * 2, round(sr * 0.05))
     padded = np.pad(samples ** 2, (win // 2, win // 2))
     csum = np.concatenate(([0.0], np.cumsum(padded, dtype=np.float64)))
     idx = np.arange(0, samples.size, hop)
@@ -729,9 +729,42 @@ def vocal_gate_envelope(voc_mono, sr: int = 44100) -> np.ndarray:
     p95 = float(np.percentile(rms, 95))
     if p95 < 1e-4:
         return np.ones(samples.size, dtype=np.float32)
-    thresh = max(0.0038, 0.055 * p95)
-    env = np.interp(np.arange(samples.size), idx, rms)
-    return (np.clip((env - thresh * 0.45) / (thresh * 0.85), 0.0, 1.0) ** 2).astype(np.float32)
+    thresh = max(0.0032, 0.045 * p95)
+    raw = np.clip((rms - thresh * 0.4) / (thresh * 0.9), 0.0, 1.0)
+    dt = hop / sr
+    atk = math.exp(-dt / 0.020)
+    rel = math.exp(-dt / 0.140)
+    env = np.empty_like(raw)
+    cur = 0.0
+    for i, val in enumerate(raw):
+        cur = val + (cur - val) * (atk if val > cur else rel)
+        env[i] = cur
+    cur = 0.0
+    for i in range(env.size - 1, -1, -1):
+        cur = max(env[i], env[i] + (cur - env[i]) * atk)
+        env[i] = cur
+    return np.interp(np.arange(samples.size), idx, env).astype(np.float32)
+
+
+def shape_converted_vocal(rvc_pcm, rvc_sr: int, ref_vocal, ref_sr: int, gate: np.ndarray) -> np.ndarray:
+    import librosa
+    vocal = np.asarray(rvc_pcm, dtype=np.float64) / (32768.0 if np.asarray(rvc_pcm).dtype.kind == 'i' else 1.0)
+    if not vocal.size:
+        return np.zeros(0, dtype=np.int16)
+    ref = librosa.resample(np.asarray(ref_vocal, dtype=np.float32), orig_sr=ref_sr, target_sr=rvc_sr) if ref_sr != rvc_sr else np.asarray(ref_vocal, dtype=np.float32)
+    count = min(vocal.size, ref.size)
+    if count >= round(rvc_sr * 0.08):
+        hop = max(1, round(rvc_sr * 0.02))
+        win = max(hop * 2, round(rvc_sr * 0.08))
+        r_in = librosa.feature.rms(y=ref[:count], frame_length=win, hop_length=hop)[0]
+        r_out = librosa.feature.rms(y=vocal[:count].astype(np.float32), frame_length=win, hop_length=hop)[0]
+        ratio = np.clip((r_in + 1e-4) / (r_out + 1e-4), 0.25, 1.55)
+        dyn = np.interp(np.arange(vocal.size), np.arange(ratio.size) * hop, ratio)
+        vocal *= (0.35 + 0.65 * dyn)
+    if gate.size:
+        gate_out = np.interp(np.arange(vocal.size), np.arange(gate.size) * (rvc_sr / ref_sr), gate)
+        vocal *= gate_out
+    return np.clip(vocal * 32767.0, -32768.0, 32767.0).astype(np.int16)
 
 
 def compute_harmonic_shifts(voc_mono, sr, *, f0_values=None):
@@ -768,8 +801,8 @@ def compute_harmonic_shifts(voc_mono, sr, *, f0_values=None):
         k_cap = math.floor(12.0 * math.log2(575.0 / p95))
         k = max(2, min(6, min(max(k_med, min(k_low, 5)), k_cap)))
         return k, k
-    if p50 > 405.0 or p95 > 650.0:
-        shift = max(-5, min(-1, round(12.0 * math.log2(350.0 / p50))))
+    if p50 > 540.0 or p95 > 780.0:
+        shift = max(-5, min(-1, round(12.0 * math.log2(420.0 / p50))))
         return shift, shift
     return 0, 0
 
@@ -782,9 +815,39 @@ def _normalize(samples, sr, target):
     return samples * (target / np.sqrt(active.mean())) if active.size else samples
 
 
-def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-17.5) -> bytes:
+def _smooth_limit(samples: np.ndarray, sr: int, target_rms_db: float) -> bytes:
+    freqs = np.fft.rfftfreq(samples.size, 1.0 / sr)
+    samples = np.fft.irfft(np.fft.rfft(samples) * np.clip((freqs - 45.0) / 15.0, 0.0, 1.0), n=samples.size)
+    frame = max(1, round(sr * 0.05))
+    starts = np.arange(0, samples.size, frame)
+    levels = np.sqrt(np.add.reduceat(samples ** 2, starts) / np.minimum(frame, samples.size - starts))
+    active = levels[levels > 0.12 * levels.max()]
+    if active.size:
+        gain = min(10.0, (10.0 ** (target_rms_db / 20.0)) / max(float(np.median(active)), 1e-6))
+        samples = samples * gain
+    ceiling = 0.889
+    peak = float(np.max(np.abs(samples)))
+    if peak > ceiling:
+        rel = math.exp(-1.0 / (sr * 0.08))
+        atk = math.exp(-1.0 / (sr * 0.005))
+        env = np.empty(samples.size, dtype=np.float64)
+        mag = np.abs(samples)
+        lvl = 1.0
+        for i in range(samples.size):
+            m = mag[i]
+            bound = ceiling / m if m > ceiling else 1.0
+            lvl = min(bound, 1.0 - (1.0 - lvl) * rel)
+            env[i] = lvl
+        lvl = 1.0
+        for i in range(samples.size - 1, -1, -1):
+            lvl = min(env[i], 1.0 - (1.0 - lvl) * atk)
+            env[i] = lvl
+        samples = samples * env
+    return np.clip(np.rint(samples * 32767.0), -32768, 32767).astype('<i2').tobytes()
+
+
+def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-18.0) -> bytes:
     import librosa
-    from .voice_service import master_pcm
     vocal = np.asarray(rvc_pcm)
     if rvc_sr is None or vocal.ndim != 1 or not vocal.size or not 8000 <= rvc_sr <= 96000:
         raise ValueError('voice:format')
@@ -793,6 +856,12 @@ def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-17
     if vocal.size * 2 + 44 > MAX_AUDIO_BYTES:
         raise ValueError('voice:size')
     vocal = vocal.astype(np.float64) / (32768 if vocal.dtype.kind == 'i' else 1)
+    if np.any(vocal):
+        freqs = np.fft.rfftfreq(vocal.size, 1.0 / rvc_sr)
+        hp = np.clip((freqs - 65.0) / 25.0, 0.0, 1.0)
+        lp = 0.5 * (1.0 + np.cos(np.pi * np.clip((freqs - 9500.0) / 4500.0, 0.0, 1.0))) if rvc_sr > 22000 else 1.0
+        bell = 1.0 - 0.16 * np.exp(-((freqs - 4100.0) / 1100.0) ** 2)
+        vocal = np.fft.irfft(np.fft.rfft(vocal) * (hp * lp * bell), n=vocal.size)
     backing = librosa.resample(np.asarray(inst_mono, dtype=np.float32), orig_sr=inst_sr, target_sr=rvc_sr)
     if inst_shift:
         if backing.size >= rvc_sr // 2:
@@ -800,24 +869,23 @@ def mix_cover(rvc_pcm, rvc_sr, inst_mono, inst_sr, inst_shift, target_rms_db=-17
             backing = librosa.effects.pitch_shift(harm, sr=rvc_sr, n_steps=inst_shift) + perc
         else:
             backing = librosa.effects.pitch_shift(backing, sr=rvc_sr, n_steps=inst_shift)
-    times = np.arange(round(.38 * rvc_sr)) / rvc_sr
-    impulse = np.random.default_rng(42).normal(size=times.size) * np.exp(-times / .065)
+    times = np.arange(round(.40 * rvc_sr)) / rvc_sr
+    impulse = np.random.default_rng(42).normal(size=times.size) * np.exp(-times / .072)
     spectrum = np.fft.rfft(impulse)
-    spectrum[np.fft.rfftfreq(times.size, 1 / rvc_sr) >= 5500] = 0
+    spectrum[np.fft.rfftfreq(times.size, 1 / rvc_sr) >= 4800] = 0
     impulse = np.fft.irfft(spectrum, n=times.size)
-    impulse[times < .015] = 0
+    impulse[times < .018] = 0
     size = 1 << (vocal.size + times.size - 2).bit_length()
     wet = np.fft.irfft(np.fft.rfft(vocal, size) * np.fft.rfft(impulse / np.linalg.norm(impulse), size), n=size)
-    mix = _normalize(.89 * vocal + .11 * wet[:vocal.size], rvc_sr, .14)
+    mix = _normalize(.88 * vocal + .12 * wet[:vocal.size], rvc_sr, .134)
     count = min(mix.size, backing.size)
     if count:
-        mix[:count] += _normalize(backing[:count], rvc_sr, .082)
+        mix[:count] += _normalize(backing[:count], rvc_sr, .080)
     for seconds, view in ((.35, mix), (.65, mix[::-1])):
         count = min(mix.size, round(seconds * rvc_sr))
         view[:count] *= np.linspace(0, 1, count)
-    mix /= max(1., np.max(np.abs(mix)))
     result = io.BytesIO()
     with wave.open(result, 'wb') as output:
         output.setparams((1, 2, rvc_sr, 0, 'NONE', 'not compressed'))
-        output.writeframes(master_pcm((mix * 32767).astype('<i2').tobytes(), target_rms_db, rvc_sr, vocal_reverb=False))
+        output.writeframes(_smooth_limit(mix, rvc_sr, target_rms_db))
     return result.getvalue()

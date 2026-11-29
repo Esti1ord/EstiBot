@@ -614,7 +614,7 @@ def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypat
             assert name == 'local.pth' and os.environ['weight_root'] == str(tmp_path / 'assets/weights')
         def vc_single(self, *args):
             assert Path.cwd() == tmp_path and 'tools' not in sys.modules
-            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.15, 0, 0.15, 0.45)
+            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.12, 0, 1.0, 0.35)
             return 'ok', (48000, np.zeros(4800, dtype='<i2'))
     real_import = builtins.__import__
     def rvc_import(name, *args, **kwargs):
@@ -765,7 +765,7 @@ def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypa
         def get_vc(self, name): assert name == 'roxy.pth'
         def vc_single(self, speaker, path, *params):
             assert sf.info(path).samplerate == 44100 and sf.info(path).channels == 1
-            assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .15, 0, .15, .45)
+            assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .12, 0, 1.0, .35)
             calls.append('convert')
             return 'ok', (48000, np.zeros(48000, dtype='<i2'))
     def fetch(query, *, proxy):
@@ -774,7 +774,7 @@ def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypa
         calls.append('fetch')
         return b'source', 'bili:BV1BZbSzZEGT'
     def mix(samples, rate, backing, source_rate, shift, target):
-        assert (len(samples), rate, backing.shape, source_rate, shift, target) == (48000, 48000, (6 * 44100,), 44100, -5, -17.5)
+        assert (len(samples), rate, backing.shape, source_rate, shift, target) == (48000, 48000, (6 * 44100,), 44100, -5, -18.0)
         calls.append('mix')
         return wav(rate=48000)
     monkeypatch.setattr(song_cover, 'fetch_song_audio', fetch)
@@ -932,7 +932,8 @@ def test_song_query_client_timeout_validation_and_missing_result():
     (130, 150, (12, 0)),
     (235, 390, (6, 6)),
     (345, 420, (0, 0)),
-    (455, 455, (-5, -5)),
+    (445, 660, (0, 0)),
+    (580, 580, (-5, -5)),
 ])
 def test_harmonic_shift_keeps_stems_locked(low, high, expected):
     import numpy as np

@@ -586,7 +586,7 @@ def submit_speak_tool(rt: Any, event: dict[str, Any], args: dict, *, epoch: int)
     if status == 'queued' and not rt.voice_output.explicit_voice_request(rt.onebot.message_to_text(
             event.get('message'), bot_qq=rt.bot_id_for_event(event), include_rich=False)):
         rt._voice_last_spontaneous_at[group_id] = rt.time.monotonic()
-    notes = {"queued": "语音任务已接收，后台合成后自动发送语音；日文语音附中文译文。",
+    notes = {"queued": "语音已入队并将自动发送，无需再发任何接单或等待提示。",
              "busy": "本群上一条语音正在处理，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复合成发送。", "unavailable": "语音当前不可用。"}
     return rt.json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)

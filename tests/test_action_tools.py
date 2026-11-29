@@ -85,7 +85,7 @@ def test_async_job_actual_output_allows_finish(monkeypatch, kind, delivery_mode,
         enabled=delivery_mode != 'without_text_tool', setup=setup)
     assert result['replied'] and len(sent) == 1
     if ending == 'finish':
-        assert len(seen) == 2
+        assert len(seen) == (1 if kind == 'speak' else 2)
     assert not result.get('generation_failed') and not result.get('failure_notice_sent')
 
 
