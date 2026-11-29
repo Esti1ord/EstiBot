@@ -123,7 +123,14 @@ def test_platform_scope(monkeypatch):
         assert (await bridge.fetch_quoted_message('23'))['data']['group_id'] == GROUP
         assert (await bridge.quote_fetcher_for_group(GROUP+1)('23'))['status'] == 'failed'
         assert (await bridge.process_qq_event(event))['ignored'] == 'other_group'
+        assert (await bridge.process_qq_event({'post_type': 'message', 'message_type': 'group', 'group_id': 17,
+            'message': [{'type': 'image', 'data': {'file': 'tgfile:injected'}}]}))['ignored'] == 'invalid_media'
+        with pytest.raises(ValueError, match='invalid_file_id'):
+            await bridge.resolve_group_file_url(17, 'tgfile:injected')
     asyncio.run(run())
+    monkeypatch.setattr(bridge, 'TELEGRAM_RUNTIME', tg.TelegramRuntime(TOKEN, enabled=False))
+    monkeypatch.setattr(bridge, 'TELEGRAM_ENABLED', False)
+    assert not bridge.group_access_enabled(GROUP)
 
 
 @pytest.mark.parametrize('name,handler', [('draw', 'submit_draw_command'), ('speak', 'enqueue_speak_command'),
@@ -185,9 +192,24 @@ def test_delivery(caplog):
 
 
 def test_secrets_and_failures():
-    for secret in (TOKEN, 'https://api.telegram.org/file/bot'+TOKEN+'/photos/1.jpg'):
+    for secret in (
+        TOKEN,
+        'https://api.telegram.org/file/bot'+TOKEN+'/photos/1.jpg',
+        'https://tg-proxy.example.org/bot'+TOKEN+'/getMe',
+    ):
         assert text_utils.contains_authentication_secret(secret)
         assert TOKEN not in text_utils.redact_secrets(secret)
+    valid_buf = io.BytesIO()
+    with wave.open(valid_buf, 'wb') as stream:
+        stream.setparams((1, 2, 16000, 0, 'NONE', ''))
+        stream.writeframes(b'\x00\x00' * 16)
+    zero_rate = bytearray(valid_buf.getvalue())
+    zero_rate[24:28] = (0).to_bytes(4, 'little')
+    one_rate = bytearray(valid_buf.getvalue())
+    one_rate[24:28] = (1).to_bytes(4, 'little')
+    for bad in (b'', bytes(zero_rate), bytes(one_rate)):
+        with pytest.raises(ValueError):
+            tg.wav_to_ogg_opus(bad)
     value = runtime(lambda req: httpx.Response(403, json={'ok': False, 'error_code': 403, 'description': TOKEN+' secret chat'}))
     _, event = value.normalize_update(update(photo=[{'file_id': 'image123'}]))
     assert 'tgfile:image123' in str(event) and TOKEN not in str(event)

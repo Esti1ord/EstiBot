@@ -261,13 +261,11 @@ async def generate_direct_agent_reply(rt: Any,
                     or rt._reply_trace_epochs.get(group_id, 0) != understanding_epoch):
                 return '{"status":"unavailable"}'
             if name in rt.action_tools.NAMES:
-                if name == 'sing_song':
-                    return await rt.execute_group_action_tool(event, name, args, targets=targets, outputs=action_outputs,
-                        epoch=understanding_epoch, accept_meme_text=accept)
                 if name == 'send_meme' and not any(item['meme_id'] == args.get('meme_id') for item in meme_items):
                     return '{"status":"unavailable"}'
                 return await rt.execute_group_action_tool(event, name, args, targets=targets,
-                    outputs=action_outputs, epoch=understanding_epoch, **({'accept_meme_text': accept} if name == 'send_meme' else {}))
+                    outputs=action_outputs, epoch=understanding_epoch,
+                    **({'accept_meme_text': accept} if name in {'send_meme', 'sing_song'} else {}))
             submit = rt.submit_draw_tool if name == "draw" else rt.submit_speak_tool
             if name == "draw" and rt.answer_agent.valid_arguments(args, rt.answer_agent.DRAW_TOOL) and "reference_images" in args:
                 if not await hydrate_images(args["reference_images"]) or queued_intent.get("_trigger_recalled"):

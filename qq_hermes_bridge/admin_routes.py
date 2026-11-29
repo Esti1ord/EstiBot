@@ -344,7 +344,7 @@ def build_admin_state(rt: Any, group_id: int | None = None) -> dict[str, Any]:
         },
         "text_send_tool": {"enabled": rt.TEXT_SEND_TOOL_ENABLED,
                            "selected_group_enabled": rt.TEXT_SEND_TOOL_ENABLED and rt.group_access_enabled(selected_group_id),
-                           "max_text_messages_per_turn": 2},
+                           "max_text_messages_per_turn": 3 if rt.CONVERSATION_CANDIDATE_STAGE == "context" else 2},
         "direct_answer_agent": {"enabled": rt.DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": rt.DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": rt.DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": rt.direct_max_output_chars(),
                                 "max_output_tokens": rt.DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": rt.DIRECT_REASONING_EFFORT},

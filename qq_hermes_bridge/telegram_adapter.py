@@ -78,12 +78,18 @@ def wav_to_ogg_opus(wav_bytes: bytes) -> bytes:
     import numpy as np
     import soundfile
 
+    if not wav_bytes or len(wav_bytes) > 16 * 1024 * 1024:
+        raise ValueError('wav_size')
     with wave.open(io.BytesIO(wav_bytes), 'rb') as source:
-        if source.getsampwidth() != 2:
-            raise ValueError('expected 16-bit PCM')
-        rate = source.getframerate()
-        samples = np.frombuffer(source.readframes(source.getnframes()), dtype='<i2').astype(np.float32)
-        samples = samples.reshape(-1, source.getnchannels()).mean(axis=1) / 32768.0
+        channels, width = source.getnchannels(), source.getsampwidth()
+        rate, nframes = source.getframerate(), source.getnframes()
+        if width != 2 or channels not in {1, 2} or not 8000 <= rate <= 96000 or not 0 < nframes <= rate * 60:
+            raise ValueError('invalid_wav_format')
+        pcm = source.readframes(nframes)
+        if len(pcm) != nframes * channels * 2:
+            raise ValueError('truncated_wav')
+        samples = np.frombuffer(pcm, dtype='<i2').astype(np.float32)
+        samples = samples.reshape(-1, channels).mean(axis=1) / 32768.0
     if rate not in {8000, 12000, 16000, 24000, 48000}:
         positions = np.arange(round(len(samples) * 48000 / rate)) * rate / 48000
         samples = np.interp(positions, np.arange(len(samples)), samples).astype(np.float32)
@@ -103,8 +109,16 @@ def _text(value):
 
 
 def _omit_bot_request(record):
-    return not (isinstance(record.args, tuple) and any(isinstance(arg, httpx.URL) and
-                re.search(r'/(?:file/)?bot\d+:', arg.path) for arg in record.args))
+    if isinstance(record.args, tuple) and any(
+        (isinstance(arg, httpx.URL) and re.search(r'/(?:file/)?bot\d+:', arg.path))
+        or (isinstance(arg, (str, bytes)) and re.search(r'/(?:file/)?bot\d+:', arg.decode('latin1') if isinstance(arg, bytes) else arg))
+        for arg in record.args
+    ):
+        return False
+    with suppress(Exception):
+        if re.search(r'/(?:file/)?bot\d+:', record.getMessage()):
+            return False
+    return True
 
 
 def _chunks(text):
@@ -167,9 +181,12 @@ class TelegramRuntime:
     def _entities(self, group, text, entities):
         raw = text.encode('utf-16-le')
         cursor = 0
-        for entity in sorted(entities, key=lambda item: item['offset']):
-            start = entity['offset'] * 2
-            end = start + entity['length'] * 2
+        for entity in sorted(entities, key=lambda item: item.get('offset', 0)):
+            offset, length = entity.get('offset', -1), entity.get('length', 0)
+            if offset < 0 or length <= 0:
+                continue
+            start = offset * 2
+            end = start + length * 2
             if start < cursor or end > len(raw):
                 continue
             visible = raw[start:end].decode('utf-16-le')
@@ -214,7 +231,7 @@ class TelegramRuntime:
         if photo:
             selected = max((item for item in photo if item.get('file_size', 0) <= self.max_image_bytes),
                            key=lambda item: (item.get('width', 0) * item.get('height', 0), item.get('file_size', 0)),
-                           default=photo[-1])
+                           default=min(photo, key=lambda item: item.get('file_size') or 0))
             yield {'type': 'image', 'data': {'file': 'tgfile:' + selected['file_id'], 'sub_type': 0}}
         elif sticker:
             image = (sticker.get('thumbnail') or sticker.get('thumb')) if (
@@ -299,7 +316,8 @@ class TelegramRuntime:
 
     def _http(self):
         if self.client is None:
-            logging.getLogger('httpx').addFilter(_omit_bot_request)
+            for logger_name in ('httpx', 'httpcore'):
+                logging.getLogger(logger_name).addFilter(_omit_bot_request)
             self.client = httpx.AsyncClient(proxy=self.proxy, transport=self.transport, trust_env=False)
         return self.client
 
@@ -348,7 +366,7 @@ class TelegramRuntime:
         receipt = None
         try:
             for kind, file, sticker in attachments:
-                if not file.startswith('base64://'):
+                if not file.startswith('base64://') or len(file) > 24 * 1024 * 1024:
                     raise TelegramError('unsupported_attachment')
                 raw = base64.b64decode(file[9:], validate=True)
                 if kind == 'record':
@@ -373,7 +391,7 @@ class TelegramRuntime:
             return {'status': 'ok', 'retcode': 0, 'data': {'message_id': int(receipt['message_id'])}}
         except TelegramError as exc:
             return {'status': 'failed', 'retcode': exc.code, 'status_code': exc.status, 'error': str(exc)}
-        except (ValueError, RuntimeError, wave.Error, EOFError):
+        except (ValueError, ArithmeticError, RuntimeError, wave.Error, EOFError):
             return {'status': 'failed', 'retcode': 1, 'status_code': 0, 'error': 'invalid_media'}
 
     async def download_tgfile(self, file_id: str, *, max_bytes: int, timeout: float) -> tuple[bytes, str]:

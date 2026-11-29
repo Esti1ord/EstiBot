@@ -82,7 +82,7 @@ def test_actual_runtime_sends_one_busy_notice_and_finishes(monkeypatch, tool):
 
 def test_pending_voice_does_not_advertise_finish_before_actual_output():
     row, _, requests = run('voice_default_chinese', [
-        turn(calls=[('speak', {'text': '晚安。'})]), turn('合成中，稍后发出。')])
+        turn(calls=[('speak', {'text': '晚安。', 'end_turn': False})]), turn('顺带附上文字说明。')])
     assert row['machine_pass'] and not row['external']
     assert 'finish_reply' not in {t['function']['name'] for t in requests[-1][1]}
 

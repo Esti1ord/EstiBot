@@ -1,4 +1,5 @@
 """Model-selected replacements for group commands; no transport or global authority."""
+import asyncio
 from dataclasses import dataclass, field
 import json
 
@@ -79,7 +80,6 @@ async def submit_media(event, args, *, name, epoch, outputs, submit, send_notice
         outputs.external.append(marker)
         if name == 'speak' and result['status'] == 'queued':
             outputs.speak_queued = True
-        import asyncio
         await asyncio.sleep(0)
     elif result['status'] in {'busy', 'unavailable'}:
         result['notification'] = await send_notice(action_event,

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from copy import deepcopy
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 import json
 import re
 import time
@@ -734,7 +734,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     raise ValueError("text_protocol")
                 if name == "finish_reply":
                     if not ((text_turn is not None and text_turn.has_output)
-                            or (action_outputs is not None and (action_outputs.has_output or action_outputs.speak_queued))):
+                            or (action_outputs is not None and action_outputs.has_output)):
                         raise ValueError("text_finish_before_send")
                     if text_turn is not None:
                         text_turn.closed = True
@@ -744,7 +744,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     raise ValueError("text_plan_required")
                 base = controller.plan.delivery if controller.plan else delivery or targets.default_delivery()
                 bubbles = text_sending.extract_bubbles(args, plan_optional=direct_text)
-                if len(bubbles) > text_turn.limit - text_turn.sent_count:
+                if len(bubbles) > text_turn.limit - text_turn.sent_count - bool(reads_after_send):
                     raise ValueError("text_protocol")
                 outgoing_batch = []
                 seen_text = set()
@@ -1227,7 +1227,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         else:
                             # Images need both bounded acquisition and inference.
                             # Keep the shared turn deadline and final-answer reserve.
-                            tool_timeout = min(55 if name == "sing_song" else 45 if name == "open_images" else 22, max(5, remaining - 6))
+                            tool_timeout = min(62 if name == "sing_song" else 45 if name == "open_images" else 22, max(5, remaining - 8))
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
                             if name in {'send_meme', 'sing_song', 'speak'}:
                                 parsed = json.loads(observation)

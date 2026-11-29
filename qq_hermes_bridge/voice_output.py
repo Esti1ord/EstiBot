@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 from contextvars import ContextVar
 import io
 import re
-import time
 import unicodedata
 from urllib.parse import urlsplit
 import wave
@@ -40,14 +39,6 @@ Script = tuple[tuple[str, str], ...]
 
 def explicit_voice_request(text: str) -> bool:
     return bool(re.search(r'语音|用声音|开口说|念一下|读一下|说两句|讲两句|来段台词|日语说|日文说|/speak\b', text, re.I))
-
-
-def public_song(item: object) -> dict | None:
-    keys = ('song_id', 'title', 'language', 'style')
-    if (not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key].strip() for key in keys)
-            or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', item['song_id'])):
-        return None
-    return {key: item[key] for key in keys}
 
 
 def parse_script(value: object) -> Script:
@@ -154,42 +145,15 @@ class Client:
         self.transport = transport
         self.busy = False
         self._gpu_lock = asyncio.Lock()
-        self._songs_cache: tuple[float, list[dict]] | None = None
 
-    async def list_songs(self) -> list[dict]:
-        if not self.settings.enabled:
-            return []
-        if self._songs_cache and time.monotonic() < self._songs_cache[0]:
-            return self._songs_cache[1]
-        try:
-            async with httpx.AsyncClient(timeout=min(2.5, self.settings.timeout), trust_env=False, transport=self.transport) as client:
-                response = await client.get(self.settings.url + '/songs')
-                response.raise_for_status()
-                items = response.json()['songs']
-                if not isinstance(items, list):
-                    raise ValueError('voice:catalog')
-                songs = [meta for item in items if (meta := public_song(item)) is not None]
-                ttl = 30
-        except (httpx.HTTPError, ValueError, TypeError, KeyError):
-            songs, ttl = [], 5
-        self._songs_cache = time.monotonic() + ttl, songs
-        return songs
-
-    async def sing(self, query_or_id: str, *, by_query: bool = False, available=None) -> Audio:
-        if by_query:
-            return await self.sing_query(query_or_id, available=available)
-        if not isinstance(query_or_id, str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,40}', query_or_id):
-            return Audio('input')
-        if not self.settings.enabled:
-            return Audio('unavailable')
-        return await self._request('/sing', {'song_id': query_or_id}, available)
-
-    async def sing_query(self, query: str, *, available=None) -> Audio:
+    async def sing(self, query: str, *, available=None) -> Audio:
         if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100:
             return Audio('input')
         if not self.settings.enabled:
             return Audio('unavailable')
         return await self._request('/sing', {'query': query.strip()}, available)
+
+    sing_query = sing
 
     async def synthesize(self, script: Script, *, available=None) -> Audio:
         if not parse_script(script_payload(script)):
@@ -206,7 +170,7 @@ class Client:
     async def _stream_audio(self, path, payload) -> Audio:
         self.busy = True
         try:
-            timeout = max(self.settings.timeout, 55.0) if path == '/sing' and 'query' in payload else self.settings.timeout
+            timeout = max(self.settings.timeout, 48.0) if path == '/sing' else self.settings.timeout
             async with asyncio.timeout(timeout):
                 async with httpx.AsyncClient(timeout=timeout, trust_env=False,
                                              transport=self.transport, follow_redirects=False) as client:

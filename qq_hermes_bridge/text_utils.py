@@ -44,7 +44,7 @@ TEXT_REDACTION_PATTERNS = (
     re.compile(r"(?i)\b(cookie|set-cookie)\s*[:=]\s*[^\s]+"),
     re.compile(r"(?i)\b(access[_-]?token|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*[^\s&]+"),
     re.compile(r"(?i)\b(qr|qrcode)\s*[:=]\s*[^\s]+"),
-    re.compile(r"(?i)https?://api\.telegram\.org/(?:file/)?bot[^\s/'\"<>]+"),
+    re.compile(r"(?i)https?://[^\s/'\"<>]+/(?:file/)?bot\d{5,20}:[A-Za-z0-9_-]+"),
     re.compile(r"(?i)https?://\S*(?:qr|qrcode|login|token|cookie|ticket)\S*"),
     re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"),
 )

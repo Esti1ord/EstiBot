@@ -143,7 +143,7 @@ def test_controller_group_accepts_tool_and_chinese_command_without_translation(m
     if command:
         event['message'] = [{'type': 'text', 'data': {'text': '/speak 打个招呼'}}]
     responses = iter([turn(ZH, calls=[('choose_delivery', {'output_mode': 'voice', 'voice_script': [{'text': ZH}]})])]
-        if command else [submit(), turn(calls=[('speak', {'text': ZH})]), turn('好呀。')])
+        if command else [submit(), turn(calls=[('speak', {'text': ZH})])])
     seen, sent = [], []
     async def complete(messages, tools, **kwargs):
         seen.append({s['function']['name'] for s in tools})
@@ -167,7 +167,7 @@ def test_controller_group_accepts_tool_and_chinese_command_without_translation(m
             prompt = bridge.build_prompt(event, '用声音打个招呼')
             assert prompt.view_refs
             result, _ = await bridge.generate_direct_agent_reply(prompt, GROUP, event, {}, '用声音打个招呼')
-            assert result['ok'] and result['reply'] == '好呀。'
+            assert result['ok'] and result['reply'] == ''
         task = bridge.SPEAK_QUEUE.for_group(GROUP).task
         if task: await task
         await bridge.SPEAK_QUEUE.close()

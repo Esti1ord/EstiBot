@@ -19,7 +19,7 @@ import wave
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from .voice_output import Audio, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, parse_script, public_song, script_payload, validate_wav
+from .voice_output import Audio, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, parse_script, script_payload, validate_wav
 
 
 def amplify_pcm(pcm: bytes, gain_db: float, sample_rate: int = 32000) -> bytes:
@@ -62,7 +62,7 @@ def amplify_pcm(pcm: bytes, gain_db: float, sample_rate: int = 32000) -> bytes:
     return output.tobytes()
 
 
-def master_pcm(pcm: bytes, target_rms_db: float, sample_rate: int = 32000, *, vocal_reverb: bool = False) -> bytes:
+def master_pcm(pcm: bytes, target_rms_db: float, sample_rate: int = 32000) -> bytes:
     if not pcm:
         return pcm
     import numpy as np
@@ -70,17 +70,6 @@ def master_pcm(pcm: bytes, target_rms_db: float, sample_rate: int = 32000, *, vo
     samples = np.frombuffer(pcm, dtype='<i2').astype(np.float64) / 32768
     frequencies = np.fft.rfftfreq(samples.size, 1 / sample_rate)
     samples = np.fft.irfft(np.fft.rfft(samples) * np.clip((frequencies - 50) / 15, 0, 1), n=samples.size)
-    if vocal_reverb:
-        times = np.arange(round(0.42 * sample_rate)) / sample_rate
-        impulse = np.random.default_rng(42).normal(size=times.size) * np.exp(-times / 0.11)
-        spectrum = np.fft.rfft(impulse)
-        spectrum[np.fft.rfftfreq(times.size, 1 / sample_rate) > 5500] = 0
-        impulse = np.fft.irfft(spectrum, n=times.size)
-        impulse[times < 0.018] = 0
-        impulse /= np.linalg.norm(impulse)
-        size = 1 << (samples.size + times.size - 2).bit_length()
-        wet = np.fft.irfft(np.fft.rfft(samples, size) * np.fft.rfft(impulse, size), n=size)
-        samples = 0.88 * samples + 0.12 * wet[:samples.size]
     frame = max(1, round(sample_rate * 0.05))
     starts = np.arange(0, samples.size, frame)
     levels = np.sqrt(np.add.reduceat(samples ** 2, starts) / np.minimum(frame, samples.size - starts))
@@ -101,8 +90,8 @@ class SingleFlight:
         try:
             return validate_wav(fn(arg))
         except ValueError as error:
-            return Audio({"voice:size": "size", "voice:duration": "duration", "voice:not_found": "not_found",
-                          "voice:song": "not_found"}.get(str(error), "failed"))
+            return Audio({"voice:size": "size", "voice:duration": "duration",
+                          "voice:not_found": "not_found"}.get(str(error), "failed"))
         except Exception:
             return Audio("failed")
 
@@ -246,42 +235,23 @@ def load_engine(config_path):
     return synthesize
 
 
-def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | None]:
+def load_singing(config: dict) -> Callable[[str], bytes] | None:
     settings = config.get('singing')
-    if not settings:
-        return [], None
+    if not settings or not (settings.get('separator_model') and settings.get('separator_config')):
+        return None
     root = Path(settings['rvc_root']).resolve(strict=True)
-    directory = Path(settings['songs_dir']).resolve() if settings.get('songs_dir') else None
     index = Path(settings['index_path']).resolve(strict=True)
     model_name = settings['model_name']
+    model_path = Path(settings['separator_model']).resolve(strict=True)
+    config_path = Path(settings['separator_config']).resolve(strict=True)
     index_rate, protect = float(settings.get('index_rate', 0.12)), float(settings.get('protect', 0.35))
     rms_mix_rate = float(settings.get('rms_mix_rate', 1.0))
-    target = float(settings.get('sing_rms_db', settings.get('target_rms_db', -18.0)))
+    target = float(settings.get('sing_rms_db', -18.0))
+    clip_seconds = float(settings.get('clip_seconds', 35))
     if not (0 <= index_rate <= 1 and 0 <= protect <= 1 and 0 <= rms_mix_rate <= 1 and -36 <= target <= -6):
         raise ValueError('voice:singing')
-
-    def asset(name):
-        if not isinstance(name, str) or not name:
-            raise ValueError('voice:catalog')
-        path = (directory / name).resolve(strict=True)
-        if not path.is_relative_to(directory) or not path.is_file():
-            raise ValueError('voice:catalog')
-        return path
-
-    catalog, tracks = [], {}
-    catalog_path = directory / 'catalog.json' if directory else None
-    entries = json.loads(catalog_path.read_bytes()) if catalog_path and catalog_path.exists() else []
-    if not isinstance(entries, list):
-        raise ValueError('voice:catalog')
-    for item in entries:
-        meta = public_song(item)
-        if not meta or meta['song_id'] in tracks:
-            raise ValueError('voice:catalog')
-        pitch = item.get('pitch_shift')
-        if pitch is not None and type(pitch) is not int:
-            raise ValueError('voice:catalog')
-        tracks[meta['song_id']] = (asset(item.get('vocal_file')), asset(item['inst_file']) if item.get('inst_file') is not None else None, pitch or 0)
-        catalog.append(meta)
+    if not 1 <= clip_seconds <= MAX_AUDIO_SECONDS - 2:
+        raise ValueError('voice:clip_seconds')
 
     os.environ.setdefault('TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD', '1')
     os.environ.setdefault('RVC_CUDA_GRAPH', '0')
@@ -312,18 +282,11 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
             os.chdir(cwd)
 
     from . import song_cover
-    separator = None
-    live = settings.get('separator_model') and settings.get('separator_config')
-    if live:
-        model_path = Path(settings['separator_model']).resolve(strict=True)
-        config_path = Path(settings['separator_config']).resolve(strict=True)
-        cache = song_cover.SongCache(settings.get('cache_dir', root.parent / 'song-cache'), settings.get('cache_limit', 40))
-        clip_seconds = float(settings.get('clip_seconds', 35))
-        if not 1 <= clip_seconds <= MAX_AUDIO_SECONDS - 2:
-            raise ValueError('voice:clip_seconds')
+    cache = song_cover.SongCache(settings.get('cache_dir', root.parent / 'song-cache'), settings.get('cache_limit', 40))
     with rvc_context():
         from configs.config import Config
         from infer.vc.modules import VC
+        from pymss import MSSeparator
         vc = VC(Config())
         vc.get_vc(model_name)
         pipe = getattr(vc, 'pipeline', None)
@@ -334,7 +297,7 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
             if not hasattr(pipe, 'model_rmvpe'):
                 pipe.model_rmvpe = _RMVPE(f"{os.environ['rmvpe_root']}/rmvpe.pt", is_half=pipe.is_half, device=pipe.device)
 
-            def _singing_get_f0(x, p_len, f0_up_key, f0_method):
+            def _singing_get_f0(x, _p_len, f0_up_key, _f0_method):
                 f0_min, f0_max = 50.0, 1100.0
                 mel_min = 1127.0 * _np.log(1.0 + f0_min / 700.0)
                 mel_max = 1127.0 * _np.log(1.0 + f0_max / 700.0)
@@ -358,106 +321,68 @@ def load_singing(config: dict) -> tuple[list[dict], Callable[[str], bytes] | Non
                 return _np.rint(mel).astype(_np.int32), f0bak
 
             pipe.get_f0 = _singing_get_f0
-        if live:
-            from pymss import MSSeparator
-            separator = MSSeparator(model_type='bs_roformer', model_path=str(model_path), config_path=str(config_path),
-                                    device='cuda', logger=logging.Logger('song-separator', logging.CRITICAL + 1),
-                                    inference_params=dict(use_amp=True, chunk_size=352800, overlap_size=88200))
+        separator = MSSeparator(model_type='bs_roformer', model_path=str(model_path), config_path=str(config_path),
+                                device='cuda', logger=logging.Logger('song-separator', logging.CRITICAL + 1),
+                                inference_params=dict(use_amp=True, chunk_size=352800, overlap_size=88200))
 
-    def live_cover(query):
-        cached = cache.get_by_query(query)
-        if cached is not None:
-            return cached
-        import numpy as np
-        import soundfile as sf
-        import torch
-        for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=2):
-            cached = cache.get_by_track(track_key)
+    def sing(query: str) -> bytes:
+        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 100:
+            raise ValueError('voice:not_found')
+        query = query.strip()
+        with open(os.devnull, 'w', encoding='utf-8') as sink, redirect_stdout(sink), redirect_stderr(sink):
+            cached = cache.get_by_query(query)
             if cached is not None:
-                cache.bind(query, track_key)
                 return cached
-            try:
-                clip = song_cover.decode_and_select_chorus(raw, clip_seconds=clip_seconds)
-            except ValueError:
-                continue
-            with rvc_context():
-                try:
-                    stems = separator.separate(clip, pbar=False)
-                finally:
-                    torch.cuda.empty_cache()
-            stems = {name.lower(): samples for name, samples in stems.items()}
-            vocal, backing = (stems[name].mean(axis=1) for name in ('vocals', 'instrumental'))
-            if not song_cover.has_lead_vocals(vocal, backing, 44100):
-                continue
-            gate = song_cover.vocal_gate_envelope(vocal, 44100)
-            vocal_clean = (vocal * gate).astype(np.float32)
-            rmvpe_model = getattr(getattr(vc, 'pipeline', None), 'model_rmvpe', None)
-            if rmvpe_model is not None:
-                import librosa
-                v16 = librosa.resample(vocal_clean, orig_sr=44100, target_sr=16000)
-                with rvc_context():
-                    f0_vals = rmvpe_model.infer_from_audio(v16, thred=0.05)
-                shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100, f0_values=f0_vals)
-            else:
-                shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100)
-            with tempfile.TemporaryDirectory() as temp:
-                path = str(Path(temp) / 'vocal.wav')
-                sf.write(path, vocal_clean, 44100)
-                with rvc_context():
-                    _, (rate, samples) = vc.vc_single(0, path, shift, 'rmvpe', str(index) if index_rate > 0 else '',
-                                                      index_rate, 0, rms_mix_rate, protect)
-            if rate != 48000:
-                raise ValueError('voice:format')
-            samples = song_cover.shape_converted_vocal(samples, rate, vocal_clean, 44100, gate)
-            data = song_cover.mix_cover(samples, rate, backing, 44100, backing_shift, target)
-            cache.put(query, track_key, data)
-            return data
-        raise ValueError('voice:not_found')
-
-    def sing(song_id: str) -> bytes:
-        if song_id not in tracks:
-            if separator is not None and isinstance(song_id, str) and 1 <= len(song_id.strip()) <= 100:
-                with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
-                    return live_cover(song_id.strip())
-            raise ValueError('voice:song')
-        import numpy as np
-        vocal, accompaniment, pitch = tracks[song_id]
-        with rvc_context():
-            _, (rate, samples) = vc.vc_single(0, str(vocal), pitch, 'rmvpe', str(index) if index_rate > 0 else '',
-                                              index_rate, 0, rms_mix_rate, protect)
-        if rate is None or samples is None or not 8000 <= rate <= 96000:
-            raise ValueError('voice:format')
-        samples = np.asarray(samples)
-        if samples.ndim != 1 or not samples.size:
-            raise ValueError('voice:format')
-        if samples.size * 2 + 44 > MAX_AUDIO_BYTES:
-            raise ValueError('voice:size')
-        if samples.size > rate * MAX_AUDIO_SECONDS:
-            raise ValueError('voice:duration')
-        if samples.dtype.kind == 'f':
-            samples = samples * 32768
-        if accompaniment:
+            import numpy as np
             import soundfile as sf
-            with sf.SoundFile(accompaniment) as source:
-                inst_rate = source.samplerate
-                backing = source.read(math.ceil(samples.size * inst_rate / rate), always_2d=True).mean(axis=1)
-            if inst_rate != rate and backing.size:
-                length = min(samples.size, math.ceil(backing.size * rate / inst_rate))
-                backing = np.interp(np.arange(length) * inst_rate / rate, np.arange(backing.size), backing)
-            samples = samples.astype(np.float64)
-            samples[:backing.size] += backing * (32768 * 10 ** (-4.5 / 20))
-            samples /= max(1, np.max(np.abs(samples)) / 32767)
-        pcm = master_pcm(np.clip(samples, -32768, 32767).astype('<i2').tobytes(), target, rate, vocal_reverb=not accompaniment)
-        result = io.BytesIO()
-        with wave.open(result, 'wb') as wav:
-            wav.setparams((1, 2, rate, 0, 'NONE', 'not compressed'))
-            wav.writeframes(pcm)
-        return result.getvalue()
+            import torch
+            for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=2):
+                cached = cache.get_by_track(track_key)
+                if cached is not None:
+                    cache.bind(query, track_key)
+                    return cached
+                try:
+                    clip = song_cover.decode_and_select_chorus(raw, clip_seconds=clip_seconds)
+                except ValueError:
+                    continue
+                with rvc_context():
+                    try:
+                        stems = separator.separate(clip, pbar=False)
+                    finally:
+                        torch.cuda.empty_cache()
+                stems = {name.lower(): samples for name, samples in stems.items()}
+                vocal, backing = (stems[name].mean(axis=1) for name in ('vocals', 'instrumental'))
+                if not song_cover.has_lead_vocals(vocal, backing, 44100):
+                    continue
+                gate = song_cover.vocal_gate_envelope(vocal, 44100)
+                vocal_clean = (vocal * gate).astype(np.float32)
+                rmvpe_model = getattr(getattr(vc, 'pipeline', None), 'model_rmvpe', None)
+                if rmvpe_model is not None:
+                    import librosa
+                    v16 = librosa.resample(vocal_clean, orig_sr=44100, target_sr=16000)
+                    with rvc_context():
+                        f0_vals = rmvpe_model.infer_from_audio(v16, thred=0.05)
+                    shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100, f0_values=f0_vals)
+                else:
+                    shift, backing_shift = song_cover.compute_harmonic_shifts(vocal_clean, 44100)
+                with tempfile.TemporaryDirectory() as temp:
+                    path = str(Path(temp) / 'vocal.wav')
+                    sf.write(path, vocal_clean, 44100)
+                    with rvc_context():
+                        _, (rate, samples) = vc.vc_single(0, path, shift, 'rmvpe', str(index) if index_rate > 0 else '',
+                                                          index_rate, 0, rms_mix_rate, protect)
+                if rate != 48000:
+                    raise ValueError('voice:format')
+                samples = song_cover.shape_converted_vocal(samples, rate, vocal_clean, 44100, gate)
+                data = song_cover.mix_cover(samples, rate, backing, 44100, backing_shift, target)
+                cache.put(query, track_key, data)
+                return data
+            raise ValueError('voice:not_found')
 
-    return catalog, sing
+    return sing
 
 
-def create_app(synthesize=None, *, songs=(), sing=None):
+def create_app(synthesize=None, *, sing=None):
     @asynccontextmanager
     async def lifespan(app):
         if synthesize is None:
@@ -466,7 +391,7 @@ def create_app(synthesize=None, *, songs=(), sing=None):
                 function = load_engine(path)
                 config = json.loads(path.read_text(encoding='utf-8'))
                 if config.get('singing'):
-                    app.state.songs, app.state.sing = load_singing(config)
+                    app.state.sing = load_singing(config)
             app.state.worker = SingleFlight(function)
             warmup = await app.state.worker.run((("zh", "你好。今天也请多关照。"),))
             if warmup.status != "ok":
@@ -474,7 +399,7 @@ def create_app(synthesize=None, *, songs=(), sing=None):
         yield
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    app.state.songs, app.state.sing = songs, sing
+    app.state.sing = sing
     if synthesize is not None:
         app.state.worker = SingleFlight(synthesize)
 
@@ -505,10 +430,6 @@ def create_app(synthesize=None, *, songs=(), sing=None):
             return JSONResponse({"status": result.status}, status_code=503 if result.status == "busy" else 502)
         return Response(result.data, media_type="audio/wav")
 
-    @app.get('/songs')
-    async def catalog():
-        return {'songs': list(app.state.songs)}
-
     @app.post('/sing')
     async def singing(request: Request):
         if app.state.sing is None:
@@ -520,13 +441,10 @@ def create_app(synthesize=None, *, songs=(), sing=None):
             payload.extend(chunk)
         try:
             data = json.loads(payload)
-            if isinstance(data, dict) and set(data) == {'query'} and isinstance(data['query'], str) and 1 <= len(data['query'].strip()) <= 100:
-                value = data['query'].strip()
-            elif (isinstance(data, dict) and set(data) == {'song_id'} and isinstance(data['song_id'], str)
-                  and any(item['song_id'] == data['song_id'] for item in app.state.songs)):
-                value = data['song_id']
-            else:
+            if not (isinstance(data, dict) and set(data) == {'query'} and isinstance(data['query'], str)
+                    and 1 <= len(data['query'].strip()) <= 100):
                 raise ValueError()
+            value = data['query'].strip()
         except (ValueError, UnicodeError):
             return JSONResponse({'status': 'input'}, status_code=400)
         result = await app.state.worker.run_call(app.state.sing, value)

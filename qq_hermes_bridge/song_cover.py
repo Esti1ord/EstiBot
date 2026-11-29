@@ -6,12 +6,14 @@ import hashlib
 import html
 import http.cookiejar
 import io
+import ipaddress
 import json
 import logging
 import math
 import os
 from pathlib import Path
 import re
+import socket
 import tempfile
 import threading
 import time
@@ -75,6 +77,38 @@ _QUALITY_RE = re.compile(r'无损|hi-?res|flac|纯享|音频可视化|official|�
 _BILI_LOCK = threading.Lock()
 _BILI_JAR: http.cookiejar.CookieJar | None = None
 _BILI_READY_AT = 0.0
+_ALLOWED_REDIRECT_SUFFIXES = (
+    'music.163.com', '.music.126.net', '.163.com',
+    'bilibili.com', '.bilibili.com', '.bilivideo.com', '.hdslb.com',
+)
+
+
+def _is_public_host(host: str, port: int) -> bool:
+    try:
+        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    return bool(infos) and all(ipaddress.ip_address(info[4][0]).is_global for info in infos)
+
+
+class _SafeRedirectHandler(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        hops = getattr(req, '_safe_redirects', 0) + 1
+        if hops > 4:
+            raise ValueError('redirect_limit')
+        target = parse.urljoin(req.full_url, newurl)
+        parsed = parse.urlsplit(target)
+        host = (parsed.hostname or '').lower()
+        port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        if (parsed.scheme not in {'http', 'https'} or parsed.username or parsed.password
+                or not any(host == suffix or (suffix.startswith('.') and host.endswith(suffix))
+                           for suffix in _ALLOWED_REDIRECT_SUFFIXES)
+                or not _is_public_host(host, port)):
+            raise ValueError('unsafe_redirect')
+        redirected = super().redirect_request(req, fp, code, msg, headers, target)
+        if redirected is not None:
+            redirected._safe_redirects = hops
+        return redirected
 
 
 def _norm(value: str) -> str:
@@ -96,6 +130,7 @@ def _key(value: str) -> str:
 
 class SongCache:
     def __init__(self, cache_dir, limit=40):
+        self._lock = threading.Lock()
         self.directory = Path(cache_dir).resolve()
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.directory.chmod(0o700)
@@ -104,7 +139,18 @@ class SongCache:
             raise ValueError('voice:cache_limit')
         index = self.directory / 'index.json'
         self.entries = json.loads(index.read_bytes()) if index.exists() else {}
+        scrubbed = False
+        for key, entry in self.entries.items():
+            entry.setdefault('key', key)
+            if 'track_key' in entry:
+                entry.pop('track_key', None)
+                scrubbed = True
+            if len(entry.get('queries', ())) > 64:
+                entry['queries'] = entry['queries'][-64:]
+                scrubbed = True
         self._trim()
+        if scrubbed:
+            self._save()
         for wav_path in self.directory.glob('*.wav'):
             if re.fullmatch(r'[0-9a-f]{24}', wav_path.stem) and wav_path.stem not in self.entries:
                 wav_path.unlink()
@@ -121,15 +167,7 @@ class SongCache:
     def _save(self):
         self._write('index.json', json.dumps(self.entries).encode())
 
-    def get_by_query(self, query):
-        key = _key(query)
-        for entry in self.entries.values():
-            if key in entry['queries']:
-                return self.get_by_track(entry['track_key'])
-        return None
-
-    def get_by_track(self, track_key):
-        key = _key(track_key)
+    def _get_by_hash_unlocked(self, key: str):
         entry = self.entries.get(key)
         if entry is None:
             return None
@@ -143,22 +181,43 @@ class SongCache:
         self._save()
         return data
 
-    def bind(self, query, track_key):
+    def _bind_unlocked(self, query: str, key: str):
         alias = _key(query)
         for entry in self.entries.values():
             if alias in entry['queries']:
                 entry['queries'].remove(alias)
-        self.entries[_key(track_key)]['queries'].append(alias)
+        queries = self.entries[key]['queries']
+        queries.append(alias)
+        if len(queries) > 64:
+            del queries[:-64]
         self._save()
+
+    def get_by_query(self, query):
+        key = _key(query)
+        with self._lock:
+            for entry_key, entry in list(self.entries.items()):
+                if key in entry['queries']:
+                    return self._get_by_hash_unlocked(entry.get('key') or entry_key)
+            return None
+
+    def get_by_track(self, track_key):
+        with self._lock:
+            return self._get_by_hash_unlocked(_key(track_key))
+
+    def bind(self, query, track_key):
+        with self._lock:
+            self._bind_unlocked(query, _key(track_key))
 
     def put(self, query, track_key, wav_bytes):
         key = _key(track_key)
         name = key + '.wav'
-        self._write(name, wav_bytes)
-        entry = self.entries.setdefault(key, dict(key=key, track_key=track_key, file=name, queries=[], uses=0))
-        entry.update(last_used=time.time(), uses=entry['uses'] + 1)
-        self.bind(query, track_key)
-        self._trim()
+        with self._lock:
+            self._write(name, wav_bytes)
+            entry = self.entries.setdefault(key, dict(key=key, file=name, queries=[], uses=0))
+            entry.pop('track_key', None)
+            entry.update(last_used=time.time(), uses=entry['uses'] + 1)
+            self._bind_unlocked(query, key)
+            self._trim()
 
     def _trim(self):
         evicted = []
@@ -288,26 +347,6 @@ def candidate_score(
     return score
 
 
-def _rank(entries, query, field):
-    parsed = _parse_query(query)
-    scored = []
-    for index, entry in enumerate(entries):
-        title = entry.get(field) or ''
-        artist = '/'.join(a.get('name', '') for a in entry.get('artists', ()) if isinstance(a, dict))
-        if not artist:
-            artist = entry.get('author') or entry.get('uploader') or ''
-        extra = entry.get('tag') or ''
-        dur = entry.get('duration')
-        if isinstance(dur, (int, float)) and field == 'name' and dur > 1000:
-            dur = dur / 1000.0
-        sc = candidate_score(parsed, title=title, artist=artist, extra=extra,
-                             duration=dur if isinstance(dur, (int, float)) else None,
-                             structured=field == 'name' and bool(entry.get('artists')))
-        if sc is not None:
-            scored.append((-sc, index, entry))
-    return [item[2] for item in sorted(scored)]
-
-
 def _parse_duration(value) -> float | None:
     if isinstance(value, (int, float)) and value > 0:
         return float(value)
@@ -342,7 +381,7 @@ def _long_enough(data: bytes, *, expected_seconds: float | None = None) -> bool:
 
 
 def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
-    opener = request.build_opener(request.ProxyHandler({}))
+    opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler())
     opener.addheaders = [('Referer', 'https://music.163.com/'), ('User-Agent', _UA)]
     form = parse.urlencode(dict(s=parsed['raw'], type=1, limit=10)).encode()
     with opener.open('https://music.163.com/api/search/get/web', form, timeout=5) as response:
@@ -365,28 +404,25 @@ def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
 def _netease_fetch_item(song: dict) -> tuple[bytes, str] | None:
     sid = int(song['id'])
     opener = song['_opener']
+    deadline = time.monotonic() + 12.0
+    buf = bytearray()
     with opener.open(f'https://music.163.com/song/media/outer/url?id={sid}.mp3', timeout=6) as response:
         ctype = response.headers.get('Content-Type', '')
         size = int(response.headers.get('Content-Length') or 0)
         if 'text/' in ctype or size > _MAX_SOURCE:
             return None
-        data = response.read(_MAX_SOURCE)
-        if len(data) == _MAX_SOURCE and size != _MAX_SOURCE:
-            return None
+        while True:
+            if time.monotonic() > deadline:
+                return None
+            chunk = response.read(min(65536, _MAX_SOURCE + 1 - len(buf)))
+            if not chunk:
+                break
+            buf.extend(chunk)
+            if len(buf) > _MAX_SOURCE:
+                return None
+    data = bytes(buf)
     if len(data) >= 500_000 and _long_enough(data, expected_seconds=song.get('_dur')):
         return data, f'netease:{sid}'
-    return None
-
-
-def _netease(query: str) -> tuple[bytes, str] | None:
-    parsed = _parse_query(query)
-    for _, song in _netease_search(parsed):
-        try:
-            fetched = _netease_fetch_item(song)
-            if fetched:
-                return fetched
-        except Exception:
-            continue
     return None
 
 
@@ -396,12 +432,12 @@ def _bili_opener() -> request.OpenerDirector:
     with _BILI_LOCK:
         if _BILI_JAR is None or now - _BILI_READY_AT > 1800:
             jar = http.cookiejar.CookieJar()
-            opener = request.build_opener(request.ProxyHandler({}), request.HTTPCookieProcessor(jar))
+            opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler(), request.HTTPCookieProcessor(jar))
             opener.addheaders = [('User-Agent', _UA), ('Referer', 'https://search.bilibili.com/')]
             with opener.open('https://www.bilibili.com/', timeout=5) as resp:
                 resp.read(4096)
             _BILI_JAR, _BILI_READY_AT = jar, now
-        opener = request.build_opener(request.ProxyHandler({}), request.HTTPCookieProcessor(_BILI_JAR))
+        opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler(), request.HTTPCookieProcessor(_BILI_JAR))
         opener.addheaders = [('User-Agent', _UA), ('Referer', 'https://search.bilibili.com/')]
         return opener
 
@@ -446,6 +482,8 @@ def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 
     def check_size(progress):
         if progress.get('downloaded_bytes', 0) > _MAX_SOURCE:
             raise ValueError('voice:size')
+        if (progress.get('elapsed') or 0) > timeout * 2.2:
+            raise TimeoutError('voice:timeout')
 
     logger = logging.Logger('song-download', logging.CRITICAL + 1)
     with tempfile.TemporaryDirectory() as directory:
@@ -480,6 +518,12 @@ def _soundcloud_candidates(parsed: dict, proxy: str):
     for entry in info.get('entries') or ():
         if not entry or not entry.get('url'):
             continue
+        raw_url = str(entry['url'])
+        parsed_url = parse.urlsplit(raw_url)
+        sc_host = (parsed_url.hostname or '').lower()
+        if (parsed_url.scheme != 'https' or parsed_url.username or parsed_url.password
+                or not (sc_host == 'soundcloud.com' or sc_host.endswith('.soundcloud.com'))):
+            continue
         dur = _parse_duration(entry.get('duration'))
         sc = candidate_score(parsed, title=entry.get('title') or '',
                              artist=entry.get('uploader') or entry.get('channel') or '',
@@ -489,38 +533,25 @@ def _soundcloud_candidates(parsed: dict, proxy: str):
     scored.sort(key=lambda pair: pair[0], reverse=True)
     for _, entry in scored[:2]:
         try:
-            track_id = str(entry.get('id') or _key(entry['url'])[:12])
-            fetched = _ytdlp_download_url(entry['url'], f'sc:{track_id}', proxy=proxy, timeout=9)
+            raw_url = str(entry['url'])
+            raw_id = str(entry.get('id') or '')
+            track_id = raw_id if re.fullmatch(r'[0-9]{1,20}', raw_id) else _key(raw_url)[:12]
+            fetched = _ytdlp_download_url(raw_url, f'sc:{track_id}', proxy=proxy, timeout=9)
             if fetched:
                 yield fetched
         except Exception:
             continue
 
 
-def _download(query: str, tier: str, proxy: str) -> tuple[bytes, str] | None:
-    parsed = _parse_query(query)
-    if tier == 'bili':
-        for _, item in _bili_search(parsed)[:2]:
-            try:
-                url = f"https://www.bilibili.com/video/{item['bvid']}"
-                fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
-                if fetched:
-                    return fetched
-            except Exception:
-                continue
-        return None
-    return next(_soundcloud_candidates(parsed, proxy), None)
-
-
-def _iter_verified_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
+def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
     parsed = _parse_query(query)
     if not parsed['core_title'] and not parsed['tokens']:
-        return
+        raise ValueError('voice:not_found')
     yielded = 0
     seen_tracks: set[str] = set()
     deferred: list[tuple[int, str, dict]] = []
 
-    with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
+    with open(os.devnull, 'w', encoding='utf-8') as sink, redirect_stdout(sink), redirect_stderr(sink):
         try:
             for sc, item in _bili_search(parsed):
                 if sc >= 95:
@@ -586,37 +617,7 @@ def _iter_verified_candidates(query: str, *, proxy: str = '', max_candidates: in
         except Exception:
             pass
 
-
-def fetch_song_audio(query: str, *, proxy: str = '') -> tuple[bytes, str]:
-    with open(os.devnull, 'w') as sink, redirect_stdout(sink), redirect_stderr(sink):
-        if (_netease is not _DEFAULT_NETEASE or _download is not _DEFAULT_DOWNLOAD):
-            for fetch in (lambda: _netease(query), lambda: _download(query, 'bili', ''), lambda: _download(query, 'sc', proxy)):
-                try:
-                    result = fetch()
-                    if result:
-                        return result
-                except Exception:
-                    continue
-            raise ValueError('voice:not_found')
-    for candidate in _iter_verified_candidates(query, proxy=proxy, max_candidates=1):
-        return candidate
-    raise ValueError('voice:not_found')
-
-
-_DEFAULT_NETEASE = _netease
-_DEFAULT_DOWNLOAD = _download
-_DEFAULT_FETCH = fetch_song_audio
-
-
-def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
-    if fetch_song_audio is not _DEFAULT_FETCH or _netease is not _DEFAULT_NETEASE or _download is not _DEFAULT_DOWNLOAD:
-        yield fetch_song_audio(query, proxy=proxy)
-        return
-    found = False
-    for candidate in _iter_verified_candidates(query, proxy=proxy, max_candidates=max_candidates):
-        found = True
-        yield candidate
-    if not found:
+    if not yielded:
         raise ValueError('voice:not_found')
 
 

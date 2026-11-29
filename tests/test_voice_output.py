@@ -539,13 +539,9 @@ def test_master_pcm_uses_active_frames_and_preserves_headroom():
     active = np.frombuffer(dry, '<i2')[2 * rate:3 * rate].astype(float) / 32768
     assert 20 * np.log10(np.sqrt(np.mean(active ** 2))) == pytest.approx(-18, abs=0.1)
     samples[2 * rate] = 32767
-    for reverb in (False, True):
-        mastered = voice_service.master_pcm(samples.tobytes(), -18, rate, vocal_reverb=reverb)
-        assert len(mastered) == samples.nbytes
-        assert 0.8 <= np.max(np.abs(np.frombuffer(mastered, '<i2').astype(float))) / 32768 <= 10 ** (-1 / 20)
-        if reverb:
-            assert np.max(np.abs(np.frombuffer(mastered, '<i2')[3 * rate:])) > 80
-            assert mastered == voice_service.master_pcm(samples.tobytes(), -18, rate, vocal_reverb=True)
+    mastered = voice_service.master_pcm(samples.tobytes(), -18, rate)
+    assert len(mastered) == samples.nbytes
+    assert 0.8 <= np.max(np.abs(np.frombuffer(mastered, '<i2').astype(float))) / 32768 <= 10 ** (-1 / 20)
     assert voice_service.master_pcm(b'', -18) == b''
 
 
@@ -579,29 +575,13 @@ def test_long_chinese_span_changes_only_its_own_split(tmp_path, monkeypatch):
     assert {key: calls[0][key] for key in profile} == {**profile, 'text_split_method': 'cut3', 'fragment_interval': 0.14}
 
 
-SONG = {'song_id': 'test_song', 'title': '月光', 'language': 'zh', 'style': '慢歌'}
-
-
-def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypatch):
+def test_rvc_singing_namespace_restoration(tmp_path, monkeypatch):
     import os
-    import numpy as np
-    import soundfile as sf
     from pathlib import Path
-    directory = tmp_path / 'songs'
-    directory.mkdir()
-    index = tmp_path / 'voice.index'
-    index.touch()
-    config = {'singing': dict(rvc_root=str(tmp_path), songs_dir=str(directory), index_path=str(index), model_name='local.pth')}
-    catalog = directory / 'catalog.json'
-    def write_song(**fields):
-        catalog.write_text(json.dumps([{**SONG, **fields}]), encoding='utf-8')
-    assert voice_service.load_singing({}) == ([], None)
-    write_song(vocal_file='../voice.index')
-    with pytest.raises(ValueError, match='voice:catalog'):
-        voice_service.load_singing(config)
-    write_song(vocal_file='vocal.wav', inst_file='backing.wav', pitch_shift=3)
-    (directory / 'vocal.wav').touch()
-    sf.write(directory / 'backing.wav', np.sin(2 * np.pi * 440 * np.arange(1600) / 16000) / 8, 16000)
+    assert voice_service.load_singing({}) is None
+    asset = tmp_path / 'asset'
+    asset.touch()
+    assert voice_service.load_singing({'singing': dict(rvc_root=str(tmp_path), index_path=str(asset), model_name='local.pth')}) is None
     previous = SimpleNamespace()
     monkeypatch.setitem(sys.modules, 'tools', previous)
     cwd, paths, argv = Path.cwd(), sys.path[:], sys.argv
@@ -612,46 +592,45 @@ def test_rvc_catalog_mixing_and_speech_namespace_restoration(tmp_path, monkeypat
             assert sys.argv == argv[:1] and sys.path[0] == str(tmp_path) and 'tools' not in sys.modules
         def get_vc(self, name):
             assert name == 'local.pth' and os.environ['weight_root'] == str(tmp_path / 'assets/weights')
-        def vc_single(self, *args):
+    class Separator:
+        def __init__(self, **kwargs):
             assert Path.cwd() == tmp_path and 'tools' not in sys.modules
-            assert args == (0, str(directory / 'vocal.wav'), 3, 'rmvpe', str(index), 0.12, 0, 1.0, 0.35)
-            return 'ok', (48000, np.zeros(4800, dtype='<i2'))
     real_import = builtins.__import__
     def rvc_import(name, *args, **kwargs):
         if name == 'configs.config': return SimpleNamespace(Config=dict)
         if name == 'infer.vc.modules': return SimpleNamespace(VC=Converter)
+        if name == 'pymss': return SimpleNamespace(MSSeparator=Separator)
         return real_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, '__import__', rvc_import)
-    songs, sing = voice_service.load_singing(config)
-    assert songs == [SONG]
-    with pytest.raises(ValueError, match='voice:song'):
-        sing('missing')
-    with wave.open(io.BytesIO(sing(SONG['song_id'])), 'rb') as source:
-        assert source.getframerate() == 48000 and source.getnframes() == 4800
-        assert max(np.frombuffer(source.readframes(4800), '<i2')) > 1000
+    sing = voice_service.load_singing({'singing': dict(
+        rvc_root=str(tmp_path), index_path=str(asset), model_name='local.pth',
+        separator_model=str(asset), separator_config=str(asset), cache_dir=str(tmp_path / 'cache'),
+    )})
+    assert callable(sing)
+    with pytest.raises(ValueError, match='voice:not_found'):
+        sing('   ')
     assert Path.cwd() == cwd and sys.path == paths and sys.argv is argv and sys.modules['tools'] is previous
 
 
-@pytest.mark.parametrize('request_body', [{'query': '晴天 周杰伦'}, {'song_id': SONG['song_id']}])
-def test_singing_endpoints_share_speech_worker_and_validate_requests(request_body):
+def test_singing_endpoints_share_speech_worker_and_validate_requests():
     started, release = threading.Event(), threading.Event()
-    def sing(song_id):
-        if song_id == 'missing':
+    def sing(query):
+        if query == 'missing':
             raise ValueError('voice:not_found')
-        assert song_id == next(iter(request_body.values()))
+        assert query == '晴天 周杰伦'
         started.set()
         assert release.wait(5)
         return wav(rate=48000)
     async def run():
-        app = voice_service.create_app(lambda _: wav(), songs=[SONG], sing=sing)
+        app = voice_service.create_app(lambda _: wav(), sing=sing)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://local') as client:
-            assert (await client.get('/songs')).json() == {'songs': [SONG]}
-            for payload in ({'song_id': 'missing'}, {'song_id': 1}, {**SONG}, {'song_id': ''}, {'query': ' '}, {'query': 'a' * 101}, {'query': 'a', 'song_id': 'b'}):
+            assert (await client.get('/songs')).status_code == 404
+            for payload in ({'song_id': 'test_song'}, {'song_id': 1}, {'query': ' '}, {'query': 'a' * 101}, {'query': 'a', 'song_id': 'b'}):
                 assert (await client.post('/sing', json=payload)).status_code == 400
             assert (await client.post('/sing', content=b' ' * 4097)).status_code == 413
             missing = await client.post('/sing', json={'query': 'missing'})
             assert missing.status_code == 404 and missing.json() == {'status': 'not_found'}
-            singing = asyncio.create_task(client.post('/sing', json=request_body))
+            singing = asyncio.create_task(client.post('/sing', json={'query': ' 晴天 周杰伦 '}))
             try:
                 assert await asyncio.to_thread(started.wait, 2)
                 busy = await client.post('/tts', json={'segments': voice_output.script_payload(SCRIPT)})
@@ -660,34 +639,25 @@ def test_singing_endpoints_share_speech_worker_and_validate_requests(request_bod
                 release.set()
             assert (await singing).content == wav(rate=48000)
             app.state.sing = None
-            assert (await client.post('/sing', json={'song_id': SONG['song_id']})).json() == {'status': 'unavailable'}
+            assert (await client.post('/sing', json={'query': '晴天 周杰伦'})).json() == {'status': 'unavailable'}
     asyncio.run(run())
 
 
-def test_song_client_cache_expiry_and_audio_validation(monkeypatch):
-    requests, clock = [], [0]
-    monkeypatch.setattr(voice_output, 'time', SimpleNamespace(monotonic=lambda: clock[0]))
+def test_sing_client_validation_cancellation_and_audio_check():
+    calls = []
     def handle(request):
-        requests.append(request.url.path)
-        if request.url.path == '/songs':
-            return (httpx.Response(503) if clock[0] == 30 else
-                    httpx.Response(200, json={'songs': [{**SONG, 'vocal_file': 'private'}, {'title': 'invalid'}]}))
-        assert json.loads(request.content) == {'song_id': SONG['song_id']}
-        return httpx.Response(200, content=wav() if clock[0] == 35 else b'invalid')
+        calls.append(json.loads(request.content))
+        return httpx.Response(200, content=wav() if len(calls) == 1 else b'invalid')
     async def run():
         transport = httpx.MockTransport(handle)
-        assert await voice_output.Client(voice_output.Settings(), transport=transport).list_songs() == []
-        assert not requests
+        assert (await voice_output.Client(voice_output.Settings(), transport=transport).sing('晴天')).status == 'unavailable'
+        assert not calls
         client = voice_output.Client(voice_output.Settings(enabled=True), transport=transport)
-        for clock[0], expected in [(0, [SONG]), (29, [SONG]), (30, []), (34, []), (35, [SONG])]:
-            assert await client.list_songs() == expected
-        assert requests == ['/songs'] * 3
-        assert (await client.sing('../escape')).status == 'input'
-        assert (await client.sing(SONG['song_id'], available=lambda: False)).status == 'cancelled'
-        assert (await client.sing(SONG['song_id'])).data == wav()
-        clock[0] += 1
-        assert (await client.sing(SONG['song_id'])).status == 'format'
-        assert requests.count('/sing') == 2
+        assert (await client.sing('   ')).status == 'input'
+        assert (await client.sing('晴天', available=lambda: False)).status == 'cancelled'
+        assert (await client.sing(' 晴天 ')).data == wav()
+        assert (await client.sing_query('晴天')).status == 'format'
+        assert calls == [{'query': '晴天'}, {'query': '晴天'}]
     asyncio.run(run())
 
 
@@ -698,7 +668,6 @@ def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
     label = f'[唱歌：{query}]'
     transcripts = []
     def setup(bridge):
-        async def songs(): pytest.fail('unexpected catalog fetch')
         async def sing(value, *, available):
             assert available() and len(transcripts) == bool(intro)
             if value == 'missing':
@@ -706,8 +675,7 @@ def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
             assert value == query
             return voice_output.validate_wav(wav(rate=48000))
         monkeypatch.setattr(bridge, 'speak_tool_active', lambda _: True)
-        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'list_songs', songs)
-        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing_query', sing)
+        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing', sing)
     def transport(index):
         transcripts.append(voice_output.ARCHIVE_TRANSCRIPT.get())
         return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 600 + index}}
@@ -741,10 +709,12 @@ def test_song_cache_tracks_aliases_and_evicts_oldest(tmp_path):
     assert cache.get_by_query('Alias') == cache.get_by_query('Song 1') == b'\1'
     assert cache.get_by_track('yt:2') is None and cache.get_by_query('Song 2') is None
     assert len(list(directory.glob('*.wav'))) == 40 and directory.stat().st_mode & 0o777 == 0o700
-    assert 'Song' not in (directory / 'index.json').read_text()
+    raw_index = (directory / 'index.json').read_text()
+    assert 'Song' not in raw_index and 'yt:' not in raw_index
 
 
 def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypatch, capsys):
+    pytest.importorskip('librosa')
     import numpy as np
     import soundfile as sf
     calls = []
@@ -768,16 +738,16 @@ def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypa
             assert params == (7, 'rmvpe', str(tmp_path / 'asset'), .12, 0, 1.0, .35)
             calls.append('convert')
             return 'ok', (48000, np.zeros(48000, dtype='<i2'))
-    def fetch(query, *, proxy):
+    def candidates(query, *, proxy='', max_candidates=2):
         print(query, file=sys.stderr)
         assert proxy == 'test-proxy'
         calls.append('fetch')
-        return b'source', 'bili:BV1BZbSzZEGT'
+        yield b'source', 'bili:BV1BZbSzZEGT'
     def mix(samples, rate, backing, source_rate, shift, target):
         assert (len(samples), rate, backing.shape, source_rate, shift, target) == (48000, 48000, (6 * 44100,), 44100, -5, -18.0)
         calls.append('mix')
         return wav(rate=48000)
-    monkeypatch.setattr(song_cover, 'fetch_song_audio', fetch)
+    monkeypatch.setattr(song_cover, 'iter_song_candidates', candidates)
     monkeypatch.setattr(song_cover, 'decode_and_select_chorus', lambda raw, *, clip_seconds: source)
     monkeypatch.setattr(song_cover, 'compute_harmonic_shifts', lambda samples, rate: (7, -5))
     monkeypatch.setattr(song_cover, 'mix_cover', mix)
@@ -793,35 +763,53 @@ def test_live_worker_renders_once_for_query_and_track_aliases(tmp_path, monkeypa
         monkeypatch.delenv(name, raising=False)
     asset = tmp_path / 'asset'
     asset.touch()
-    songs, sing = voice_service.load_singing({'singing': dict(rvc_root=tmp_path, index_path=asset, model_name='roxy.pth',
+    sing = voice_service.load_singing({'singing': dict(rvc_root=tmp_path, index_path=asset, model_name='roxy.pth',
         separator_model=asset, separator_config=asset, cache_dir=tmp_path / 'cache', proxy='test-proxy')})
-    assert not songs
     for query in ('Private Song', ' private  song ', 'private alias', 'PRIVATE ALIAS'):
         assert sing(query) == wav(rate=48000)
     assert calls == ['fetch', 'separate', 'clear', 'convert', 'mix', 'fetch']
     assert capsys.readouterr() == ('', '')
 
 
-def test_fetch_falls_back_privately_and_prefers_studio(monkeypatch, capsys):
+def test_fetch_falls_back_privately_and_blocks_unsafe_redirects(monkeypatch, capsys):
+    from urllib import request as urllib_request
     calls = []
-    def unavailable(query):
+    def bili_fail(parsed):
+        calls.append('bili')
+        print(parsed['raw'])
+        raise OSError('bili unavailable')
+    def netease_fail(parsed):
         calls.append('netease')
-        print(query)
+        print(parsed['raw'], file=sys.stderr)
         raise OSError('private source URL')
-    def download(query, tier, proxy):
-        calls.append((tier, proxy))
-        print(query, file=sys.stderr)
-        if tier == 'sc': return b'raw', 'sc:42'
-    monkeypatch.setattr(song_cover, '_netease', unavailable)
-    monkeypatch.setattr(song_cover, '_download', download)
-    assert song_cover.fetch_song_audio('private title', proxy='proxy') == (b'raw', 'sc:42')
-    assert calls == ['netease', ('bili', ''), ('sc', 'proxy')] and capsys.readouterr() == ('', '')
-    entries = [{'title': title} for title in ('晴天 纯伴奏', '晴天 现场版', '晴天 翻唱版', '《晴天》Hi-Res无损')]
-    assert [item['title'] for item in song_cover._rank(entries, '晴天', 'title')] == ['《晴天》Hi-Res无损', '晴天 现场版', '晴天 翻唱版']
-    assert [item['title'] for item in song_cover._rank(entries, '晴天 live', 'title')][:2] == ['晴天 现场版', '《晴天》Hi-Res无损']
-    monkeypatch.setattr(song_cover, '_download', lambda *args: None)
+    def sc_fallback(parsed, proxy):
+        calls.append(('sc', proxy))
+        yield b'raw', 'sc:42'
+    monkeypatch.setattr(song_cover, '_bili_search', bili_fail)
+    monkeypatch.setattr(song_cover, '_netease_search', netease_fail)
+    monkeypatch.setattr(song_cover, '_soundcloud_candidates', sc_fallback)
+    assert list(song_cover.iter_song_candidates('private title', proxy='proxy')) == [(b'raw', 'sc:42')]
+    assert calls == ['bili', 'netease', ('sc', 'proxy')] and capsys.readouterr() == ('', '')
+    monkeypatch.setattr(song_cover, '_soundcloud_candidates', lambda *args: iter(()))
     with pytest.raises(ValueError, match='^voice:not_found$'):
-        song_cover.fetch_song_audio('private title')
+        list(song_cover.iter_song_candidates('private title'))
+
+    handler = song_cover._SafeRedirectHandler()
+    req = urllib_request.Request('https://music.163.com/song/media/outer/url?id=1.mp3')
+    for bad_target in (
+        'http://127.0.0.1:9880/health',
+        'http://169.254.169.254/latest/meta-data/',
+        'ftp://m7.music.126.net/a.mp3',
+        'https://evil.example.org/a.mp3',
+    ):
+        with pytest.raises(ValueError, match='unsafe_redirect'):
+            handler.redirect_request(req, None, 302, 'Found', {}, bad_target)
+    monkeypatch.setattr(song_cover, '_is_public_host', lambda host, port: True)
+    cur = req
+    for _ in range(4):
+        cur = handler.redirect_request(cur, None, 302, 'Found', {}, 'https://m7.music.126.net/track.mp3')
+    with pytest.raises(ValueError, match='redirect_limit'):
+        handler.redirect_request(cur, None, 302, 'Found', {}, 'https://m7.music.126.net/track2.mp3')
 
 
 def test_candidate_score_rejects_wrong_songs_covers_stubs_and_junk():
@@ -864,6 +852,7 @@ def test_candidate_score_rejects_wrong_songs_covers_stubs_and_junk():
 
 
 def test_vocal_presence_gate_skips_unlabeled_instrumental_and_uses_second_candidate(tmp_path, monkeypatch):
+    pytest.importorskip('librosa')
     import numpy as np
     t = np.arange(6 * 44100, dtype='float32') / 44100
     guitar = 0.18 * np.sin(2 * np.pi * 220 * t)
@@ -904,7 +893,7 @@ def test_vocal_presence_gate_skips_unlabeled_instrumental_and_uses_second_candid
     asset = tmp_path / 'asset'
     asset.touch()
     cache_dir = tmp_path / 'cache'
-    _, sing = voice_service.load_singing({'singing': dict(
+    sing = voice_service.load_singing({'singing': dict(
         rvc_root=tmp_path, index_path=asset, model_name='roxy.pth',
         separator_model=asset, separator_config=asset, cache_dir=cache_dir,
     )})
@@ -918,13 +907,13 @@ def test_vocal_presence_gate_skips_unlabeled_instrumental_and_uses_second_candid
 def test_song_query_client_timeout_validation_and_missing_result():
     def handle(request):
         assert request.url.path == '/sing' and json.loads(request.content) == {'query': '晴天 周杰伦'}
-        assert request.extensions['timeout']['read'] >= 55
+        assert request.extensions['timeout']['read'] >= 48
         return httpx.Response(404, json={'status': 'not_found'})
     async def run():
         client = voice_output.Client(voice_output.Settings(enabled=True, timeout=1), transport=httpx.MockTransport(handle))
         for invalid in (None, ' ', 'x' * 101):
             assert (await client.sing_query(invalid)).status == 'input'
-        assert (await client.sing(' 晴天 周杰伦 ', by_query=True)).status == 'not_found'
+        assert (await client.sing(' 晴天 周杰伦 ')).status == 'not_found'
     asyncio.run(run())
 
 
@@ -936,6 +925,7 @@ def test_song_query_client_timeout_validation_and_missing_result():
     (580, 580, (-5, -5)),
 ])
 def test_harmonic_shift_keeps_stems_locked(low, high, expected):
+    pytest.importorskip('librosa')
     import numpy as np
     rate = 16000
     time = np.arange(rate) / rate
@@ -947,6 +937,8 @@ def test_harmonic_shift_keeps_stems_locked(low, high, expected):
 
 
 def test_chorus_and_accompaniment_mix():
+    pytest.importorskip('av')
+    pytest.importorskip('librosa')
     import numpy as np
     import soundfile as sf
     rate = 8000

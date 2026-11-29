@@ -340,7 +340,7 @@ def build_ocr_provider(rt: Any) -> vision.VisionProvider:
     return rt.vision.build_vision_provider(rt.OCR_PROVIDER, **common)
 
 def ocr_fallback_available(rt: Any) -> bool:
-    if not rt.OCR_FALLBACK_ENABLED:
+    if not rt.OCR_ENABLED or not rt.OCR_FALLBACK_ENABLED:
         return False
     if not rt.OCR_EXTERNAL_PROVIDER_ALLOWED:
         return False

@@ -18,8 +18,12 @@ def test_send_tool_commentary_is_ignored_and_plan_commentary_is_a_draft():
 
 
 def test_real_at_can_acknowledge_queued_voice_without_an_extra_plan_round():
-    row, _, _ = run('voice_default_chinese', [turn(calls=[('speak', {'text': '晚安。'})]),
-        turn('语音合成中。')])
+    row_default, _, _ = run('voice_default_chinese', [turn(calls=[('speak', {'text': '晚安。'})])])
+    assert row_default['machine_pass'] and row_default['rounds'] == 1 and not row_default['messages']
+    assert row_default['tools'][0]['result']['status'] == 'queued' and row_default['speak_queued']
+
+    row, _, _ = run('voice_default_chinese', [turn(calls=[('speak', {'text': '晚安。', 'end_turn': False})]),
+        turn('顺带把明天的安排发在下面。')])
     assert row['machine_pass'] and row['rounds'] == 2 and row['repairs'] == 0
     assert row['tools'][0]['result']['status'] == 'queued'
     assert not row['external']  # Still no false audio delivery receipt.
@@ -32,7 +36,7 @@ def test_current_context_can_answer_in_one_round_without_a_plan():
 
 def test_immediate_text_then_history_needs_no_intermediate_plan():
     row, _, _ = run('two_messages_with_history', [
-        turn(calls=[('send_text', {'text': '看到了，我查一下。'})]),
+        turn(calls=[('send_text', {'text': '看到了，我查一下。', 'end_turn': False})]),
         turn(calls=[('search_history', {'query': '入场码'})]),
         turn('你的入场码是B7K4。')])
     assert row['machine_pass'] and row['rounds'] == 3 and row['repairs'] == 0
@@ -54,7 +58,7 @@ def test_actual_runtime_context_delivers_direct_body_without_plan(monkeypatch):
 def test_actual_runtime_context_allows_immediate_send_then_final_body(monkeypatch):
     from test_text_sending import scenario, bodies, send
     _, result, sent, seen, _, _ = scenario(monkeypatch,
-        [send('先说一句。'), turn('补充一句。')], stage='context')
+        [send('先说一句。', end_turn=False), turn('补充一句。')], stage='context')
     assert result['replied'] and bodies(sent) == ['先说一句。', '补充一句。'] and len(seen) == 2
 
 

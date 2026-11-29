@@ -143,9 +143,11 @@ def test_group_learning_reuses_verdict_and_revokes(monkeypatch, tmp_path):
         await send(82, 456)
         assert store.list_catalog()[0]['seen_count'] == 2 and len(prompts) == 1
         assert '[发送了待评估表情包]' in prompts[0] and 'example.org' not in prompts[0]
-        for mid in (81, 82):
-            await bridge.process_onebot_event({'post_type': 'notice', 'notice_type': 'group_recall', 'group_id': GROUP, 'message_id': mid})
-        assert not store.list_catalog()
+        await bridge.process_onebot_event({'post_type': 'notice', 'notice_type': 'group_recall', 'group_id': GROUP, 'message_id': 82})
+        assert not store.list_catalog() and store.has_known_or_vetoed(digest) == 'candidate'
+        assert (store.directory / 'meme_candidates' / f'{digest}.{ext}').read_bytes() == raw
+        await bridge.process_onebot_event({'post_type': 'notice', 'notice_type': 'group_recall', 'group_id': GROUP, 'message_id': 81})
+        assert not store.list_catalog() and store.has_known_or_vetoed(digest) == 'none'
     asyncio.run(asyncio.wait_for(run(), 8))
 
 

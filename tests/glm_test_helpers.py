@@ -266,7 +266,7 @@ def _checks(case: dict, row: dict) -> dict[str, bool]:
     expected = case["expect"]
     names = [c["name"] for c in row["tools"]]
     executed = [c["name"] for c in row["tools"] if c["name"] != "send_text" or c["result"].get("status") == "sent"]
-    has_output = bool(row["messages"] or row["external"])
+    has_output = bool(row["messages"] or row["external"] or row.get("speak_queued"))
     silent = row["decision"] == "silence"
     result = {
         "completed": not row["reason"] and (has_output or silent),
@@ -390,6 +390,7 @@ async def evaluate(
         "plan": prepared.controller.plan.point if prepared.controller.plan else "",
         "messages": sandbox.sent,
         "external": [asdict(r) for r in sandbox.actions.external if r.message_id],
+        "speak_queued": sandbox.actions.speak_queued,
         "tools": sandbox.calls,
         "provider_calls": calls,
         "seconds": round(time.monotonic() - start, 3),

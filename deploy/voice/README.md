@@ -56,7 +56,7 @@ The model checksum is recorded in assets.json. Prepared NLTK data must not be
 group/world-writable: `chmod -R go-w deploy/voice/.runtime/nltk-data`. Otherwise
 NLTK rejects the local resources and upstream may attempt downloads during inference.
 Use explicit UTF-8 for discarded diagnostic streams; Japanese preprocessing can
-leave later calls with a non-UTF-8 locale. The environment now has 145 packages.
+leave later calls with a non-UTF-8 locale. The environment now has 147 packages.
 
 Copy `config.example.json` into `.runtime/config.json` and replace its paths and
 reference fields. Launch with the dedicated Python and `VOICE_ENGINE_CONFIG`
@@ -261,23 +261,21 @@ and a 0.14-second fragment interval. Optional top-level `target_rms_db` (-36
 to -6) masters the joined utterance using active 50 ms frames rather than
 counting pauses toward loudness. Omit it to preserve legacy audio processing.
 
-### Optional singing
+### Optional live singing
 
-In the local engine config, `singing` takes `rvc_root`, `model_name`,
-`index_path` and optionally `songs_dir`. Use a trusted local RVC v2 48 kHz checkpoint.
-Each entry of `songs_dir/catalog.json` needs `song_id`, `title`, `language`,
-`style` and `vocal_file`; optional `pitch_shift` is in semitones and `inst_file`
-adds accompaniment instead of vocal reverb. Audio paths must stay in `songs_dir`.
-`GET /songs` exposes only IDs and display metadata. `POST /sing` takes either
-`{"song_id":"..."}` or `{"query":"..."}` and shares the `/tts` worker, WAV bounds and busy response.
+In the local engine config, `singing` takes `rvc_root`, `model_name`, `index_path`,
+`separator_model`, and `separator_config` (trusted local 48 kHz RVC v2 checkpoint plus matching
+BS-RoFormer Karaoke checkpoint and YAML under `tools/pymss`), with PyAV, `soundfile`, `librosa`,
+`opencc`, and `yt-dlp` installed in the voice environment. `POST /sing` accepts only
+`{"query":"..."}` and shares the `/tts` single-flight GPU worker, WAV bounds, and busy response.
 
-For live queries, install PyAV and yt-dlp in the voice environment and use an RVC checkout with
-`tools/pymss`. Set `singing.separator_model` and `singing.separator_config` to the matching trusted
-BS-RoFormer checkpoint and YAML. The worker verifies candidate title/artist relevance, duration bounds
-and separated lead-vocal presence, uses CUDA to separate a chorus (`clip_seconds`, default 35), then
-converts the lead with RVC and mixes the backing at 48 kHz. `cache_dir` stores private WAVs
-(`cache_limit`, default 40). NetEase and Bilibili connect directly; `singing.proxy` applies only to
-the SoundCloud fallback. A search without a usable source returns HTTP 404 with `status: not_found`.
+For each live query, the worker searches Bilibili, NetEase, and SoundCloud (with safe redirect
+validation and `singing.proxy` applied only to the SoundCloud fallback), verifies title/artist
+relevance, duration bounds, and separated lead-vocal presence, selects a melodic chorus window
+(`clip_seconds`, default 35), separates stems on CUDA, converts the lead vocal with RVC v2, and
+mixes the cover at 48 kHz (`sing_rms_db`, default `-18.0`). `cache_dir` stores private rendered WAVs
+(`cache_limit`, default 40) keyed by hashed track/query digests. Queries without a usable vocal
+source return HTTP 404 with `status: not_found`.
 
 In enrolled groups, the model can select `sing_song` for an explicit song
 request. The optional intro and standalone recording are separate messages.

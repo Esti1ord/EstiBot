@@ -650,7 +650,7 @@ async def send_meme(rt, event, group, args, targets, epoch, marker, accept_text)
     text = args.get('text', '').strip()
     bubbles = []
     if text:
-        if not accept_text or not accept_text(text):
+        if rt.text_utils.contains_authentication_secret(text) or not accept_text or not accept_text(text):
             return {'status': 'invalid_text'}
         text = rt.finalize_direct_reply(rt.review_generated_reply(text))
         if not text:
@@ -661,11 +661,13 @@ async def send_meme(rt, event, group, args, targets, epoch, marker, accept_text)
                                         'sub_type': 1, 'summary': '[动画表情]'}}
     bubbles.append((reply + [image], f"[表情包：{meta['name']}]"))
     def available():
-        return rt._reply_trace_epochs.get(group, 0) == epoch and rt.is_allowed_group(event)
+        return (rt.MEME_STICKERS_ENABLED and rt._reply_trace_epochs.get(group, 0) == epoch
+                and rt.is_allowed_group(event) and rt.sender_access_permitted(event))
     token = rt.text_sending.ARCHIVE_AVAILABLE.set(available)
     try:
-        for message, label in bubbles:
-            data, suppressed = await rt.send_group_msg_rate_limited(group, message,
+        for idx, (message, label) in enumerate(bubbles):
+            data, suppressed = await rt.send_group_msg_rate_limited(group, message, once=True,
+                scope=f"action-send_meme-{idx}:{rt.runtime_interaction_id(event)}",
                 before_send=lambda: '' if available() else 'action_source_changed')
             receipt = rt.chat_archive.outbound_message_id(data)
             if suppressed or not rt.send_group_msg_succeeded(data) or not receipt:
@@ -702,8 +704,9 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
         if delivery.reply_id:
             reply.append({'type': 'reply', 'data': {'id': delivery.reply_id}})
 
-    async def send(message, label):
-        data, suppressed = await rt.send_group_msg_rate_limited(group, message,
+    async def send(message, label, kind):
+        data, suppressed = await rt.send_group_msg_rate_limited(group, message, once=True,
+            scope=f"action-sing_song-{kind}:{rt.runtime_interaction_id(event)}",
             before_send=lambda: '' if available() else 'action_source_changed')
         receipt = rt.chat_archive.outbound_message_id(data)
         if suppressed or not rt.send_group_msg_succeeded(data) or not receipt:
@@ -727,20 +730,20 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
                 return {'status': 'invalid_text'}
         intro = text and not rt.VOICE_OUTPUT_CLIENT.busy
         if intro:
-            status = await send(reply + [{'type': 'text', 'data': {'text': text}}], text)
+            status = await send(reply + [{'type': 'text', 'data': {'text': text}}], text, 'intro')
             if status != 'sent':
                 return {'status': status}
-        audio = await rt.VOICE_OUTPUT_CLIENT.sing_query(query, available=available)
+        audio = await rt.VOICE_OUTPUT_CLIENT.sing(query, available=available)
         if audio.status != 'ok':
             if intro and audio.status == 'not_found' and available():
                 note = '没找到这首歌的可用音源，换一首试试吧。'
-                status = await send([{'type': 'text', 'data': {'text': note}}], note)
+                status = await send([{'type': 'text', 'data': {'text': note}}], note, 'notice')
                 return {'status': 'not_found', 'end_turn': True} if status == 'sent' else {'status': status}
             return {'status': audio.status}
         label = f'[唱歌：{query}]'
         transcript = rt.voice_output.ARCHIVE_TRANSCRIPT.set((group, label))
         try:
-            status = await send(audio.segments(), label)
+            status = await send(audio.segments(), label, 'audio')
         finally:
             rt.voice_output.ARCHIVE_TRANSCRIPT.reset(transcript)
         if status != 'sent':
@@ -794,10 +797,10 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
     outputs.external.append(marker)
     try:
         if name == 'sing_song':
-            outputs.results[key] = result(**await sing_song_action(rt, event, group, args, targets, epoch, marker, accept_meme_text))
+            outputs.results[key] = result(**await rt.sing_song_action(event, group, args, targets, epoch, marker, accept_meme_text))
             return outputs.results[key]
         if name == 'send_meme':
-            outputs.results[key] = result(**await send_meme(rt, event, group, args, targets, epoch, marker, accept_meme_text))
+            outputs.results[key] = result(**await rt.send_meme(event, group, args, targets, epoch, marker, accept_meme_text))
             return outputs.results[key]
         if name == "stat":
             text = await rt.build_stat_command_reply(group, event)

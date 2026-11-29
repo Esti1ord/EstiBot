@@ -21,7 +21,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
         +-- 提示词编译 ---------> prompt_service.py / transcript_prompt.py / conversation_state.py / persona_service.py
         +-- 原生工具循环 -------> direct_agent_runtime.py / answer_agent.py / conversation_controller.py / glm_group_reply.py
         +-- 文本路由与重试 -----> model_execution.py / model_routing.py / model_client.py / model_congestion.py / model_output.py
-        +-- 媒体与群动作工具 ---> media_commands_runtime.py / image_generation.py / voice_output.py / fun_commands.py
+        +-- 媒体与群动作工具 ---> media_commands_runtime.py / image_generation.py / voice_output.py / song_cover.py / meme_stickers.py / fun_commands.py
         +-- 管理页与可观测性 ---> admin_routes.py / admin_view.py / reply_trace.py / runtime_stats.py / metrics.py
 ```
 
@@ -41,12 +41,15 @@ qq-hermes/
 ├── bridge.py                              # 部署兼容入口，保留 bridge:app 与全局可插桩命名空间
 ├── qq_hermes_bridge/
 │   ├── runtime.py                         # FastAPI 生命周期、OneBot 入口、队列调度与兼容包装层
+│   ├── telegram_adapter.py                # Telegram Bot API 长轮询、群与隔离私聊适配及语音/贴纸收发
 │   ├── context_runtime.py                 # 上下文缓存异步落盘、后台摘要压缩、氛围观察与记忆工具装配
 │   ├── ocr_runtime.py                     # 图片模型路由、源/规范化多级缓存、Pillow 预处理与任务调度
 │   ├── model_execution.py                 # 文本 HTTP 路由、主备切换、拥塞门禁与自然度单次修复
 │   ├── direct_agent_runtime.py            # 直接回复管线、原生工具循环接入与去重限速发送
 │   ├── admin_routes.py                    # /admin*、/health、/metrics 路由与内容安全状态汇总
-│   ├── media_commands_runtime.py          # 绘图、TTS 语音、群日报/词云/贴纸及群管理动作执行
+│   ├── media_commands_runtime.py          # 绘图、TTS/唱歌语音、表情包、群日报/词云/贴纸及群管理动作执行
+│   ├── voice_service.py / song_cover.py   # 本机回环 GPT-SoVITS 日常语音与实时联网搜源 RVC 翻唱服务
+│   ├── meme_stickers.py                   # 群级表情包自主学习、共识准入、频次淘汰与撤回回退
 │   ├── answer_agent.py                    # 原生多轮工具调用与发言控制循环
 │   ├── prompt_service.py / transcript_prompt.py  # 提示词与时间线转写编译器
 │   ├── chat_archive.py / history_query.py # 每日 JSONL 归档与 SQLite 历史检索
@@ -94,7 +97,7 @@ systemctl --user enable --now qq-bot.service
 
 所有可配置项及默认值均按模块分组整理在 [`.env.example`](.env.example) 中：
 
-1. **身份与群组**：`BOT_QQ`、`TARGET_GROUP_ID`、`GROUP_IDS`、`NAME_TRIGGERS`、`BOT_ADMIN_IDS`。所有已注册群共享一致的功能开关，私聊事件默认忽略。
+1. **身份与群组**：`BOT_QQ`、`TARGET_GROUP_ID`、`GROUP_IDS`、`NAME_TRIGGERS`、`BOT_ADMIN_IDS`。所有已注册群共享一致的功能开关；QQ 私聊事件保持忽略，Telegram 私聊可按 `TELEGRAM_PRIVATE_ENABLED` 独立控制并与群聊严格隔离。
 2. **模型路由**：
    - 主文本与备用模型：`PRIMARY_MODEL*`、`MODEL_FALLBACK_ENABLED`、`VICE_MODEL*`、`SECOND_FALLBACK_MODEL*`、后台摘要模型 `AUXILIARY_MODEL*`。
    - 主备识图模型：`PRIMARY_IMAGE_MODEL*`、`OCR_FALLBACK_ENABLED`、`VICE_IMAGE_MODEL*`（显式开启 `OCR_ENABLED=true` 与 `OCR_EXTERNAL_PROVIDER_ALLOWED=true` 后生效）。

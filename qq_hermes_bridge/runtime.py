@@ -868,10 +868,12 @@ def required_group_id_from_event(event: dict[str, Any]) -> int | None:
 
 def group_access_enabled(group_id: object) -> bool:
     """Uniform capability access; the registry records data owners, not permissions."""
-    if telegram_adapter.is_telegram_private(group_id):
-        return TELEGRAM_PRIVATE_ENABLED
-    if telegram_adapter.is_telegram_group(group_id) and TELEGRAM_ALLOWED_GROUP_IDS:
-        return group_id in TELEGRAM_ALLOWED_GROUP_IDS
+    if telegram_adapter.is_telegram_group(group_id):
+        if not (TELEGRAM_RUNTIME.enabled or TELEGRAM_ENABLED):
+            return False
+        if telegram_adapter.is_telegram_private(group_id):
+            return TELEGRAM_PRIVATE_ENABLED and TELEGRAM_RUNTIME.private_enabled
+        return not TELEGRAM_ALLOWED_GROUP_IDS or group_id in TELEGRAM_ALLOWED_GROUP_IDS
     return type(group_id) is int and 0 < group_id < group_registration.MAX_GROUP_ID
 
 
@@ -1206,14 +1208,18 @@ async def fetch_group_image(ref, *, max_bytes=None):
     limits = dict(timeout=OCR_DOWNLOAD_TIMEOUT, max_bytes=min(OCR_MAX_BYTES_PER_IMAGE, max_bytes) if max_bytes else OCR_MAX_BYTES_PER_IMAGE,
                   allowed_content_types=OCR_ALLOWED_CONTENT_TYPES)
     if str(getattr(ref, 'file_id', '')).startswith('tgfile:'):
+        if not (TELEGRAM_RUNTIME.enabled or TELEGRAM_ENABLED):
+            return media_fetch._failure(ref, 'not_configured')
         return await TELEGRAM_RUNTIME.fetch_media(ref, **limits)
     return await image_recovery.fetch_image_with_recovery(ref, resolve=resolve_onebot_image,
         onebot_http_url=ONEBOT_HTTP_URL, access_token=ONEBOT_ACCESS_TOKEN, **limits)
 
 
 async def resolve_group_file_url(group_id: int, file_id: str, busid: int | None = None, timeout: float = 5.0) -> object:
-    if telegram_adapter.is_telegram_group(group_id) or str(file_id).startswith("tgfile:"):
+    if telegram_adapter.is_telegram_group(group_id):
         return await TELEGRAM_RUNTIME.resolve_file_base64(file_id, timeout=timeout)
+    if str(file_id).startswith("tgfile:"):
+        raise ValueError("invalid_file_id")
     params = {"group_id": group_id, "file_id": file_id}
     if busid is not None:
         params["busid"] = busid
@@ -3664,6 +3670,12 @@ async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:
 async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: str) -> dict:
     return await media_commands_runtime.send_action_tool_result(_rt, event, text, epoch=epoch, tool=tool)
 
+async def send_meme(event: dict, group: int, args: dict, targets, epoch: int, marker, accept_text) -> dict:
+    return await media_commands_runtime.send_meme(_rt, event, group, args, targets, epoch, marker, accept_text)
+
+async def sing_song_action(event: dict, group: int, args: dict, targets, epoch: int, marker, accept_text) -> dict:
+    return await media_commands_runtime.sing_song_action(_rt, event, group, args, targets, epoch, marker, accept_text)
+
 async def execute_group_action_tool(event: dict, name: str, args: dict, *, targets,
                                     outputs: action_tools.Outputs, epoch: int, accept_meme_text=None) -> str:
     return await media_commands_runtime.execute_group_action_tool(_rt, event, name, args, targets=targets, outputs=outputs, epoch=epoch, accept_meme_text=accept_meme_text)
@@ -3723,9 +3735,29 @@ async def onebot_event(req: Request) -> dict[str, Any]:
     return await process_qq_event(event)
 
 
+def _qq_segments_have_tgfile(message: Any) -> bool:
+    if not isinstance(message, (list, str)):
+        return False
+    for seg in message_content.segments(message):
+        if seg.get('type') == 'text':
+            continue
+        data = seg.get('data')
+        if isinstance(data, dict):
+            if any(isinstance(v, str) and v.startswith('tgfile:') for v in data.values()):
+                return True
+            if _qq_segments_have_tgfile(data.get('message')):
+                return True
+    return False
+
+
 async def process_qq_event(event):
-    if isinstance(event, dict) and telegram_adapter.is_telegram_group(event.get('group_id')):
-        return {'ok': True, 'ignored': 'other_group'}
+    if isinstance(event, dict):
+        if telegram_adapter.is_telegram_group(event.get('group_id')):
+            return {'ok': True, 'ignored': 'other_group'}
+        uploaded = event.get('file')
+        if (_qq_segments_have_tgfile(event.get('message'))
+                or (isinstance(uploaded, dict) and any(isinstance(v, str) and v.startswith('tgfile:') for v in uploaded.values()))):
+            return {'ok': True, 'ignored': 'invalid_media'}
     return await process_onebot_event(event)
 
 
@@ -3754,12 +3786,37 @@ async def telegram_status(req: Request):
 
 async def apply_edited_group_message(event):
     if is_allowed_group(event):
-        item = recent_message_by_id(event['group_id'], str(event['message_id']))
+        gid = event['group_id']
+        mid = str(event['message_id'])
+        item = recent_message_by_id(gid, mid)
         if item is not None:
-            text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
-            item['text'] = text_utils.clip_context_text(text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
+            raw_text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
+            clipped = text_utils.clip_context_text(raw_text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
+            item['text'] = clipped
             if 'text_without_ocr' in item:
-                item['text_without_ocr'] = item['text']
+                item['text_without_ocr'] = clipped
+            _sync_legacy_recent_messages(gid)
+            _reply_trace_epochs[gid] = _reply_trace_epochs.get(gid, 0) + 1
+            for intent in _reply_queue_by_group.get((gid, 'direct'), ()):
+                if message_id_from_event(intent.get('event') or {}) == mid:
+                    intent['event'] = {**intent['event'], 'message': event['message']}
+                    intent['user_text'] = raw_text
+                snapshot = intent.get('_reply_context_snapshot')
+                if type(snapshot) is reply_actions.ContextSnapshot:
+                    updated_msgs = tuple(
+                        {**m, 'text': clipped, **({'text_without_ocr': clipped} if 'text_without_ocr' in m else {})}
+                        if any(str(m.get(k) or '') == mid for k in ('message_id', 'id', 'message_seq', 'real_id')) else m
+                        for m in snapshot.messages
+                    )
+                    updated_targets = replace(
+                        snapshot.targets,
+                        messages=tuple((h, m_id, author, clipped[:240] if m_id == mid else prev, rel)
+                                       for h, m_id, author, prev, rel in snapshot.targets.messages),
+                    )
+                    intent['_reply_context_snapshot'] = reply_actions.ContextSnapshot(updated_targets, updated_msgs, snapshot.summaries)
+                    intent['_reply_action_targets'] = updated_targets
+            if CONTEXT_PERSIST_ENABLED:
+                await save_context_cache_async()
 
 
 async def process_moderation_command(event: dict[str, Any], command: tuple) -> dict[str, Any]:

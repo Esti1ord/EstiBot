@@ -4,6 +4,7 @@ torchaudio==2.6.0
 numpy==1.26.4
 scipy
 librosa==0.10.2
+soundfile
 av
 yt-dlp
 resampy==0.4.3

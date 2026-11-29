@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import stat
+import tempfile
 import time
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -106,6 +107,8 @@ def dialogue_context(messages, sender, message_id):
 
 
 def evaluate_sticker_candidate(fetched, context, provider) -> CuratorVerdict | None:
+    if getattr(provider, 'name', '') == 'none':
+        return None
     prepared = image_preprocess.prepare_image(fetched)
     if prepared.status != 'ok':
         return None
@@ -235,8 +238,13 @@ class MemeStickerStore:
                         json.dumps([sender_hash]), json.dumps({str(message_id): sender_hash}), 1, veto, now, now))
             if not veto:
                 path = self._file('candidates', sha256, ext)
-                with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), 'wb') as output:
-                    output.write(raw)
+                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
+                    try:
+                        temp.write(raw)
+                        temp.close()
+                        os.replace(temp.name, path)
+                    finally:
+                        Path(temp.name).unlink(missing_ok=True)
                 if verdict.base_score >= ADMISSION_THRESHOLD:
                     return self._promote(db, sha256, now)
             self._enforce_capacity(db, 'candidates', sha256)
@@ -275,16 +283,34 @@ class MemeStickerStore:
         changed = False
         with self._open() as db:
             for table in ('stickers', 'candidates'):
-                for row in db.execute(f'SELECT sha256,ext,source_messages FROM {table}').fetchall():
-                    digest, ext, encoded = row
-                    sources = json.loads(encoded)
+                for row in db.execute(f'SELECT * FROM {table}').fetchall():
+                    digest, ext = row['sha256'], row['ext']
+                    sources = json.loads(row['source_messages'])
                     if str(message_id) not in sources:
                         continue
                     changed = True
                     del sources[str(message_id)]
                     if sources:
+                        senders = sorted(set(sources.values()))
+                        if table == 'stickers':
+                            score = (row['base_score'] + SENDER_CONSENSUS_BONUS * (len(senders) - 1)
+                                     + min(REPEAT_BONUS_CAP, 2 * (len(sources) - len(senders))))
+                            if score < ADMISSION_THRESHOLD:
+                                active = self._file('stickers', digest, ext)
+                                pending = self._file('candidates', digest, ext)
+                                if active.is_file() and not active.is_symlink():
+                                    active.replace(pending)
+                                db.execute(
+                                    f'INSERT OR REPLACE INTO candidates({_FIELDS},vetoed,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                                    (digest, ext, row['name'], row['ocr_text'], row['meaning'], row['when_to_use'],
+                                     row['base_score'], json.dumps(senders), json.dumps(sources), len(sources),
+                                     0, row['created_at'], row['last_active_at']),
+                                )
+                                db.execute('DELETE FROM stickers WHERE sha256=?', (digest,))
+                                self._enforce_capacity(db, 'candidates', digest)
+                                continue
                         db.execute(f'UPDATE {table} SET source_messages=?,sender_hashes=?,seen_count=? WHERE sha256=?',
-                                   (json.dumps(sources), json.dumps(sorted(set(sources.values()))), len(sources), digest))
+                                   (json.dumps(sources), json.dumps(senders), len(sources), digest))
                     else:
                         db.execute(f'DELETE FROM {table} WHERE sha256=?', (digest,))
                         self._file(table, digest, ext).unlink(missing_ok=True)
