@@ -45,13 +45,13 @@ async def fun_failed(rt: Any, job, reason):
 
 def prepare_daily_report(rt: Any, job, day, cutoff):
     owner = rt.history_query.HistoryTools(rt.CHAT_ARCHIVE_SERVICE, job.group_id,
-        keyer=rt.memory_opaque_key, bot_id=rt.BOT_QQ,
+        keyer=rt.memory_opaque_key, bot_id=rt.bot_id_for_group(job.group_id),
         source_observer=lambda path: job.guards.append(rt.source_lifetime.file_watch(path)))
     return owner.daily_snapshot(day, cutoff=cutoff)
 
 def prepare_wordcloud(rt: Any, job, cutoff, blocked):
     owner = rt.history_query.HistoryTools(rt.CHAT_ARCHIVE_SERVICE, job.group_id,
-        keyer=rt.memory_opaque_key, bot_id=rt.BOT_QQ,
+        keyer=rt.memory_opaque_key, bot_id=rt.bot_id_for_group(job.group_id),
         source_observer=lambda path: job.guards.append(rt.source_lifetime.file_watch(path)))
     since, until, label = rt.group_wordcloud.period_bounds(job.content, cutoff)
     snapshot = owner.wordcloud_snapshot(since, until, blocked=blocked,
@@ -142,6 +142,8 @@ async def process_fun_request(rt: Any, job):
 
 async def submit_fun_command(rt: Any, event):
     parsed = rt.fun_commands.parse_event(event)
+    if event.get('_telegram_command') == '/wordcloud':
+        parsed = ('wordcloud', event.get('_telegram_args') or 'today')
     if not parsed or not rt.is_allowed_group(event):
         return {"ok": True, "ignored": "not_fun_command"}
     group = event["group_id"]
@@ -156,6 +158,9 @@ async def submit_fun_command(rt: Any, event):
     try:
         if kind == "sticker":
             rt.pjsk_stickers.parse(content)
+        elif kind == 'wordcloud':
+            if content not in {'today', 'yesterday', 'last_7_days'}:
+                raise rt.fun_commands.InputError('可选时段：today、yesterday、last_7_days。')
         else:
             rt.daily_report.report_day(content)
     except rt.fun_commands.InputError as error:
@@ -220,9 +225,7 @@ async def prepare_draw_reference_pngs(rt: Any, job: draw_command.Request) -> lis
 
     images = []
     for ref in job.reference_refs:
-        result = await rt.image_recovery.fetch_image_with_recovery(ref, resolve=rt.resolve_onebot_image,
-            onebot_http_url=rt.ONEBOT_HTTP_URL, access_token=rt.ONEBOT_ACCESS_TOKEN, timeout=rt.OCR_DOWNLOAD_TIMEOUT,
-            max_bytes=rt.OCR_MAX_BYTES_PER_IMAGE, allowed_content_types=rt.OCR_ALLOWED_CONTENT_TYPES)
+        result = await rt.fetch_group_image(ref)
         if result.status != "ok" or not result.content:
             raise rt.image_generation.GenerationError("reference_unavailable", stage="reference_fetch")
         try:
@@ -237,7 +240,7 @@ async def prepare_draw_prompt(rt: Any, job: draw_command.Request, content: str) 
     deadline = rt.time.monotonic() + rt.draw_context.PREPARATION_SECONDS
     async with rt.asyncio.timeout(rt.draw_context.PREPARATION_SECONDS):
         status = await rt.reply_resolution.hydrate_quotes(job.event, cached=rt.recent_message_by_id,
-                                                      fetch=rt.fetch_quoted_message, timeout=1)
+                                                      fetch=rt.quote_fetcher_for_group(job.group_id), timeout=1)
         items = list(rt.recent_messages_for_group(job.group_id))[-20:]
         def snapshot():
             return rt.draw_context.render(job.event, items, rt.account_roster_for_event(job.event),
@@ -409,7 +412,9 @@ async def submit_draw_command(rt: Any, event: dict[str, Any]) -> dict[str, Any]:
         return {"ok": True, "ignored": "not_draw_command"}
     if len(content) > 12000:
         return await rt.draw_notice(event, "描述太长了，请缩短到 12000 字以内。", epoch=epoch)
-    status = rt.DRAW_FLIGHT.submit(event, epoch, rt.process_draw_request, rt.draw_request_failed)
+    refs = rt.media_refs_for_event(event, max_refs=rt.OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=True
+                                  ) if event.get('_telegram_command') == '/draw' else ()
+    status = rt.DRAW_FLIGHT.submit(event, epoch, rt.process_draw_request, rt.draw_request_failed, reference_refs=tuple(refs))
     rt.increment_runtime_counter("commands_total")
     if status == "queued":
         await rt.draw_notice(event, "上一张还在画，已帮你排上队（排到时核对今日额度），画完就发。", epoch=epoch)
@@ -456,9 +461,11 @@ async def process_speak_request(rt: Any, job: speak_command.Request) -> None:
                            voice_script=job.script, voice_translation=job.translation)
     else:
         await rt.asyncio.wait_for(rt.reply_resolution.hydrate_quotes(
-            event, cached=rt.recent_message_by_id, fetch=rt.fetch_quoted_message), 10)
+            event, cached=rt.recent_message_by_id, fetch=rt.quote_fetcher_for_group(job.group_id)), 10)
         content = rt.speak_command.command_content(rt.onebot.message_to_text(
-            event.get("message"), bot_qq=rt.BOT_QQ, include_rich=False))
+            event.get("message"), bot_qq=rt.bot_id_for_event(event), include_rich=False))
+        if event.get('_telegram_command') == '/speak':
+            content = event.get('_telegram_args', '')
         if content is None:
             await rt.speak_request_failed(job, "invalid_command")
             return

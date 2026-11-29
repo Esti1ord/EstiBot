@@ -246,7 +246,7 @@ def conversation_input_for_event(rt: Any,
             cached = rt.recent_message_by_id(group_id, message_id) if message_id else None
             if cached and (
                 "机器人" in str(cached.get("role") or "")
-                or str(cached.get("user_id") or "") == str(event.get("self_id") or rt.BOT_QQ or "")
+                or str(cached.get("user_id") or "") == rt.bot_id_for_event(event)
             ):
                 reply_to_bot = True
                 break
@@ -484,8 +484,8 @@ def atmosphere_snapshot(rt: Any, group_id):
     items = [item for item in rt.recent_messages_for_group(group_id)
              if rt.sender_access_permitted({"group_id": group_id, "user_id": item.get("user_id")})]
     accounts = rt.account_roster_for_event({"message_type": "group", "group_id": group_id,
-                                        "self_id": rt.BOT_QQ})
-    rows = rt.atmosphere_observer.context_rows(items, bot_id=rt.BOT_QQ, accounts=accounts,
+                                        "self_id": rt.bot_id_for_group(group_id)})
+    rows = rt.atmosphere_observer.context_rows(items, bot_id=rt.bot_id_for_group(group_id), accounts=accounts,
                                            limit=rt.ATMOSPHERE_SETTINGS.context_messages)
     if not rows:
         return None
@@ -512,7 +512,7 @@ def atmosphere_dispatch(rt: Any, group_id, event, trigger):
     admitted = {**event, "_atmosphere_entry": trigger}
     text = rt.message_to_text(event.get("message"))
     action = rt.select_direct_route_action(admitted, text, group_id=group_id,
-        base_context_text=rt.message_to_text(event.get("message"), include_at=False),
+        base_context_text=rt.message_to_text(event.get("message"), bot_qq=rt.bot_id_for_event(event), include_at=False),
         message_identity=rt.message_identity_from_event(event))
     if action.get("kind") != "process_reply_intent":
         return action
@@ -541,7 +541,7 @@ def atmosphere_runtime(rt: Any):
 def remember_bot_reply(rt: Any, group_id: int | None, text: str, self_id: Any = None, *, web_research_status: str = "", public_evidence: object = None) -> None:
     if group_id is None or not text:
         return
-    bot_id = str(self_id or rt.BOT_QQ or "3975680980")
+    bot_id = str(self_id or rt.bot_id_for_group(group_id) or "3975680980")
     rt.remember_message_item(
         group_id,
         rt.context_store.make_bot_reply_item(text, bot_id=bot_id, max_chars=rt.CONTEXT_MAX_CHARS_PER_MESSAGE,
@@ -552,7 +552,7 @@ def remember_bot_reply(rt: Any, group_id: int | None, text: str, self_id: Any = 
 def remember_bot_pending_reply(rt: Any, group_id: int | None, user_text: str, self_id: Any = None, *, pending_id: str = "") -> None:
     if group_id is None:
         return
-    bot_id = str(self_id or rt.BOT_QQ or "3975680980")
+    bot_id = str(self_id or rt.bot_id_for_group(group_id) or "3975680980")
     rt.remember_message_item(
         group_id,
         rt.context_store.make_bot_pending_reply_item(user_text, bot_id=bot_id, max_chars=rt.CONTEXT_MAX_CHARS_PER_MESSAGE, pending_id=pending_id),
@@ -702,7 +702,7 @@ def build_memory_tools_for_group(rt: Any, group_id: int) -> memory_tools.MemoryT
         group_id,
         keyer=rt.memory_opaque_key,
         image_store=rt.image_memory_store(group_id),
-        bot_id=rt.BOT_QQ,
+        bot_id=rt.bot_id_for_group(group_id),
     )
 
 def remember_message(rt: Any, event: dict[str, Any], text_override: str | None = None, *, text_without_ocr: str | None = None, ocr_text_nonpersistent: bool = False) -> dict[str, Any] | None:
@@ -711,7 +711,7 @@ def remember_message(rt: Any, event: dict[str, Any], text_override: str | None =
         return None
     if not rt.is_allowed_group(event):
         return None
-    text = text_override if text_override is not None else rt.message_to_text(event.get("message"), include_at=False)
+    text = text_override if text_override is not None else rt.message_to_text(event.get("message"), bot_qq=rt.bot_id_for_event(event), include_at=False)
     if not text:
         text = "（非文本消息）"
     text = rt.text_utils.clip_context_text(text, rt.CONTEXT_MAX_CHARS_PER_MESSAGE)
@@ -754,7 +754,7 @@ def remember_message(rt: Any, event: dict[str, Any], text_override: str | None =
         item["real_at_bot"] = rt.is_at_me(event)
     rt.mark_repeated_bot_wording_for_human_message(group_id, item)
     rt.remember_message_item(group_id, item)
-    is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or rt.BOT_QQ or "")
+    is_bot_message = str(event.get("user_id") or "") == rt.bot_id_for_event(event)
     if rt.ATMOSPHERE_SETTINGS.enabled and not rt.ATMOSPHERE_SETTINGS.send_enabled and not is_bot_message:
         rt.atmosphere_runtime().notify(group_id, {"group_id": group_id,
             "message_id": rt.message_id_from_event(event), "user_id": event.get("user_id"),

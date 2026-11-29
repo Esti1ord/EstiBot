@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
-from qq_hermes_bridge import history_query, memory_tools, history_recovery
+from qq_hermes_bridge import history_query, memory_tools, history_recovery, telegram_adapter
 from qq_hermes_bridge import model_congestion
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import voice_output, voice_private_smoke
@@ -149,6 +149,12 @@ DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
 BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
+TELEGRAM_ENABLED = config_utils.parse_bool(os.getenv("TELEGRAM_ENABLED", "false"))
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_PROXY = os.getenv("TELEGRAM_PROXY", "")
+TELEGRAM_API_BASE_URL = os.getenv("TELEGRAM_API_BASE_URL", "https://api.telegram.org")
+TELEGRAM_ALLOWED_GROUP_IDS = telegram_adapter.parse_allowed_groups(os.getenv("TELEGRAM_ALLOWED_GROUPS", ""))
+TELEGRAM_ADMIN_IDS = group_moderation.admin_ids(os.getenv("TELEGRAM_ADMIN_IDS", ""))
 CHAT_ARCHIVE_CONFIG = chat_archive.config_from_values(
     os.getenv("CHAT_ARCHIVE_ENABLED", "false"),
     os.getenv("CHAT_ARCHIVE_FORMAT", "jsonl"),
@@ -315,6 +321,9 @@ OCR_FALLBACK_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_image_api_key_env
 OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
 # Legacy OCR_CONTEXT_GROUP_IDS is ignored: all connected groups share image access.
 OCR_CONTEXT_GROUP_IDS: set[int] = set()
+TELEGRAM_RUNTIME = telegram_adapter.TelegramRuntime(TELEGRAM_BOT_TOKEN, enabled=TELEGRAM_ENABLED,
+    proxy=TELEGRAM_PROXY, api_base_url=TELEGRAM_API_BASE_URL, allowed_groups=TELEGRAM_ALLOWED_GROUP_IDS,
+    max_image_bytes=OCR_MAX_BYTES_PER_IMAGE)
 OCR_MAX_CONCURRENT_TASKS = _ocr_env_int("OCR_MAX_CONCURRENT_TASKS", 2, minimum=1)
 OCR_MAX_CONCURRENT_FETCHES = _ocr_env_int("OCR_MAX_CONCURRENT_FETCHES", 4, minimum=1)
 OCR_MAX_CONCURRENT_PREPROCESSES = _ocr_env_int("OCR_MAX_CONCURRENT_PREPROCESSES", 2, minimum=1)
@@ -723,7 +732,7 @@ def name_triggers_for_group(group_id: int | None) -> list[str]:
 
 
 def is_name_mention(event: dict[str, Any]) -> bool:
-    text = onebot.message_to_text(event.get("message"), include_at=False, include_rich=False)
+    text = onebot.message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False, include_rich=False)
     return bool(matching.first_name_trigger(text, name_triggers_for_group(group_id_from_event(event))))
 
 
@@ -779,7 +788,7 @@ def schedule_history_index(group_id: object) -> None:
 def archive_inbound_event(event: object) -> str:
     detail_errors_before = getattr(CHAT_ARCHIVE_SERVICE, "detail_errors", 0)
     try:
-        status = CHAT_ARCHIVE_SERVICE.archive_inbound(event, bot_id=BOT_QQ)
+        status = CHAT_ARCHIVE_SERVICE.archive_inbound(event, bot_id=bot_id_for_event(event))
     except Exception:
         status = "error"
     observe_chat_archive_status(status)
@@ -799,7 +808,7 @@ def archive_outbound_message(group_id: object, message: object, response: object
         draw = draw_command.ARCHIVE_REQUEST.get()
         if draw and draw.group_id == group_id and draw_request_available(draw):
             options["image_prompt"] = draw.image_prompt
-        status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, BOT_QQ, message, response, **options)
+        status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, bot_id_for_group(group_id), message, response, **options)
     except Exception:
         status = "error"
     observe_chat_archive_status(status)
@@ -811,17 +820,32 @@ def archive_outbound_message(group_id: object, message: object, response: object
     return status
 
 
-def message_to_text(message: Any, include_at: bool = True) -> str:
+def bot_id_for_group(group_id: object) -> str:
+    if telegram_adapter.is_telegram_group(group_id):
+        return TELEGRAM_RUNTIME.bot_id or telegram_adapter.bot_id_from_token(TELEGRAM_BOT_TOKEN)
+    return BOT_QQ
+
+
+def bot_id_for_event(event: dict[str, Any]) -> str:
+    return str(event.get("self_id") or bot_id_for_group(event.get("group_id")) or "")
+
+
+def message_to_text(message: Any, include_at: bool = True, *, bot_qq=None) -> str:
     """兼容 OneBot 的 string 和 message segment array。"""
     return onebot.message_to_text(
         message,
         include_at=include_at,
-        bot_qq=BOT_QQ,
+        bot_qq=BOT_QQ if bot_qq is None else bot_qq,
     )
 
 
 def _sender_name(event: dict[str, Any]) -> str:
     return onebot.sender_name(event)
+
+
+def matches_event_text(event, text):
+    return any(text == message_to_text(event.get('message'), bot_qq=identity) for identity in
+               dict.fromkeys((bot_id_for_event(event), bot_id_for_group(event.get('group_id')))))
 
 
 def group_id_from_event(event: dict[str, Any], default: int | None = TARGET_GROUP_ID) -> int | None:
@@ -834,11 +858,14 @@ def required_group_id_from_event(event: dict[str, Any]) -> int | None:
 
 def group_access_enabled(group_id: object) -> bool:
     """Uniform capability access; the registry records data owners, not permissions."""
+    if telegram_adapter.is_telegram_group(group_id) and TELEGRAM_ALLOWED_GROUP_IDS:
+        return group_id in TELEGRAM_ALLOWED_GROUP_IDS
     return type(group_id) is int and 0 < group_id < group_registration.MAX_GROUP_ID
 
 
 def bot_admin(event: dict[str, Any]) -> bool:
-    return group_moderation.account(event.get("user_id")) in BOT_ADMIN_IDS
+    admins = TELEGRAM_ADMIN_IDS if telegram_adapter.is_telegram_group(event.get("group_id")) else BOT_ADMIN_IDS
+    return group_moderation.account(event.get("user_id")) in admins
 
 
 def sender_access_permitted(event: dict[str, Any]) -> bool:
@@ -1110,14 +1137,34 @@ def recent_message_by_id(group_id: int | None, message_id: str) -> dict[str, Any
 
 
 def is_reply_to_me(event: dict[str, Any]) -> bool:
-    return onebot.is_reply_to_me(event, bot_qq=BOT_QQ)
+    return onebot.is_reply_to_me(event, bot_qq=bot_id_for_event(event))
 
 
 def should_trigger_direct_reply(event: dict[str, Any]) -> bool:
     return is_at_me(event) or is_reply_to_me(event) or is_name_mention(event)
 
 
+_quote_group = ContextVar('quote_group', default=None)
+
+
+def quote_fetcher_for_group(group_id):
+    async def fetch(message_id):
+        token = _quote_group.set(group_id)
+        try:
+            return await fetch_quoted_message(message_id)
+        finally:
+            _quote_group.reset(token)
+    return fetch
+
+
 async def fetch_quoted_message(message_id: str) -> dict[str, Any]:
+    group_id = _quote_group.get()
+    if group_id is None or telegram_adapter.is_telegram_group(group_id):
+        cached = TELEGRAM_RUNTIME.get_cached_message(message_id, group_id)
+        if cached:
+            return {"status": "ok", "retcode": 0, "data": cached}
+        if group_id is not None:
+            return {"status": "failed", "retcode": 1}
     if ONEBOT_REVERSE_WS_ENABLED:
         return await ONEBOT_REVERSE_WS.call("get_msg", {"message_id": message_id}, timeout=3)
     headers = {"Authorization": f"Bearer {ONEBOT_ACCESS_TOKEN}"} if ONEBOT_ACCESS_TOKEN else {}
@@ -1143,7 +1190,18 @@ async def resolve_onebot_image(file_id: str) -> object:
         return response.json()
 
 
+async def fetch_group_image(ref):
+    limits = dict(timeout=OCR_DOWNLOAD_TIMEOUT, max_bytes=OCR_MAX_BYTES_PER_IMAGE,
+                  allowed_content_types=OCR_ALLOWED_CONTENT_TYPES)
+    if str(getattr(ref, 'file_id', '')).startswith('tgfile:'):
+        return await TELEGRAM_RUNTIME.fetch_media(ref, **limits)
+    return await image_recovery.fetch_image_with_recovery(ref, resolve=resolve_onebot_image,
+        onebot_http_url=ONEBOT_HTTP_URL, access_token=ONEBOT_ACCESS_TOKEN, **limits)
+
+
 async def resolve_group_file_url(group_id: int, file_id: str, busid: int | None = None, timeout: float = 5.0) -> object:
+    if telegram_adapter.is_telegram_group(group_id) or str(file_id).startswith("tgfile:"):
+        return await TELEGRAM_RUNTIME.resolve_file_base64(file_id, timeout=timeout)
     params = {"group_id": group_id, "file_id": file_id}
     if busid is not None:
         params["busid"] = busid
@@ -1185,7 +1243,7 @@ def reply_context_data_from_event(event: dict[str, Any], accounts=None) -> tuple
         text = str(data.get("text") or data.get("message") or data.get("content") or "").strip()
         mid = reply_segment_message_id(data)
         qq = reply_segment_sender_qq(data)
-        prefix = "正在回复机器人上一条发言" if reply_to_bot and qq == str(event.get("self_id") or BOT_QQ or "") else "引用消息"
+        prefix = "正在回复机器人上一条发言" if reply_to_bot and qq == bot_id_for_event(event) else "引用消息"
         if sources is not None:
             cached = next((item for item in reversed(sources) if mid and reply_actions.message_id(item) == mid), None)
         else:
@@ -1469,7 +1527,7 @@ def mark_event_seen(event: dict[str, Any]) -> bool:
 
 
 def is_at_me(event: dict[str, Any]) -> bool:
-    return onebot.is_at_me(event, bot_qq=BOT_QQ)
+    return onebot.is_at_me(event, bot_qq=bot_id_for_event(event))
 
 
 def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) -> dict[str, Any]:
@@ -1593,7 +1651,7 @@ def dialogue_focus_context_for_prompt(
 def account_roster_for_event(event: dict[str, Any]) -> speaker_identity.GroupAccounts:
     """Join platform account facts with the same key used by group memory."""
     group_id = group_id_from_event(event, default=None) or 0
-    self_id = str(event.get("self_id") or BOT_QQ or "")
+    self_id = bot_id_for_event(event)
     if not group_id or event.get("message_type") == "private":
         return speaker_identity.GroupAccounts(0, self_id)
     keyer = None
@@ -1657,7 +1715,7 @@ def speech_opt_out_blocks(event: dict[str, Any], *, own_until: float | None = No
 
 def resume_speech_on_at(event: dict[str, Any]) -> None:
     if (speech_opt_out_active(event) and is_at_me(event)
-            and str(event.get("user_id") or "") != str(event.get("self_id") or BOT_QQ)):
+            and str(event.get("user_id") or "") != bot_id_for_event(event)):
         SPEECH_EXIT_STATE.clear(speech_group_hash(group_id_from_event(event)), now=time.time())
 
 
@@ -1749,8 +1807,8 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
     history = transcript_prompt.history_from_context(
         reply_context_messages(event)[-context_retention_limit():],
         current_mid=str(event.get("message_id") or ""), current_user_id=user_id,
-        current_text_forms={str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip()},
-        bot_id=str(event.get("self_id") or BOT_QQ), accounts=accounts)
+        current_text_forms={str(user_text).strip(), message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False).strip()},
+        bot_id=bot_id_for_event(event), accounts=accounts)
     transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
     rendered = transcript_prompt.render(transcript_request, tuple(history),
                                          account_context=account_context, reply_required=is_at_me(event),
@@ -1802,9 +1860,7 @@ def build_prompt(
         # Bind actual segments before clipping. Rendered @names (or raw @digits)
         # are ambiguous and must not be regex-rewritten elsewhere in the body.
         # Preserve explicit caller overrides/coalesced inputs when they differ.
-        source_forms = {message_to_text(event.get("message")), onebot.message_to_text(
-            event.get("message"), bot_qq=str(event.get("self_id") or BOT_QQ or ""))}
-        if user_text.strip() in source_forms:
+        if matches_event_text(event, user_text.strip()):
             user_text = speaker_identity.prompt_message_text(event.get("message"), accounts, omit_self_at=True)
     clipped = text_utils.clip_context_text(user_text, MAX_PROMPT_CHARS)
     fact_mode = event.get("_conversation_fact_mode")
@@ -2532,7 +2588,9 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
             _forward_retry_after.pop(group_id, None)
     data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
     try:
-        if ONEBOT_REVERSE_WS_ENABLED:
+        if telegram_adapter.is_telegram_group(group_id):
+            data = await TELEGRAM_RUNTIME.send_group_msg(group_id, message)
+        elif ONEBOT_REVERSE_WS_ENABLED:
             action, params = outbound.group_send_request(group_id, message)
             data = await ONEBOT_REVERSE_WS.call(
                 action, params,
@@ -2737,13 +2795,11 @@ async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any],
     return {"ok": True, "replied": True, "trigger": trigger, **extra}
 
 
-def runtime_dialogue_application_context() -> dialogue_frame.ApplicationContext:
+def runtime_dialogue_application_context(group_id=None) -> dialogue_frame.ApplicationContext:
     """Inject current runtime owners without freezing bridge globals."""
     return dialogue_frame.ApplicationContext(
-        message_to_text=lambda message, include_at: message_to_text(
-            message,
-            include_at=include_at,
-        ),
+        message_to_text=lambda message, include_at: message_to_text(message, include_at=include_at,
+            **({'bot_qq': bot_id_for_group(group_id)} if telegram_adapter.is_telegram_group(group_id) else {})),
         group_id_from_event=lambda event: group_id_from_event(event, default=None),
         sender_name_from_event=lambda event: _sender_name(event),
         message_id_from_event=lambda event: message_id_from_event(event),
@@ -2758,7 +2814,7 @@ def runtime_dialogue_application_context() -> dialogue_frame.ApplicationContext:
         is_reply_to_bot=lambda event: is_reply_to_me(event),
         is_name_mention=lambda event: is_name_mention(event),
         media_context_available=lambda value: direct_media_context_available(value),
-        bot_id=BOT_QQ if type(BOT_QQ) in {str, int} else "",
+        bot_id=bot_id_for_group(group_id),
     )
 
 
@@ -2781,12 +2837,12 @@ def build_runtime_conversation_frame(
         if type(event) is not dict:
             return None
         if current_user_text is None:
-            derived_text = message_to_text(event.get("message"), include_at=False)
+            derived_text = message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False)
             current_user_text = derived_text
             prompt_user_text = derived_text
             search_user_text = derived_text
             base_context_text = derived_text or "（非文本消息）"
-        app_context = runtime_dialogue_application_context()
+        app_context = runtime_dialogue_application_context(event.get("group_id"))
         snapshot = queued_intent.get("_reply_context_snapshot")
         if type(snapshot) is reply_actions.ContextSnapshot and snapshot.targets.matches(event):
             app_context = replace(app_context, recent_messages_for_group=lambda gid:
@@ -3059,7 +3115,7 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
         return "failed"
     if not available():
         return "skipped"
-    message = outbound.forward_long_reply(outbound.text_segments(text), text=text, self_id=BOT_QQ)
+    message = outbound.forward_long_reply(outbound.text_segments(text), text=text, self_id=bot_id_for_group(group_id))
     return await _send_scheduled_message(group_id, message, text, "操作员配置的定时提醒", available)
 
 
@@ -3106,7 +3162,7 @@ async def _send_scheduled_message(group_id, message, text, annotation, available
     if not message_id:
         return "failed"
     if available():
-        remember_bot_reply(group_id, text, BOT_QQ)
+        remember_bot_reply(group_id, text, bot_id_for_group(group_id))
         item = recent_messages_for_group(group_id)[-1]
         item["message_id"] = message_id
         item["annotation"] = annotation
@@ -3141,12 +3197,16 @@ async def app_lifespan(app: FastAPI):
         availability_task = asyncio.create_task(checkpoint_availability())
     try:
         watchdog.start()
+        if TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN:
+            await TELEGRAM_RUNTIME.start(process_onebot_event, apply_edited_group_message)
         if SCHEDULED_SPEECH_ENABLED:
             _scheduled_speech = scheduled_speech.Scheduler(SCHEDULED_SPEECH_FILE, SCHEDULED_SPEECH_STATE,
                 dispatch=dispatch_scheduled_speech, remind_send=dispatch_user_reminder, record=log)
             _scheduled_speech.start()
         yield
     finally:
+        if TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN:
+            await TELEGRAM_RUNTIME.close()
         if _scheduled_speech is not None:
             await _scheduled_speech.close()
             _scheduled_speech = None
@@ -3201,7 +3261,7 @@ async def send_voice_greeting(group_id: int, message: list[dict], transcript: st
     if suppressed:
         return {"status": "failed", "retcode": 1}
     if send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data) and _reply_trace_epochs.get(group_id, 0) == epoch:
-        remember_bot_reply(group_id, transcript, BOT_QQ)
+        remember_bot_reply(group_id, transcript, bot_id_for_group(group_id))
         item = recent_messages_for_group(group_id)[-1]
         item["message_id"] = chat_archive.outbound_message_id(data)
         item["annotation"] = "操作员授权的打招呼语音；正文为语音合成输入文本"
@@ -3548,14 +3608,14 @@ def select_direct_route_action(
     message_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     route_group_id = group_id if group_id is not None else group_id_from_event(event)
-    if is_at_me(event) and user_text == message_to_text(event.get("message")):
+    if is_at_me(event) and matches_event_text(event, user_text):
         user_text = speaker_identity.prompt_message_text(event["message"], account_roster_for_event(event), omit_self_at=True)
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS and not event.get("_atmosphere_entry"),
         should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
-            message_to_text(event.get("message"), include_at=False)
+            message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False)
             if isinstance(event.get("message"), list) else text
         ),
         should_rate_limit_fn=should_rate_limit_direct_enqueue,
@@ -3582,6 +3642,12 @@ async def execute_route_action(action: dict[str, Any]) -> dict[str, Any]:
 async def onebot_event(req: Request) -> dict[str, Any]:
     require_inbound_auth(req)
     event = await req.json()
+    return await process_qq_event(event)
+
+
+async def process_qq_event(event):
+    if isinstance(event, dict) and telegram_adapter.is_telegram_group(event.get('group_id')):
+        return {'ok': True, 'ignored': 'other_group'}
     return await process_onebot_event(event)
 
 
@@ -3589,7 +3655,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
 async def onebot_reverse_socket(socket: WebSocket):
     await ONEBOT_REVERSE_WS.serve(
         socket, token=ONEBOT_ACCESS_TOKEN, bot_id=BOT_QQ,
-        enabled=ONEBOT_REVERSE_WS_ENABLED, on_event=process_onebot_event,
+        enabled=ONEBOT_REVERSE_WS_ENABLED, on_event=process_qq_event,
     )
 
 
@@ -3598,6 +3664,24 @@ async def onebot_reverse_status(req: Request):
     if not ONEBOT_ACCESS_TOKEN or not app_helpers.request_is_authorized(req.headers, ONEBOT_ACCESS_TOKEN):
         raise HTTPException(status_code=401, detail="unauthorized")
     return {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()}
+
+
+@app.get("/telegram/status")
+async def telegram_status(req: Request):
+    if not any(token and app_helpers.request_is_authorized(req.headers, token)
+               for token in (BRIDGE_INBOUND_TOKEN, ONEBOT_ACCESS_TOKEN)):
+        raise HTTPException(status_code=401, detail="unauthorized")
+    return TELEGRAM_RUNTIME.status()
+
+
+async def apply_edited_group_message(event):
+    if is_allowed_group(event):
+        item = recent_message_by_id(event['group_id'], str(event['message_id']))
+        if item is not None:
+            text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
+            item['text'] = text_utils.clip_context_text(text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
+            if 'text_without_ocr' in item:
+                item['text_without_ocr'] = item['text']
 
 
 async def process_moderation_command(event: dict[str, Any], command: tuple) -> dict[str, Any]:
@@ -3731,8 +3815,19 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     event["_reply_trace_epoch"] = _reply_trace_epochs.get(group_id, 0)
     trace_reply_event(event, "received", message_id=message_id_from_event(event),
         user_id=event.get("user_id"), self_id=event.get("self_id"),
-        text=message_to_text(event.get("message")), segments=event.get("message"))
-    user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
+        text=message_to_text(event.get("message"), bot_qq=bot_id_for_event(event)), segments=event.get("message"))
+    user_text = onebot.message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_rich=False)
+    if telegram_adapter.is_telegram_group(group_id):
+        command = event.get('_telegram_command')
+        if command in {'/draw', '/speak', '/wordcloud', '/daily'}:
+            remember_message(event)
+            if command == '/draw':
+                return await submit_draw_command(event)
+            if command == '/speak':
+                return await enqueue_speak_command(event)
+            return await submit_fun_command(event)
+        if command in {'/jrrp', '/stat'} and not event.get('_telegram_args'):
+            user_text = command[1:]
     # Explicit command exceptions coexist with their model-owned tools.
     if is_jrrp_command(user_text) or stat_command.is_stat_command(user_text):
         command = "jrrp" if is_jrrp_command(user_text) else "stat"
@@ -3749,16 +3844,16 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         return result
 
     quote_status = await reply_resolution.hydrate_quotes(
-        event, cached=recent_message_by_id, fetch=fetch_quoted_message,
+        event, cached=recent_message_by_id, fetch=quote_fetcher_for_group(group_id),
     )
     if quote_status != "skipped":
         log({"type": "quote_resolution", "status": quote_status})
     direct_trigger = should_trigger_direct_reply(event)
     trace_reply_event(event, "input_prepared", quote_status=quote_status,
-                      direct_candidate=direct_trigger, text=message_to_text(event.get("message")))
+                      direct_candidate=direct_trigger, text=message_to_text(event.get("message"), bot_qq=bot_id_for_event(event)))
     if (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
             and conversation_controller_active(event)):
-        if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
+        if str(event.get("user_id") or "") == bot_id_for_event(event):
             remember_message_and_schedule_context_ocr(event)
             return {"ok": True, "ignored": "atmosphere_self"}
         if direct_trigger:
@@ -3777,8 +3872,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "not_at_me"}
 
-    user_text = message_to_text(event.get("message"))
-    base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
+    user_text = message_to_text(event.get("message"), bot_qq=bot_id_for_event(event))
+    base_context_text = message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
     remember_message(event, base_context_text)
     # Native participation must decide before new image work. Images remain

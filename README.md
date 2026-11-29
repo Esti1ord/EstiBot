@@ -1,11 +1,15 @@
-# qq-hermes：独立 QQ 群聊机器人服务
+# qq-hermes：QQ / Telegram 群聊机器人服务
 
 `qq-hermes` 是一个基于 FastAPI、NapCat / OneBot v11 和 OpenAI-compatible HTTP API 的独立 QQ 群聊机器人服务。回答生成、原生工具循环、联网搜索与网页读取、图片识别与绘图、群聊历史归档检索、语音合成、本地管理面板和内容安全指标均由本仓库直接实现。
 
 ## 架构概览
 
+Telegram 为可选入口，默认关闭。设置 `TELEGRAM_ENABLED=true` 和 `TELEGRAM_BOT_TOKEN` 后，服务会移除该 bot 已有的 webhook（保留待处理更新），开始长轮询。一个 token 只供一个轮询实例使用。`TELEGRAM_ALLOWED_GROUPS` 接受逗号分隔的负数 chat ID；留空表示允许所有 Telegram 群。私聊和频道不参与。Telegram 管理员单独配置在 `TELEGRAM_ADMIN_IDS`，不会继承 QQ 管理员权限。需要代理时设置 `TELEGRAM_PROXY`。使用入站或 OneBot 访问令牌查询 `/telegram/status`；不要用 Telegram bot token 访问此接口。
+
 ```text
 NapCat / OneBot v11 (HTTP Webhook & Reverse WS)
+        |    Telegram Bot API (getUpdates via telegram_adapter.py)
+        |      /
         |
         v
 bridge.py -> qq_hermes_bridge/runtime.py
@@ -64,7 +68,7 @@ qq-hermes/
 
 ```bash
 python3 -m venv venv
-./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pypdf pytest
+./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pypdf numpy soundfile pytest
 cp .env.example .env
 ```
 

@@ -614,6 +614,8 @@ async def admin_history_recover(rt: Any, req: Request, payload: AdminHistoryReco
     rt.require_admin_access(req)
     if not rt.group_access_enabled(payload.group_id):
         raise rt.HTTPException(status_code=400, detail="invalid_group")
+    if rt.telegram_adapter.is_telegram_group(payload.group_id):
+        raise rt.HTTPException(status_code=409, detail="telegram_history_unavailable")
     try:
         rt.history_recovery.time_window(payload.after, payload.before)
     except (ValueError, TypeError, OverflowError):
@@ -630,7 +632,7 @@ async def admin_history_recover(rt: Any, req: Request, payload: AdminHistoryReco
         async def call(action, params):
             return await rt.ONEBOT_REVERSE_WS.call(action, params, timeout=15)
         result = await rt.history_recovery.recover(rt.CHAT_ARCHIVE_SERVICE, call,
-            group_id=group_id, bot_id=rt.BOT_QQ, after=payload.after, before=payload.before,
+            group_id=group_id, bot_id=rt.bot_id_for_group(group_id), after=payload.after, before=payload.before,
             max_pages=payload.max_pages, excluded=lambda _mid: False)
         return {"ok": True, **result}
     finally:
@@ -764,6 +766,7 @@ async def health(rt: Any, req: Request) -> dict[str, Any]:
         detailed=detailed,
     )
     if detailed:
+        result["telegram"] = rt.TELEGRAM_RUNTIME.status()
         result["draw"] = rt.draw_status()
         result["fun_commands"] = rt.fun_status()
     return result

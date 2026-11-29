@@ -82,6 +82,10 @@ def records_for_event(event: dict, context_messages: Sequence[dict], group_id: i
 
     quoted = {onebot.reply_segment_message_id(part['data']) for part in message_content.segments(event.get('message'))
               if part.get('type') == 'reply' and isinstance(part.get('data'), dict)} - {''}
+    if event.get('_platform') == 'telegram':
+        for part in onebot.reply_segments(event):
+            for descriptor in extract_file_descriptors(part['data'].get('message')):
+                add(GroupFileRecord(group_id, current_id, 'reply', **descriptor))
     for relation in ('reply', 'recent'):
         for item in reversed(context_messages):
             if len(records) >= MAX_DIRECTORY_FILES:

@@ -54,6 +54,17 @@ else
   fail "bridge health 不正常: ${bridge_resp:-无响应}"
 fi
 
+if [ "${TELEGRAM_ENABLED:-false}" = "true" ]; then
+  section "Telegram"
+  tg_status="$(curl -fsS --noproxy '*' -m 5 -H "Authorization: Bearer ${BRIDGE_INBOUND_TOKEN:-$TOKEN}" \
+    "${BRIDGE_URL%/health}/telegram/status" 2>/dev/null | json_get_bool connected)"
+  if [ "$tg_status" = "true" ]; then
+    pass "Telegram long poller connected"
+  else
+    fail "Telegram disconnected or status unavailable"
+  fi
+fi
+
 section "NapCat container"
 if ! command -v docker >/dev/null 2>&1; then
   fail "docker 命令不存在"

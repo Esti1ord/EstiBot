@@ -9,6 +9,11 @@ import pytest
 from qq_hermes_bridge import config_utils, log_retention
 
 os.environ["SCHEDULED_SPEECH_ENABLED"] = "false"
+os.environ["TELEGRAM_ENABLED"] = "false"
+os.environ["TELEGRAM_BOT_TOKEN"] = ""
+os.environ["TELEGRAM_PROXY"] = ""
+os.environ["TELEGRAM_ALLOWED_GROUPS"] = ""
+os.environ["TELEGRAM_ADMIN_IDS"] = ""
 
 # Admission is always open. Keep automatic discovery entirely in synthetic storage.
 _test_group_storage = tempfile.TemporaryDirectory(prefix="esti-pytest-groups-")

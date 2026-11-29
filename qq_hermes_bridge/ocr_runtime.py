@@ -851,15 +851,7 @@ async def fetch_and_prepare_ocr_media(rt: Any,
 
     async def fetch_operation() -> media_fetch.MediaFetchResult:
         fetch_timing["started"] = rt.runtime_now()
-        return await rt.image_recovery.fetch_image_with_recovery(
-            ref,
-            resolve=rt.resolve_onebot_image,
-            onebot_http_url=rt.ONEBOT_HTTP_URL,
-            access_token=rt.ONEBOT_ACCESS_TOKEN,
-            timeout=rt.OCR_DOWNLOAD_TIMEOUT,
-            max_bytes=rt.OCR_MAX_BYTES_PER_IMAGE,
-            allowed_content_types=rt.OCR_ALLOWED_CONTENT_TYPES,
-        )
+        return await rt.fetch_group_image(ref)
 
     try:
         fetch_stage = await scheduler.run_fetch(

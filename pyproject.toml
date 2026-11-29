@@ -9,6 +9,8 @@ dependencies = [
     "pydantic",
     "Pillow",
     "pypdf",
+    "numpy",
+    "soundfile",
 ]
 
 [tool.pytest.ini_options]

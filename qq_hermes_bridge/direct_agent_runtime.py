@@ -157,11 +157,11 @@ async def generate_direct_agent_reply(rt: Any,
         group_id=group_id, previous_records=getattr(prompt, "public_records", ()), extra_urls=card_urls)
     file_records = rt.group_file_reader.records_for_event(event, context_messages, group_id)
     file_owner = rt.group_file_reader.GroupFileReader(file_records, group_id=group_id,
-        resolve_file_url=rt.resolve_group_file_url, fetch_message=rt.fetch_quoted_message,
+        resolve_file_url=rt.resolve_group_file_url, fetch_message=rt.quote_fetcher_for_group(group_id),
         available=lambda mid: rt.recent_message_by_id(group_id, mid) is not None)
     shared_records = rt.shared_messages.records_for_event(event, context_messages, group_id)
     shared_owner = rt.shared_messages.SharedMessages(shared_records, group_id=group_id,
-        fetch_forward=rt.fetch_forward_message, fetch_message=rt.fetch_quoted_message, image_text=shared_image_text,
+        fetch_forward=rt.fetch_forward_message, fetch_message=rt.quote_fetcher_for_group(group_id), image_text=shared_image_text,
         mention_text=shared_mention_text, author_text=shared_author_text, on_read=keep_shared_read,
         available=lambda mid: rt.recent_message_by_id(group_id, mid) is not None)
     await shared_owner.prepare_inline()
@@ -206,7 +206,7 @@ async def generate_direct_agent_reply(rt: Any,
             if slot.needs_lookup and rt.reply_images.identity(refs[index - 1]) == rt.reply_images.identity(slot.ref):
                 try:
                     if slot.message_id not in recovered_messages:
-                        recovered_messages[slot.message_id] = await rt.fetch_quoted_message(slot.message_id)
+                        recovered_messages[slot.message_id] = await rt.quote_fetcher_for_group(group_id)(slot.message_id)
                     recovered = rt.reply_images.restore(slot, recovered_messages[slot.message_id], group_id)
                 except Exception:
                     return False
@@ -627,7 +627,7 @@ async def generate_direct_agent_reply(rt: Any,
         def worker_shared():
             # Text-only: do not mutate the parent's image directory or account roster.
             return rt.shared_messages.SharedMessages(shared_records, group_id=group_id,
-                fetch_forward=rt.fetch_forward_message, fetch_message=rt.fetch_quoted_message,
+                fetch_forward=rt.fetch_forward_message, fetch_message=rt.quote_fetcher_for_group(group_id),
                 on_read=keep_shared_read,
                 available=lambda mid: worker_available() and rt.recent_message_by_id(group_id, mid) is not None)
 
@@ -1012,7 +1012,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
             if generation_failed:
                 return message
             return rt.outbound.forward_long_reply(message, text=reply,
-                self_id=str(event.get("self_id") or rt.BOT_QQ or ""))
+                self_id=rt.bot_id_for_event(event))
 
         outbound_reply = present_text(outbound_reply)
         rt.trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)

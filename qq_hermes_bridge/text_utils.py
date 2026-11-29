@@ -15,7 +15,7 @@ _SECRET_ASSIGNMENT_RE = re.compile(
 )
 _CHINESE_SECRET_RE = re.compile(r"(?:密钥|口令|密码|验证码|访问令牌|登录态)\s*[：:=]?\s*[A-Za-z0-9._~+/=-]{4,}")
 _COMMON_TOKEN_RE = re.compile(
-    r"\btvly-[A-Za-z0-9_-]{12,}|\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
+    r"\btvly-[A-Za-z0-9_-]{12,}|(?:\b|(?<=/bot))\d{5,20}:[A-Za-z0-9_-]{30,}|\b(?:sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[baprs]-[A-Za-z0-9-]{12,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,})\b"
 )
 
 SENSITIVE_KEY_NAMES = frozenset(
@@ -44,6 +44,7 @@ TEXT_REDACTION_PATTERNS = (
     re.compile(r"(?i)\b(cookie|set-cookie)\s*[:=]\s*[^\s]+"),
     re.compile(r"(?i)\b(access[_-]?token|api[_-]?key|secret|password|passwd|token)\s*[:=]\s*[^\s&]+"),
     re.compile(r"(?i)\b(qr|qrcode)\s*[:=]\s*[^\s]+"),
+    re.compile(r"(?i)https?://api\.telegram\.org/(?:file/)?bot[^\s/'\"<>]+"),
     re.compile(r"(?i)https?://\S*(?:qr|qrcode|login|token|cookie|ticket)\S*"),
     re.compile(r"\b[A-Za-z0-9_\-]{32,}\b"),
 )
