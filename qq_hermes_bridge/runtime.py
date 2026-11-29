@@ -2806,7 +2806,7 @@ async def send_group_msg_once(group_id: int, message: str | list[dict], duplicat
 
 
 async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], *, once: bool = False, duplicate_window: float = 30.0, scope: str = "",
-                                      before_send: Callable[[], str] | None = None) -> tuple[dict[str, Any], bool]:
+                                      before_send: Callable[[], str] | None = None, text_followup: bool = False) -> tuple[dict[str, Any], bool]:
     global _last_reply_at
     start = runtime_now()
     waited_ms = 0
@@ -2814,7 +2814,8 @@ async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], 
     suppressed = False
     async with send_lock_for_group(group_id):
         last_reply_at = _last_reply_at_by_group.get(group_id, 0.0)
-        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - last_reply_at)
+        interval = min(.6, MIN_SECONDS_BETWEEN_REPLIES) if text_followup else MIN_SECONDS_BETWEEN_REPLIES
+        wait = interval - (time.time() - last_reply_at)
         if wait > 0:
             wait_start = runtime_now()
             await asyncio.sleep(wait)

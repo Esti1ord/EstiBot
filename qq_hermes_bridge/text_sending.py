@@ -15,11 +15,20 @@ POLICY = """【文字发送】
 已发送内容不能撤作草稿；后续结合已说内容和新增群聊决定是否继续，短接梗也可以，不必每条都有新事实。不要重复已发文字或绘图、语音的接单提示，不为旁人的新问题另开任务。
 end_turn=true 表示发完结束；已成功发言或本轮媒体任务已实际发送提示后也可单独 finish_reply 结束而不补总结。需要对方回答的问题问完就结束，不等待或自问自答。每轮最多两条模型文字，最终正文也计入，共享本轮时间和调用预算。"""
 
+DIRECT_POLICY = """【文字发送与分条】
+默认一条自然正文说完即可。单次触发最多可发 3 条文字气泡（表情包 send_meme 另计最多 1 张），无需申请额外次数。
+仅在以下场景按需分多条发送，普通同一对象的问答或闲聊不拆碎刷屏：
+1. 多对象或多件事分别回应：用 send_text 的 messages 数组一次提交 2～3 条气泡，分别为每条指定各自的 reply_to 引用或 mentions；
+2. 明显转折或简短补刀：先给干脆结论、再追一句独立吐槽或补充时，可用 messages 分 2 条发出；
+3. 耗时查询先接话：需要联网深搜、读长文/群文件或深度看图时，可在调用查询工具的同一轮并列调用一次 send_text 先发一句简短自然的接话，查完后再根据结果发正式结论（若无需再补则调用 finish_reply）。
+单独调用 send_text 时 end_turn 默认 true（发完即结束本轮）；若发完后还需继续下一步操作，显式设 end_turn=false。已发内容不能撤回，后续不重复已发意思，也不代答处理期间旁人新开的独立问题。"""
+
 ARCHIVE_AVAILABLE: ContextVar[Callable[[], bool] | None] = ContextVar("text_archive_available", default=None)
 
 
 NAMES = frozenset({'send_text', 'finish_reply'})
 MAX_ARGUMENT_CHARS = 70000
+MAX_BATCH_ARGUMENT_CHARS = 380000
 
 
 def normalize_arguments(args: dict) -> dict:
@@ -70,8 +79,23 @@ def rejected_send(error: Exception, *, planned: bool, plan_optional: bool = Fals
     return {'status': 'not_sent', 'reason': code, 'instruction': stage + _REPAIR_NOTES[code]}
 
 
-def schemas() -> list[dict]:
-    return [
+def extract_bubbles(args: dict, *, plan_optional: bool) -> list[dict]:
+    if type(args) is not dict or ('text' in args) == ('messages' in args) or ('messages' in args and not plan_optional):
+        raise ValueError('text_protocol')
+    bubbles = args.get('messages', [args])
+    if type(bubbles) is not list or not 1 <= len(bubbles) <= 3:
+        raise ValueError('text_protocol')
+    defaults = delivery_fields(args)
+    result = []
+    for bubble in bubbles:
+        if type(bubble) is not dict or type(bubble.get('text')) is not str or not 1 <= len(bubble['text']) <= 10000:
+            raise ValueError('text_invalid_body')
+        result.append({'text': bubble['text'], **defaults, **delivery_fields(bubble)})
+    return result
+
+
+def schemas(*, plan_optional: bool = False) -> list[dict]:
+    tools = [
         {'type': 'function', 'function': {'name': 'send_text',
          'description': '立即发送本轮已确定的一条文字；确认参与后可调用，并在同轮剩余预算内继续处理。单独调用。',
          'parameters': {'type': 'object', 'additionalProperties': False,
@@ -85,6 +109,17 @@ def schemas() -> list[dict]:
          'description': '本轮已成功发出文字或媒体任务已实际发送消息后结束，不再补正文；接单计划不算已发消息。',
          'parameters': {'type': 'object', 'additionalProperties': False, 'properties': {}, 'required': []}}},
     ]
+    if plan_optional:
+        function = tools[0]['function']
+        function['description'] = '立即发送 text 或 messages（二选一），可与查询工具同轮调用。'
+        params = function['parameters']
+        fields = params['properties']
+        fields['messages'] = {'type': 'array', 'minItems': 1, 'maxItems': 3, 'items': {
+            'type': 'object', 'additionalProperties': False, 'required': ['text'],
+            'properties': {key: value for key, value in fields.items() if key != 'end_turn'}}}
+        fields['end_turn'] = {'type': 'boolean', 'description': '单独调用默认 true；与查询并用时自动继续。'}
+        params['required'] = []
+    return tools
 
 
 @dataclass(repr=False)

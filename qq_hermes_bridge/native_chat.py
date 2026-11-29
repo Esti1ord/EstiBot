@@ -34,7 +34,7 @@ class Turn:
     diagnostics: dict = field(default_factory=dict)
 
 
-def parse_turn(payload: object) -> Turn:
+def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
     if type(payload) is not dict:
         return Turn(False, reason="invalid_response")
     choices = payload.get("choices")
@@ -62,7 +62,8 @@ def parse_turn(payload: object) -> Turn:
         name, arguments = fn.get("name"), fn.get("arguments")
         if type(name) is not str or len(name) > 80 or type(arguments) is not str:
             return Turn(False, reason="invalid_tool_calls")
-        argument_limit = (text_sending.MAX_ARGUMENT_CHARS if name in text_sending.NAMES else
+        argument_limit = (text_sending.MAX_BATCH_ARGUMENT_CHARS if name == 'send_text' and batch_text else
+                          text_sending.MAX_ARGUMENT_CHARS if name in text_sending.NAMES else
                           100000 if name == "finish_turn" else turn_understanding.MAX_ARGUMENT_CHARS
                           if name == turn_understanding.NAME else FINISH_TASK_ARGUMENT_CHARS if name == "finish_task" else 6000)
         if len(arguments) > argument_limit:
@@ -98,9 +99,9 @@ def parse_turn(payload: object) -> Turn:
                 first.get("finish_reason") == "length", diagnostics)
 
 
-def response_state(payload: object) -> str:
+def response_state(payload: object, *, batch_text: bool = False) -> str:
     """Use the native parser for monitoring, including its tool-call bounds."""
-    turn = parse_turn(payload)
+    turn = parse_turn(payload, batch_text=batch_text)
     return "valid" if turn.ok else "empty" if turn.reason == "empty_answer" else "invalid"
 
 
@@ -118,8 +119,10 @@ async def complete(messages: list[dict], tools: list[dict], *,
             "max_tokens": max(64, min(16384, config.max_output_tokens or 8192))}
     if temperature is not None:
         body["temperature"] = temperature
+    batch_text = any(tool.get('function', {}).get('name') == 'send_text'
+                     and 'messages' in tool['function'].get('parameters', {}).get('properties', {}) for tool in tools)
     if tools:
-        body.update(tools=tools, tool_choice="auto" if allow_tools else "none", parallel_tool_calls=False)
+        body.update(tools=tools, tool_choice="auto" if allow_tools else "none", parallel_tool_calls=allow_tools and batch_text)
     if json_output:
         body["response_format"] = {"type": "json_object"}
     if urlsplit(config.base_url).hostname == "api.deepseek.com" and config.model in {"deepseek-flash", "deepseek-v4-pro"}:
@@ -133,7 +136,7 @@ async def complete(messages: list[dict], tools: list[dict], *,
             url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
             body=body, timeout=config.timeout, transport=transport,
             usage_purpose=config.usage_purpose, usage_phase=config.usage_phase,
-            response_classifier=response_state)
+            response_classifier=lambda payload: response_state(payload, batch_text=batch_text))
         if not 200 <= response.status_code < 300:
             diagnostics = {"http_status": response.status_code}
             try:
@@ -148,7 +151,7 @@ async def complete(messages: list[dict], tools: list[dict], *,
             payload = response.json()
         except ValueError:
             return Turn(False, reason="invalid_json", diagnostics={"http_status": response.status_code})
-        return parse_turn(payload)
+        return parse_turn(payload, batch_text=batch_text)
     except (TimeoutError, httpx.TimeoutException) as exc:
         return Turn(False, reason="timeout", diagnostics={"error_type": openai_compat.failure_type(exc)})
     except (httpx.NetworkError, httpx.RemoteProtocolError) as exc:

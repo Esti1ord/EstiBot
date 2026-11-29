@@ -1018,6 +1018,8 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         if text_turn is not None:
             if text_turn.duplicate(reply):
                 return {"ok": True, "replied": False, "ignored": "duplicate_text"}
+            if rt.CONVERSATION_CANDIDATE_STAGE == 'context' and text_turn.sent_count and rt.MIN_SECONDS_BETWEEN_REPLIES > 0:
+                send_options['text_followup'] = True
             text_turn.dispatching = True
         send_start = rt.runtime_now()
         def present_text(message):
@@ -1195,7 +1197,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
             and rt.is_allowed_group(event) and rt.sender_access_permitted(event)
             and rt.group_id_from_event(event, default=None) == group_id
             and rt._reply_trace_epochs.get(group_id, 0) == opportunity_epoch
-            and not queued_intent.get("_trigger_recalled")))
+            and not queued_intent.get("_trigger_recalled")), limit=3 if rt.CONVERSATION_CANDIDATE_STAGE == 'context' else 2)
         queued_intent["_text_turn"] = text_turn
     try:
         if not model_actions:

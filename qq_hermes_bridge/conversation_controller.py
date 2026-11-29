@@ -20,7 +20,7 @@ DIRECT_POLICY = """【发言流程】
 结合当前消息和已有资料直接回复，按需调用工具，不必先写计划。
 可选发言先用 choose_delivery 确认参与或 skip_reply 保持沉默；已确定参与时直接接话。
 普通回复默认面向当前作者。需要指定对象、引用或提及时可用 choose_delivery。
-查询时附带的正文会先发送；控制和操作工具的附言不发送。也可用 send_text 发言，已有发送结果可 finish_reply。工具回执是执行结果，先前计划不是。"""
+查询时可并列调用一次 send_text 先接话，或用查询附言接话；不要两者并用。控制和操作工具的附言不发送。已有发送结果可 finish_reply。"""
 
 PROTOCOL_ERRORS = frozenset({
     "json", "unknown", "controller_duplicate_key", "controller_arguments", "controller_constant",

@@ -174,7 +174,12 @@ def valid_arguments(args: object, spec: dict) -> bool:
     def valid(value, prop):
         typ = prop["type"]
         if typ == "string":
-            return type(value) is str and len(value) <= prop.get("maxLength", 6000) and ("enum" not in prop or value in prop["enum"])
+            return type(value) is str and prop.get("minLength", 0) <= len(value) <= prop.get("maxLength", 6000) and ("enum" not in prop or value in prop["enum"])
+        if typ == "object":
+            fields = prop["properties"]
+            return (type(value) is dict and value.keys() <= fields.keys()
+                    and set(prop.get("required", ())) <= value.keys()
+                    and all(valid(item, fields[key]) for key, item in value.items()))
         if typ == "boolean":
             return type(value) is bool
         if typ == "integer":
@@ -388,8 +393,10 @@ async def run(messages: list[dict], *, tools: list[dict],
     delegation_policy = CONCISE_DELEGATION_POLICY if controller is not None else DELEGATION_POLICY
     if delegation is not None and delegation_policy not in session[0]["content"]:
         session[0]["content"] += "\n\n" + delegation_policy
+    direct_text = bool(controller and controller.plan_optional)
+    text_tools = text_sending.schemas(plan_optional=direct_text)
     if text_turn is not None and send_text is not None and controller is not None:
-        session[0]["content"] += "\n\n" + text_sending.POLICY
+        session[0]["content"] += "\n\n" + (text_sending.DIRECT_POLICY if controller.plan_optional else text_sending.POLICY)
     else:
         text_turn = None
     if action_outputs is not None:
@@ -541,16 +548,16 @@ async def run(messages: list[dict], *, tools: list[dict],
         if text_turn is not None:
             # These controls complete speech; closing retrieval must not hide them.
             if (controller.plan is not None or controller.plan_optional and participation_decided) and not text_turn.closed and text_turn.sent_count < text_turn.limit:
-                request_tools.extend(text_sending.schemas()[:1])
+                request_tools.extend(text_tools[:1])
             if text_turn.has_output:
-                request_tools.extend(text_sending.schemas()[1:])
+                request_tools.extend(text_tools[1:])
             round_notes.append({"role": "user", "content":
                 f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
                 "已发内容不要重复；说完可 finish_reply。"
                 + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
         if action_outputs is not None and action_outputs.external:
             if action_outputs.has_output and not any(t["function"]["name"] == "finish_reply" for t in request_tools):
-                request_tools.extend(text_sending.schemas()[1:])
+                request_tools.extend(text_tools[1:])
             round_notes.append({"role": "user", "content":
                 "本轮功能工具已实际发出消息，可直接 finish_reply 结束。" if action_outputs.has_output else
                 "本轮功能任务仍未确认消息送达；仅接单不算已回复。"})
@@ -558,9 +565,9 @@ async def run(messages: list[dict], *, tools: list[dict],
         # State belongs to this request, not to the transcript. Keep the actual
         # conversation and tool receipts, without accumulating stale reminders.
         if controller is not None and controller.plan_optional:
-            # Receipts already carry execution status. Only asynchronous sends
-            # need an extra notification; ordinary chat has no planning ledger.
             round_notes = []
+            if text_turn is not None and text_turn.sent_count:
+                round_notes.append({"role": "user", "content": f"本轮已实际发送 {text_turn.sent_count} 条文字，还可发 {max(0, text_turn.limit - text_turn.sent_count)} 条。已发内容勿重复；无需再补时直接 finish_reply。"})
             if text_turn is not None and any(r.message_id for r in text_turn.external):
                 round_notes.append({"role": "user", "content": "本轮媒体工具已实际发送消息，可直接 finish_reply 结束。"})
             elif action_outputs is not None and action_outputs.has_output:
@@ -663,13 +670,15 @@ async def run(messages: list[dict], *, tools: list[dict],
             if text_turn is not None:
                 text_turn.closed = True
             return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
+        send_calls = [call for call in tool_calls if call["function"]["name"] == "send_text"]
+        reads_after_send = []
         if draw_request and (participation_decided or reply_required) and (
-                not tool_calls or len(tool_calls) == 1 and tool_calls[0]["function"]["name"] == "send_text"):
+                not tool_calls or len(send_calls) == 1 and (direct_text or len(tool_calls) == 1)):
             draft = message.get("content") or ""
             if tool_calls:
                 try:
-                    args = tool_calls[0]["function"]["arguments"]
-                    draft = (json.loads(args) if isinstance(args, str) else args).get("text", "")
+                    args = json.loads(send_calls[0]["function"]["arguments"])
+                    draft = "\n".join(bubble['text'] for bubble in text_sending.extract_bubbles(args, plan_optional=direct_text))
                 except (TypeError, ValueError, AttributeError):
                     draft = ""
             sent_image = action_outputs and any(r.message_id and r.text == "图片已发送。" for r in action_outputs.external)
@@ -688,9 +697,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                               rounds=rounds, tool_calls=calls, output_tokens=used,
                               delivery=delivery or targets.default_delivery())
         if (text_turn is not None or action_outputs is not None) and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
-            # Immediate side effects must be standalone and based on an accepted plan.
             calls += 1
-            call = tool_calls[0]
+            call = send_calls[0] if direct_text and len(send_calls) == 1 else tool_calls[0]
             name = call["function"]["name"]
             outcome = None
             selected = None
@@ -701,15 +709,27 @@ async def run(messages: list[dict], *, tools: list[dict],
                 # Accept completion against the actual receipt at execution time.
                 if (name == "finish_reply" and ((text_turn is not None and text_turn.has_output)
                         or (action_outputs is not None and action_outputs.has_output))):
-                    advertised[name] = text_sending.schemas()[1]
-                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=text_sending.MAX_ARGUMENT_CHARS)
+                    advertised[name] = text_tools[1]
+                argument_limit = text_sending.MAX_BATCH_ARGUMENT_CHARS if direct_text and name == 'send_text' else text_sending.MAX_ARGUMENT_CHARS
+                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=argument_limit)
                 if name == "send_text":
                     args = text_sending.normalize_arguments(args)
-                if (len(tool_calls) != 1 or turn.truncated
+                if len(tool_calls) > 1:
+                    if not (direct_text and len(send_calls) == 1 and allow_tools and (participation_decided or reply_required)
+                            and args.get("end_turn") is not True and deadline - time.monotonic() > 8):
+                        raise ValueError("text_protocol")
+                    reads_after_send = [other for other in tool_calls if other is not call]
+                    for read in reads_after_send:
+                        read_name = read['function']['name']
+                        if (read_name not in specs or read_name not in advertised or read_name in SEND_TOOLS | MUTATING_TOOLS
+                                or read_name in {'choose_delivery', 'skip_reply', 'finish_reply', 'send_text'}
+                                or not valid_arguments(conversation_controller.parse_arguments(read['function']['arguments']), specs[read_name])):
+                            raise ValueError("text_protocol")
+                if (turn.truncated
                         or (message.get("content") or "").strip() and not (controller is not None and controller.plan_optional)
                         or name not in advertised or not valid_arguments(args, advertised[name])
-                        or not tool_choice_allowed or calls > 24
-                        or (budget is not None and not budget.take_tool())):
+                        or not tool_choice_allowed or calls + len(reads_after_send) > 24
+                        or (budget is not None and not budget.take_tool(1 + len(reads_after_send)))):
                     raise ValueError("text_protocol")
                 if name == "finish_reply":
                     if not ((text_turn is not None and text_turn.has_output) or (action_outputs is not None and action_outputs.has_output)):
@@ -721,16 +741,24 @@ async def run(messages: list[dict], *, tools: list[dict],
                         or controller.plan is None and not (controller.plan_optional and participation_decided)):
                     raise ValueError("text_plan_required")
                 base = controller.plan.delivery if controller.plan else delivery or targets.default_delivery()
-                fields = text_sending.delivery_fields(args)
-                # Explicit changes of addressee must not retain someone else's quote/@.
-                if "addressee" in fields:
-                    fields.setdefault("reply_to", "")
-                    fields.setdefault("mentions", [])
-                selected = targets.resolve_control(fields, base)
-                if selected is None or selected.action != "speak":
-                    raise ValueError("text_invalid_target")
-                if not accept(args["text"]):
-                    raise ValueError("text_invalid_body")
+                bubbles = text_sending.extract_bubbles(args, plan_optional=direct_text)
+                if len(bubbles) > text_turn.limit - text_turn.sent_count:
+                    raise ValueError("text_protocol")
+                outgoing_batch = []
+                seen_text = set()
+                for bubble in bubbles:
+                    body_text = bubble.pop('text')
+                    if 'addressee' in bubble:
+                        bubble.setdefault('reply_to', '')
+                        bubble.setdefault('mentions', [])
+                    selected = targets.resolve_control(bubble, base)
+                    if selected is None or selected.action != 'speak':
+                        raise ValueError('text_invalid_target')
+                    key = ''.join(body_text.split())
+                    if not accept(body_text) or direct_text and (key in seen_text or text_turn.duplicate(body_text)):
+                        raise ValueError('text_invalid_body')
+                    seen_text.add(key)
+                    outgoing_batch.append(Answer(body_text, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=selected))
                 if arrivals is not None and text_rechecks < 1:
                     room = context_budget - 2000 - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
                     if room < 2000:
@@ -745,13 +773,19 @@ async def run(messages: list[dict], *, tools: list[dict],
                             "ref": "text_delta", "content": delta,
                             "instruction": "本条尚未发送。结合新增记录修改或保留本轮回复，独立新问题不要代答。"}
                 if outcome is None:
-                    # Delivery context for final consistency review must match this send.
-                    if controller.plan is not None:
-                        controller.plan = replace(controller.plan, delivery=selected)
-                    delivery = selected
-                    outgoing = Answer(args["text"], rounds=rounds, tool_calls=calls,
-                                      output_tokens=used, delivery=selected)
-                    outcome = await send_text(outgoing, max(.001, deadline - time.monotonic()))
+                    receipts = []
+                    for outgoing in outgoing_batch:
+                        if not controller.available() or not text_turn.available() or text_turn.closed:
+                            return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
+                        delivery = outgoing.delivery
+                        if controller.plan is not None:
+                            controller.plan = replace(controller.plan, delivery=delivery)
+                        outcome = await send_text(outgoing, max(.001, deadline - time.monotonic()))
+                        if outcome.get('status') != 'sent':
+                            break
+                        receipts.append(outcome)
+                    if len(outgoing_batch) > 1:
+                        outcome = {**outcome, 'sent': receipts}
                     if budget is not None:
                         used = budget.used
             except (ValueError, TypeError, KeyError) as error:
@@ -765,7 +799,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                     empty_repair_used = True
             emit("tool_result", round=rounds, tool=name, result=json.dumps(outcome, ensure_ascii=False),
                  duration_ms=0, returned=outcome.get("status") == "sent")
-            for rejected in tool_calls:
+            continue_reads = bool(reads_after_send and outcome.get('status') == 'sent')
+            for rejected in ([call] if continue_reads else tool_calls):
                 session.append({"role": "tool", "tool_call_id": rejected["id"],
                     "content": prompt_service.neutralize_untrusted_prompt_text(json.dumps(outcome, ensure_ascii=False))})
             if outcome.get("status") == "delivery_unknown":
@@ -773,12 +808,16 @@ async def run(messages: list[dict], *, tools: list[dict],
                               output_tokens=used, completed=True)
             if outcome.get("status") == "sent":
                 # Prior delivered messages are immutable; a later plan/read only changes the next one.
-                if args.get("end_turn") or text_turn.closed or text_turn.sent_count >= text_turn.limit:
+                if text_turn.closed or not continue_reads and (args.get("end_turn", direct_text) or text_turn.sent_count >= text_turn.limit):
                     text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
                 best_partial = ""
                 check_arrivals = True
-            continue
+            if not continue_reads:
+                continue
+            if not controller.available() or not text_turn.available():
+                return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
+            tool_calls = reads_after_send
         if controller is not None:
             def protocol_rejection(error):
                 emit("controller_protocol", reason=conversation_controller.protocol_error_code(error),
@@ -851,7 +890,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         continue
                     break
                 if (not sending and controller.plan_optional and participation_decided
-                        and body.strip() and text_turn is not None and accept(body)):
+                        and not reads_after_send and body.strip() and text_turn is not None and accept(body)):
                     # Native assistant content accompanying a lookup is visible
                     # speech, not a plan. Reuse the normal scoped send path.
                     outgoing = Answer(body, rounds=rounds, tool_calls=calls, output_tokens=used,
@@ -1160,7 +1199,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 tool_start = time.monotonic()
                 tool_error = ""
                 retrieved = False
-                shared_tool_allowed = budget.take_tool() if budget is not None else True
+                shared_tool_allowed = bool(reads_after_send) or budget is None or budget.take_tool()
                 if not allow_tools or pending_finish or calls > 24 or remaining <= 8 or not shared_tool_allowed:
                     observation = "工具预算已用完。请根据已取得资料回答当前问题。"
                     pending_finish = True

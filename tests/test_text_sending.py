@@ -453,3 +453,117 @@ def test_opt_out_real_at_allows_brief_reply_then_stops(monkeypatch):
         [submit(plan(opt_out_minutes=10)), send('好吧。'), turn('不应继续辩解。')], setup=setup)
     assert result['replied'] and bodies(sent) == ['好吧。']
     assert committed == [10] and len(seen) == 2
+
+
+def test_context_standalone_send_finishes_by_default(monkeypatch):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [send('单条带引用', reply_to='m1')], stage='context')
+    assert result['replied'] and len(seen) == 1 and bodies(sent) == ['单条带引用']
+    assert sent[0][0]['type'] == 'reply'
+
+
+def test_context_explicit_continue(monkeypatch):
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [send('先说一句', end_turn=False), turn('再补一句')], stage='context')
+    assert len(seen) == 2 and bodies(sent) == ['先说一句', '再补一句']
+    assert '还可发 2 条' in str(seen[1][0])
+
+
+def test_context_three_bubbles_one_round(monkeypatch):
+    messages = [{'text': '回甲', 'reply_to': 'm1'}, {'text': '回乙'}, {'text': '补刀'}]
+    bridge, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('send_text', {'messages': messages})])], stage='context')
+    assert len(seen) == 1 and bodies(sent) == ['回甲', '回乙', '补刀']
+    assert [message[0]['type'] for message in sent] == ['reply', 'text', 'text']
+    assert [item['text'] for item in bridge.recent_messages_for_group(GROUP)
+            if str(item.get('message_id')) in {'601', '602', '603'}] == bodies(sent)
+
+
+@pytest.mark.parametrize('args', [
+    {'messages': [{'text': str(index)} for index in range(4)]},
+    {'messages': [{'text': '有效'}, {'text': '无效对象', 'reply_to': 'outside'}]},
+    {'messages': [{'text': '重复'}, {'text': '重 复'}]},
+    {'messages': [{'text': '有效'}, {'text': ''}]},
+    {'messages': [{'text': '有效'}, {'text': '超' * 10001}]},
+    {'text': '单条', 'messages': [{'text': '冲突'}]}, {},
+])
+def test_context_rejects_entire_invalid_batch(monkeypatch, args):
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('send_text', args)]), turn('修复')], stage='context')
+    assert len(seen) == 2 and bodies(sent) == ['修复']
+    assert 'not_sent' in str(seen[1][0])
+
+
+def test_context_recall_during_first_bubble(monkeypatch):
+    captured = {}
+    def transport(number):
+        captured['intent']['_trigger_recalled'] = True
+        return {'status': 'ok', 'data': {'message_id': 601}}
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('send_text', {
+        'messages': [{'text': '第一条'}, {'text': '不能发送'}]})])], stage='context',
+        hook=lambda bridge, intent, number: captured.update(intent=intent), transport=transport)
+    assert len(seen) == 1 and bodies(sent) == ['第一条']
+
+
+@pytest.mark.parametrize('lookup_first', [False, True])
+def test_context_ack_and_lookup_share_round(monkeypatch, lookup_first):
+    from dataclasses import replace
+    events = []
+    def setup(bridge):
+        monkeypatch.setattr(bridge, 'WEB_SEARCH_CONFIG', replace(bridge.WEB_SEARCH_CONFIG, enabled=True))
+        async def execute(owner, name, args, timeout):
+            events.append((name, args['query']))
+            return '测试查询结果'
+        monkeypatch.setattr(bridge.answer_tools.PublicResearch, 'execute', execute)
+    def transport(number):
+        events.append(('send', number))
+        return {'status': 'ok', 'data': {'message_id': 600 + number}}
+    calls = [('send_text', {'text': '等下我查查'}), ('web_search', {'query': '测试查询'})]
+    if lookup_first:
+        calls.reverse()
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=calls), turn('查到了，结论如下。')],
+        stage='context', setup=setup, transport=transport)
+    assert len(seen) == 2 and bodies(sent) == ['等下我查查', '查到了，结论如下。']
+    assert events == [('send', 1), ('web_search', '测试查询'), ('send', 2)]
+    receipts = {item['tool_call_id']: item['content'] for item in seen[1][0] if item['role'] == 'tool'}
+    assert 'sent' in receipts[f'call_{int(lookup_first)}']
+    assert '测试查询结果' in receipts[f'call_{int(not lookup_first)}']
+
+
+@pytest.mark.parametrize('other', [('draw', {'description': 'y'}), ('web_search', {'unknown': 'y'})])
+def test_context_mixed_invalid_call_sends_nothing(monkeypatch, other):
+    _, _, sent, seen, traces, _ = scenario(monkeypatch,
+        [turn(calls=[('send_text', {'text': 'x'}), other]), turn('修复')], stage='context')
+    assert len(seen) == 2 and bodies(sent) == ['修复']
+    assert 'text_protocol' in str(seen[1][0])
+    assert not any(name == 'tool_start' for name, _ in traces)
+
+
+def test_context_remaining_allowance_is_checked_before_first_bubble(monkeypatch):
+    batch = turn(calls=[('send_text', {'messages': [{'text': text} for text in ('甲', '乙', '丙')]})])
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [send('先说', end_turn=False), batch, finish()], stage='context')
+    assert len(seen) == 3 and bodies(sent) == ['先说']
+    assert 'text_protocol' in str(seen[-1][0])
+
+
+def test_context_lookup_budget_is_checked_before_ack(monkeypatch):
+    from dataclasses import replace
+    def setup(bridge):
+        budget = bridge.answer_budget.Budget
+        monkeypatch.setattr(bridge.answer_budget, 'Budget', lambda deadline: budget(deadline, tools=1))
+        monkeypatch.setattr(bridge, 'WEB_SEARCH_CONFIG', replace(bridge.WEB_SEARCH_CONFIG, enabled=True))
+    calls = [('send_text', {'text': '我查查'}), ('web_search', {'query': '查询'})]
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=calls), turn('本轮不能查')], stage='context', setup=setup)
+    assert len(seen) == 2 and bodies(sent) == ['本轮不能查']
+    assert 'text_protocol' in str(seen[-1][0])
+
+
+def test_context_native_request_allows_co_calls_and_full_escaped_batch(monkeypatch):
+    import httpx
+    from qq_hermes_bridge import model_client
+    monkeypatch.setenv('BATCH_TEST_KEY', 'synthetic')
+    bubbles = [{'text': char * 10000} for char in ('甲', '乙', '😀')]
+    calls = [('send_text', {'messages': bubbles}), ('web_search', {'query': '测试'})]
+    def respond(request):
+        assert json.loads(request.content)['parallel_tool_calls'] is True
+        return httpx.Response(200, json={'choices': [{'message': turn(calls=calls).message}]})
+    result = asyncio.run(native_chat.complete([], text_sending.schemas(plan_optional=True),
+        config=model_client.OpenAICompatibleTextConfig('https://example.invalid/v1', 'synthetic', 'BATCH_TEST_KEY', 2),
+        transport=httpx.MockTransport(respond)))
+    assert result.ok and len(result.message['tool_calls']) == 2

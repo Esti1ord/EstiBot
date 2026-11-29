@@ -73,11 +73,11 @@ class Budget:
                     setattr(self, attr, getattr(self, attr) + value)
             return amount
 
-    def take_tool(self) -> bool:
+    def take_tool(self, count: int = 1) -> bool:
         with self._lock:
-            if self.tool_calls >= self.tool_limit or self.clock() >= self.deadline:
+            if self.tool_calls + count > self.tool_limit or self.clock() >= self.deadline:
                 return False
-            self.tool_calls += 1
+            self.tool_calls += count
             return True
 
     def snapshot(self) -> dict:
