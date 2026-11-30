@@ -492,37 +492,58 @@ _GROUP_NAME_CACHE_AT: float = 0.0
 _GROUP_NAME_CACHE_TTL_SECONDS: float = 600.0
 
 
-async def _refresh_group_names_if_needed(rt: Any) -> dict[int, str]:
+async def _refresh_group_names_if_needed(rt: Any, group_ids: list[int]) -> dict[int, str]:
     global _GROUP_NAME_CACHE_AT
     now = rt.time.time()
     if _GROUP_NAME_CACHE and (now - _GROUP_NAME_CACHE_AT) < _GROUP_NAME_CACHE_TTL_SECONDS:
         return dict(_GROUP_NAME_CACHE)
+    updated: dict[int, str] = {}
     try:
-        if not rt.ONEBOT_REVERSE_WS_ENABLED or not rt.ONEBOT_REVERSE_WS.status().get("connected"):
-            return dict(_GROUP_NAME_CACHE)
-        resp = await rt.ONEBOT_REVERSE_WS.call("get_group_list", {}, timeout=1.5)
+        if rt.ONEBOT_REVERSE_WS_ENABLED and rt.ONEBOT_REVERSE_WS.status().get("connected"):
+            resp = await rt.ONEBOT_REVERSE_WS.call("get_group_list", {}, timeout=1.5)
+            payload = resp.get("data") if isinstance(resp, dict) else None
+            if isinstance(payload, dict):
+                payload = payload.get("data")
+            if isinstance(payload, list):
+                for item in payload:
+                    if not isinstance(item, dict):
+                        continue
+                    raw_id = item.get("group_id")
+                    raw_name = item.get("group_name") or item.get("group_remark") or ""
+                    try:
+                        gid = int(raw_id)
+                    except (TypeError, ValueError):
+                        continue
+                    safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
+                    if safe_name and safe_name != rt.admin_view.REDACTED:
+                        updated[gid] = safe_name
     except Exception:
-        return dict(_GROUP_NAME_CACHE)
-    payload = resp.get("data") if isinstance(resp, dict) else None
-    if isinstance(payload, dict):
-        payload = payload.get("data")
-    if isinstance(payload, list):
-        updated: dict[int, str] = {}
-        for item in payload:
-            if not isinstance(item, dict):
+        pass
+    tg = getattr(rt, "TELEGRAM_RUNTIME", None)
+    tg_mod = getattr(rt, "telegram_adapter", None)
+    if tg is not None and tg_mod is not None and getattr(tg, "enabled", False) and getattr(tg, "connected", False):
+        for gid in group_ids:
+            if not tg_mod.is_telegram_group(gid):
                 continue
-            raw_id = item.get("group_id")
-            raw_name = item.get("group_name") or item.get("group_remark") or ""
             try:
-                gid = int(raw_id)
-            except (TypeError, ValueError):
+                chat_id = tg_mod.group_id_to_tg_chat_id(gid)
+                chat = await rt.asyncio.wait_for(tg._api("getChat", {"chat_id": chat_id}), timeout=2.0)
+                if not isinstance(chat, dict):
+                    continue
+                raw_name = (
+                    chat.get("title")
+                    or " ".join(p for p in (chat.get("first_name"), chat.get("last_name")) if p)
+                    or chat.get("username")
+                    or ""
+                )
+                safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
+                if safe_name and safe_name != rt.admin_view.REDACTED:
+                    updated[gid] = safe_name
+            except Exception:
                 continue
-            safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
-            if safe_name and safe_name != rt.admin_view.REDACTED:
-                updated[gid] = safe_name
-        if updated:
-            _GROUP_NAME_CACHE.update(updated)
-            _GROUP_NAME_CACHE_AT = now
+    if updated:
+        _GROUP_NAME_CACHE.update(updated)
+        _GROUP_NAME_CACHE_AT = now
     return dict(_GROUP_NAME_CACHE)
 
 
@@ -530,7 +551,8 @@ async def admin_state(rt: Any, req: Request, group_id: int | None = None) -> dic
     rt.require_admin_access(req)
     selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
     state = _build_admin_state_snapshot(rt, selected_group_id)
-    group_names = await _refresh_group_names_if_needed(rt)
+    group_ids = [int(g["group_id"]) for g in (state.get("groups") or ()) if isinstance(g, dict) and g.get("group_id") is not None]
+    group_names = await _refresh_group_names_if_needed(rt, group_ids)
     for g in state.get("groups") or ():
         if isinstance(g, dict) and g.get("group_id") is not None:
             g["group_name"] = group_names.get(int(g["group_id"]), "")
