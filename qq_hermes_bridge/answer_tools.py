@@ -237,7 +237,7 @@ def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False
     if web or can_read_url or saved_evidence:
         names.add("read_evidence")
     if memory:
-        names.update(("search_history", "query_history", "search_images"))
+        names.update(("search_history", "query_history", "search_images", "recall_memory"))
     if notes:
         names.update(("save_memory_note", "delete_memory_note"))
     if image_memory:

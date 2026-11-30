@@ -957,6 +957,29 @@ class AdminVoicePreviewRequest(_StrictAdminModel):
     lang: str = "zh"
 
 
+class AdminGraphEntityRequest(_StrictAdminModel):
+    group_id: int
+    action: str
+    entity_id: str | None = None
+    kind: str | None = None
+    canonical_name: str | None = Field(default=None, max_length=60)
+    summary: str | None = Field(default=None, max_length=280)
+    status: str | None = None
+    alias: str | None = Field(default=None, max_length=60)
+    alias_kind: str = "nickname"
+
+
+class AdminGraphMergeRequest(_StrictAdminModel):
+    group_id: int
+    keep_id: str = Field(min_length=1, max_length=64)
+    drop_id: str = Field(min_length=1, max_length=64)
+
+
+class AdminGraphDistillRequest(_StrictAdminModel):
+    group_id: int
+    mode: str = "incremental"
+
+
 async def admin_set_group_model(rt: Any, req: Request, payload: AdminGroupModelRequest) -> dict[str, Any]:
     rt.require_admin_access(req)
     gid = int(payload.group_id)
@@ -1145,6 +1168,80 @@ async def admin_voice_preview(rt: Any, req: Request, payload: AdminVoicePreviewR
         code = 404 if audio.status == "not_found" else 503 if audio.status in {"busy", "unavailable", "timeout"} else 400
         raise rt.HTTPException(status_code=code, detail=f"voice_{audio.status}")
     return Response(content=audio.data, media_type="audio/wav")
+
+
+async def admin_graph_get(rt: Any, req: Request, group_id: int) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(group_id)
+    store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+    exported = await rt.asyncio.to_thread(store.export_graph)
+    return {"ok": True, "group_id": gid, **exported}
+
+
+async def admin_graph_entity_action(rt: Any, req: Request, payload: AdminGraphEntityRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(payload.group_id)
+    store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+    act = str(payload.action or "").strip()
+    if act == "upsert":
+        if not (payload.canonical_name or "").strip():
+            raise rt.HTTPException(status_code=400, detail="empty_name")
+        aliases = [(payload.alias.strip(), payload.alias_kind)] if (payload.alias or "").strip() else []
+        eid = await rt.asyncio.to_thread(
+            store.upsert_entity,
+            kind=str(payload.kind or "slang"),
+            canonical_name=str(payload.canonical_name),
+            summary=str(payload.summary or ""),
+            aliases=aliases,
+            confidence=1.0,
+            status=str(payload.status or "locked"),
+            source="manual",
+        )
+        return {"ok": True, "group_id": gid, "entity_id": eid}
+    if act == "update":
+        if not payload.entity_id:
+            raise rt.HTTPException(status_code=400, detail="missing_entity_id")
+        ok = await rt.asyncio.to_thread(
+            store.update_entity,
+            payload.entity_id,
+            canonical_name=payload.canonical_name,
+            summary=payload.summary,
+            status=payload.status,
+            add_alias=payload.alias,
+            alias_kind=payload.alias_kind,
+        )
+        if not ok:
+            raise rt.HTTPException(status_code=404, detail="entity_not_found")
+        return {"ok": True, "group_id": gid, "entity_id": payload.entity_id}
+    if act == "delete":
+        if not payload.entity_id:
+            raise rt.HTTPException(status_code=400, detail="missing_entity_id")
+        ok = await rt.asyncio.to_thread(store.delete_entity, payload.entity_id)
+        if not ok:
+            raise rt.HTTPException(status_code=404, detail="entity_not_found")
+        return {"ok": True, "group_id": gid, "entity_id": payload.entity_id}
+    raise rt.HTTPException(status_code=400, detail="invalid_graph_action")
+
+
+async def admin_graph_merge(rt: Any, req: Request, payload: AdminGraphMergeRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(payload.group_id)
+    store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+    ok = await rt.asyncio.to_thread(store.merge_entities, payload.keep_id, payload.drop_id, allow_locked=True)
+    if not ok:
+        raise rt.HTTPException(status_code=404, detail="merge_failed")
+    return {"ok": True, "group_id": gid, "keep_id": payload.keep_id, "drop_id": payload.drop_id}
+
+
+async def admin_graph_distill(rt: Any, req: Request, payload: AdminGraphDistillRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(payload.group_id)
+    mode = str(payload.mode or "incremental").strip()
+    if mode == "incremental":
+        return await rt.memory_distiller.distill_incremental(rt, gid, force=True, limit=100)
+    if mode == "nightly":
+        return await rt.memory_distiller.run_nightly_review(rt, gid)
+    raise rt.HTTPException(status_code=400, detail="invalid_distill_mode")
 
 
 async def admin_persona_summary(rt: Any, req: Request, group_id: int) -> dict[str, Any]:

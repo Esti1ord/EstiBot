@@ -322,6 +322,13 @@ async def generate_direct_agent_reply(rt: Any,
             return await research.execute(name, args, timeout)
         if name == "read_shared_message":
             return await shared_owner.execute(args, timeout)
+        if name == "recall_memory":
+            if not rt.group_access_enabled(group_id):
+                return "本群记忆读取未启用。"
+            q = str(args.get("query") or "").strip()
+            store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, group_id)
+            recalled = await rt.asyncio.to_thread(store.hybrid_recall, q, limit=6)
+            return rt.json.dumps({"tool": "recall_memory", "query": q, **recalled}, ensure_ascii=False)
         if name in {"search_history", "query_history", "search_images"}:
             if name == "search_images":
                 if not (rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id)):

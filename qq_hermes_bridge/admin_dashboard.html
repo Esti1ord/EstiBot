@@ -1016,6 +1016,27 @@
       gap: 12px;
     }
 
+    /* Memory Graph Studio */
+    .graph-tabs { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); gap: 3px; flex-wrap: wrap; }
+    .graph-tab { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: 7px; font-size: 12.5px; }
+    .graph-tab[aria-pressed="true"] { background: var(--surface-solid); color: var(--ink); box-shadow: var(--shadow-sm); font-weight: 600; }
+    .entity-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin-top: 14px; max-height: 460px; overflow-y: auto; padding-right: 2px; }
+    .entity-card {
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      display: grid;
+      gap: 8px;
+      align-content: start;
+    }
+    .entity-card:hover { border-color: var(--line-strong); }
+    .alias-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+    .alias-pill { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--surface-solid); border: 1px solid var(--line); color: var(--ink-2); }
+    .alias-pill.qq { border-color: var(--accent-border); color: var(--accent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .merge-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+    @media (max-width: 880px) { .entity-grid { grid-template-columns: 1fr; } }
+
     /* Command Palette (Ctrl+K) */
     .cmd-trigger {
       display: inline-flex;
@@ -1516,8 +1537,60 @@
         </section>
       </div>
 
-      <!-- VIEW 5: STUDIO (NOTES, PERSONA, VOICE LAB, SCHEDULES) -->
+      <!-- VIEW 5: STUDIO (GRAPH, NOTES, PERSONA, VOICE LAB, SCHEDULES) -->
       <div id="view-studio" class="view" data-view-panel="studio" hidden>
+        <section class="panel spotlight" id="memory-graph-panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="graph-heading">长期记忆图谱 · 人物 / 大小号 / 黑话</h2>
+              <p id="graph-sub">每 50 条活跃群聊自动增量蒸馏，每日 04:00 强模型深度复盘去重</p>
+            </div>
+            <div class="inline">
+              <button id="graph-distill-inc" type="button">立即增量蒸馏</button>
+              <button id="graph-distill-nightly" class="primary" type="button">立即深度复盘</button>
+            </div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-box"><span>人物实体</span><strong id="graph-stat-people">0</strong><small>含多 QQ 大小号归并</small></div>
+            <div class="stat-box"><span>常驻黑话 / 梗</span><strong id="graph-stat-slang">0</strong><small>命中即自动注入上下文</small></div>
+            <div class="stat-box"><span>长期事实声明</span><strong id="graph-stat-claims">0</strong><small>支持新事实覆盖旧结论</small></div>
+            <div class="stat-box"><span>情景记忆卡片</span><strong id="graph-stat-episodes">0</strong><small>FTS5 + 向量混合召回</small></div>
+          </div>
+
+          <div class="inline" style="justify-content:space-between">
+            <div class="graph-tabs" role="group" aria-label="图谱分类">
+              <button class="graph-tab" type="button" data-gtab="person" aria-pressed="true">人物与大小号</button>
+              <button class="graph-tab" type="button" data-gtab="slang" aria-pressed="false">黑话与群梗</button>
+              <button class="graph-tab" type="button" data-gtab="episodes" aria-pressed="false">情景记忆</button>
+              <button class="graph-tab" type="button" data-gtab="manage" aria-pressed="false">手动录入 / 合并大小号</button>
+            </div>
+            <span id="graph-distill-meta" class="small">等待读取图谱状态</span>
+          </div>
+
+          <div id="graph-content-list" class="entity-grid"><p class="empty">正在读取长期记忆图谱…</p></div>
+
+          <div id="graph-manage-box" class="hidden">
+            <form id="graph-add-form" class="merge-bar">
+              <select id="graph-add-kind" aria-label="实体类型">
+                <option value="slang">黑话 / 群梗</option>
+                <option value="person">人物 / 外号</option>
+              </select>
+              <input id="graph-add-name" placeholder="主名称（如：橙子钱 / 捷豹）" maxlength="60" required>
+              <input id="graph-add-alias" placeholder="别名或 qq:账号（可选）" maxlength="60">
+              <input id="graph-add-summary" style="flex:1;min-width:180px" placeholder="释义或人物特点简介" maxlength="280">
+              <button id="graph-add-btn" class="primary" type="submit">写入并锁定</button>
+            </form>
+            <div class="merge-bar">
+              <strong style="font-size:12.5px">大小号 / 重复实体合并：</strong>
+              <select id="graph-merge-keep" aria-label="保留的主实体"></select>
+              <span class="small">← 吸收合并 ←</span>
+              <select id="graph-merge-drop" aria-label="被合并的实体"></select>
+              <button id="graph-merge-btn" type="button">合并实体</button>
+            </div>
+          </div>
+        </section>
+
         <div class="two-col">
           <section class="panel spotlight">
             <div class="panel-head">
@@ -2598,10 +2671,204 @@ async function loadSchedules() {
 }
 
 function loadStudio() {
+  loadGraph();
   loadNotes();
   loadPersona();
   loadSchedules();
 }
+
+/* Memory Graph Studio */
+let graphData = null, graphTab = 'person';
+
+function renderGraph() {
+  const curGroup = (latestState?.groups || []).find(g => Number(g.group_id) === selectedGroupId);
+  $('graph-heading').textContent = curGroup ? `长期记忆图谱 · 「${fullGroupName(curGroup)}」` : '长期记忆图谱 · 人物 / 大小号 / 黑话';
+  const d = graphData || {entities: [], episodes: [], stats: {}, distill: {}};
+  const st = d.stats || {};
+  $('graph-stat-people').textContent = fmt(st.people);
+  $('graph-stat-slang').textContent = fmt(st.slang);
+  $('graph-stat-claims').textContent = fmt(st.claims);
+  $('graph-stat-episodes').textContent = fmt(st.episodes);
+  const ds = d.distill || {};
+  const metaParts = [];
+  if (ds.last_incremental_at) metaParts.push(`上次增量 ${ds.last_incremental_at.slice(5, 16)}`);
+  if (ds.last_nightly_at) metaParts.push(`上次复盘 ${ds.last_nightly_at.slice(5, 16)}`);
+  if (ds.last_nightly_note) metaParts.push(ds.last_nightly_note);
+  $('graph-distill-meta').textContent = metaParts.join(' · ') || '尚未运行蒸馏，可点击右上角立即触发';
+
+  const manageBox = $('graph-manage-box');
+  const listHost = $('graph-content-list');
+  manageBox.classList.toggle('hidden', graphTab !== 'manage');
+  listHost.classList.toggle('hidden', graphTab === 'manage');
+
+  // Populate merge dropdowns
+  const ents = d.entities || [];
+  ['graph-merge-keep', 'graph-merge-drop'].forEach(selId => {
+    const sel = $(selId);
+    clear(sel);
+    ents.forEach(e => {
+      const o = el('option', `[${e.kind === 'person' ? '人' : e.kind === 'slang' ? '梗' : '事'}] ${e.canonical_name}`);
+      o.value = e.id;
+      sel.appendChild(o);
+    });
+  });
+
+  if (graphTab === 'manage') return;
+  clear(listHost);
+
+  if (graphTab === 'episodes') {
+    const eps = d.episodes || [];
+    if (!eps.length) { empty(listHost, '暂无情景记忆卡片，点击“立即增量蒸馏”即可从近期聊天提炼'); return; }
+    eps.forEach(ep => {
+      const card = el('div', undefined, 'entity-card');
+      const head = el('div', undefined, 'note-card-head');
+      head.append(el('strong', ep.title), el('span', (ep.ts_start || ep.created_at || '').slice(0, 16), 'small'));
+      card.append(head, el('div', ep.summary, 'note-card-body'));
+      if (ep.keywords) card.appendChild(el('div', `关键词：${ep.keywords}`, 'small'));
+      listHost.appendChild(card);
+    });
+    return;
+  }
+
+  const filtered = ents.filter(e => graphTab === 'person' ? e.kind === 'person' : e.kind !== 'person');
+  if (!filtered.length) {
+    empty(listHost, graphTab === 'person' ? '暂无人物/大小号记录，点击“立即增量蒸馏”即可自动提取' : '暂无黑话/群梗记录，点击“立即增量蒸馏”或手动录入');
+    return;
+  }
+  const statusMap = {locked:'已锁定', confirmed:'已生效', candidate:'候选'};
+  filtered.forEach(e => {
+    const card = el('div', undefined, 'entity-card');
+    const head = el('div', undefined, 'note-card-head');
+    const left = el('div', undefined, 'inline');
+    left.append(
+      el('strong', e.canonical_name),
+      el('span', statusMap[e.status] || e.status, `tag ${e.status === 'locked' || e.status === 'confirmed' ? 'ok' : 'warn'}`)
+    );
+    head.append(left, el('span', `提及 ${fmt(e.mentions)} 次`, 'small'));
+    card.appendChild(head);
+    if (e.summary) card.appendChild(el('div', e.summary, 'note-card-body'));
+    const aliases = (e.aliases || []).filter(a => a.alias.toLowerCase() !== e.canonical_name.toLowerCase());
+    if (aliases.length) {
+      const wrap = el('div', undefined, 'alias-pills');
+      aliases.slice(0, 10).forEach(a => {
+        wrap.appendChild(el('span', a.alias, `alias-pill${a.kind === 'qq_id' ? ' qq' : ''}`));
+      });
+      card.appendChild(wrap);
+    }
+    if ((e.claims || []).length) {
+      const ul = el('div', undefined, 'small');
+      ul.textContent = e.claims.slice(0, 3).map(c => `· ${c.text}`).join('  ');
+      card.appendChild(ul);
+    }
+    const acts = el('div', undefined, 'note-card-actions');
+    const lockBtn = el('button', e.status === 'locked' ? '取消锁定' : '锁定防覆盖');
+    lockBtn.type = 'button';
+    lockBtn.addEventListener('click', async () => {
+      lockBtn.disabled = true;
+      try {
+        await postJson('/admin/controls/graph/entity', {
+          group_id: selectedGroupId, action: 'update', entity_id: e.id,
+          status: e.status === 'locked' ? 'confirmed' : 'locked',
+        });
+        showToast(e.status === 'locked' ? '已取消锁定' : '已锁定，夜间复盘不会覆盖');
+        await loadGraph();
+      } catch (err) { showToast(`操作失败：${err.message}`, true); lockBtn.disabled = false; }
+    });
+    const delBtn = el('button', '删除', 'btn-danger');
+    delBtn.type = 'button';
+    delBtn.addEventListener('click', async () => {
+      delBtn.disabled = true;
+      try {
+        await postJson('/admin/controls/graph/entity', {group_id: selectedGroupId, action: 'delete', entity_id: e.id});
+        showToast('已删除该实体');
+        await loadGraph();
+      } catch (err) { showToast(`删除失败：${err.message}`, true); delBtn.disabled = false; }
+    });
+    acts.append(lockBtn, delBtn);
+    card.appendChild(acts);
+    listHost.appendChild(card);
+  });
+}
+
+async function loadGraph() {
+  if (!selectedGroupId) return;
+  try {
+    graphData = await getJson(`/admin/controls/graph?group_id=${selectedGroupId}`);
+    renderGraph();
+  } catch (err) {
+    empty($('graph-content-list'), '长期记忆图谱读取失败');
+  }
+}
+
+document.querySelectorAll('.graph-tab[data-gtab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    graphTab = btn.dataset.gtab;
+    document.querySelectorAll('.graph-tab[data-gtab]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+    renderGraph();
+  });
+});
+$('graph-distill-inc').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('graph-distill-inc');
+  btn.disabled = true;
+  showToast('正在对当前群近期聊天执行增量蒸馏…');
+  try {
+    const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'incremental'});
+    showToast(res.skipped ? `已跳过（${res.skipped}）` : `蒸馏完成：人物 ${fmt(res.people)} · 黑话 ${fmt(res.slang)} · 情景 ${fmt(res.episodes)}`);
+    await loadGraph();
+  } catch (err) { showToast(`蒸馏失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
+$('graph-distill-nightly').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('graph-distill-nightly');
+  btn.disabled = true;
+  showToast('正在调用强模型对当前群图谱深度复盘…');
+  try {
+    const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'nightly'});
+    const r0 = (res.results || [])[0] || {};
+    showToast(r0.review_note || '深度复盘完成');
+    await loadGraph();
+  } catch (err) { showToast(`复盘失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
+$('graph-add-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!selectedGroupId) return;
+  const btn = $('graph-add-btn');
+  btn.disabled = true;
+  try {
+    const aliasRaw = $('graph-add-alias').value.trim();
+    const aKind = aliasRaw.toLowerCase().startsWith('qq:') ? 'qq_id' : 'nickname';
+    await postJson('/admin/controls/graph/entity', {
+      group_id: selectedGroupId, action: 'upsert',
+      kind: $('graph-add-kind').value,
+      canonical_name: $('graph-add-name').value.trim(),
+      alias: aliasRaw || null, alias_kind: aKind,
+      summary: $('graph-add-summary').value.trim(),
+      status: 'locked',
+    });
+    $('graph-add-name').value = '';
+    $('graph-add-alias').value = '';
+    $('graph-add-summary').value = '';
+    showToast('已写入长期记忆图谱并锁定');
+    await loadGraph();
+  } catch (err) { showToast(`写入失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
+$('graph-merge-btn').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const keepId = $('graph-merge-keep').value, dropId = $('graph-merge-drop').value;
+  if (!keepId || !dropId || keepId === dropId) { showToast('请选择两个不同的实体进行合并', true); return; }
+  const btn = $('graph-merge-btn');
+  btn.disabled = true;
+  try {
+    await postJson('/admin/controls/graph/merge', {group_id: selectedGroupId, keep_id: keepId, drop_id: dropId});
+    showToast('已完成实体/大小号合并');
+    await loadGraph();
+  } catch (err) { showToast(`合并失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
 
 $('studio-notes-refresh').addEventListener('click', loadNotes);
 $('studio-sched-refresh').addEventListener('click', loadSchedules);

@@ -701,17 +701,48 @@ def memory_opaque_key(rt: Any, group_id: int, namespace: str, value: object) -> 
         raise RuntimeError("memory speaker key unavailable")
     return rt.speaker_identity.opaque_key(secret, group_id, namespace, value)
 
-def group_notes_for_prompt(rt: Any, group_id: int | None) -> str:
+def group_notes_for_prompt(rt: Any, group_id: int | None, *, user_text: str = "", event: dict[str, Any] | None = None) -> str:
     if not rt.group_access_enabled(group_id):
         return ""
+    parts: list[str] = []
     try:
-        return rt.admin_memory.render_group_notes_for_prompt(
+        notes = rt.admin_memory.render_group_notes_for_prompt(
             group_id,
             group_config_dir=rt.GROUP_CONFIG_DIR,
-            max_chars=2000,
+            max_chars=1600,
         )
+        if notes:
+            parts.append(notes)
     except Exception:
-        return ""
+        pass
+    try:
+        if hasattr(rt, "memory_graph") and group_id is not None:
+            sender_qq = (event or {}).get("user_id") or ""
+            mentioned_qqs: list[str] = []
+            if isinstance(event, dict) and isinstance(event.get("message"), list):
+                for seg in event["message"]:
+                    if isinstance(seg, dict) and seg.get("type") == "at":
+                        qq = str((seg.get("data") or {}).get("qq") or "").strip()
+                        if qq and qq != "all":
+                            mentioned_qqs.append(qq)
+            recent_texts = [
+                str(m.get("text") or "")
+                for m in list(rt.recent_messages_for_group(group_id))[-6:]
+                if isinstance(m, dict)
+            ]
+            store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, int(group_id))
+            graph_ctx = store.render_prompt_context(
+                user_text or "",
+                sender_qq=sender_qq,
+                mentioned_qqs=mentioned_qqs,
+                recent_texts=recent_texts,
+                max_chars=1500,
+            )
+            if graph_ctx:
+                parts.append(graph_ctx)
+    except Exception:
+        pass
+    return "\n\n".join(parts)
 
 def direct_memory_tools_enabled(rt: Any, group_id: object) -> bool:
     return bool(
@@ -779,6 +810,8 @@ def remember_message(rt: Any, event: dict[str, Any], text_override: str | None =
     rt.mark_repeated_bot_wording_for_human_message(group_id, item)
     rt.remember_message_item(group_id, item)
     is_bot_message = str(event.get("user_id") or "") == rt.bot_id_for_event(event)
+    if not is_bot_message and hasattr(rt, "memory_distiller"):
+        rt.memory_distiller.note_group_message_for_distill(rt, group_id)
     if rt.ATMOSPHERE_SETTINGS.enabled and not rt.ATMOSPHERE_SETTINGS.send_enabled and not is_bot_message:
         rt.atmosphere_runtime().notify(group_id, {"group_id": group_id,
             "message_id": rt.message_id_from_event(event), "user_id": event.get("user_id"),

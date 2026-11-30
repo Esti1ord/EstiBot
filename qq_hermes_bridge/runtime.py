@@ -77,6 +77,8 @@ from qq_hermes_bridge import (
     inbound_lifecycle,
     outbound_runtime,
     media_commands_runtime,
+    memory_distiller,
+    memory_graph,
     model_execution,
     ocr_runtime,
 )
@@ -1376,8 +1378,8 @@ def _memory_speaker_secret() -> bytes:
 def memory_opaque_key(group_id: int, namespace: str, value: object) -> str:
     return context_runtime.memory_opaque_key(_rt, group_id, namespace, value)
 
-def group_notes_for_prompt(group_id: int | None) -> str:
-    return context_runtime.group_notes_for_prompt(_rt, group_id)
+def group_notes_for_prompt(group_id: int | None, *, user_text: str = "", event: dict[str, Any] | None = None) -> str:
+    return context_runtime.group_notes_for_prompt(_rt, group_id, user_text=user_text, event=event)
 
 def direct_memory_tools_enabled(group_id: object) -> bool:
     return context_runtime.direct_memory_tools_enabled(_rt, group_id)
@@ -1909,7 +1911,7 @@ def build_prompt(
             else conversation_state.style_guidance_for(reply_brief)
         ),
         media_context=media_context,
-        group_notes_context=group_notes_for_prompt(group_id),
+        group_notes_context=group_notes_for_prompt(group_id, user_text=user_text, event=event),
         external_search_context=external_search_context,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
@@ -2916,9 +2918,13 @@ async def app_lifespan(app: FastAPI):
                 dispatch=dispatch_scheduled_speech, remind_send=dispatch_user_reminder, record=log,
                 user_permitted=lambda gid, uid: sender_access_permitted({'group_id': gid, 'user_id': uid, 'message_type': 'group'}))
             _scheduled_speech.start()
+        memory_nightly_task = asyncio.create_task(memory_distiller.nightly_scheduler_loop(_rt)) if not os.getenv("PYTEST_CURRENT_TEST") else None
         yield
     finally:
         _shutting_down = True
+        if memory_nightly_task is not None:
+            memory_nightly_task.cancel()
+            await asyncio.gather(memory_nightly_task, return_exceptions=True)
         if TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN:
             await TELEGRAM_RUNTIME.close()
         if _scheduled_speech is not None:
@@ -3200,6 +3206,22 @@ async def admin_schedules_cancel(req: Request, payload: admin_routes.AdminSchedu
 @app.post("/admin/controls/voice-preview")
 async def admin_voice_preview(req: Request, payload: admin_routes.AdminVoicePreviewRequest):
     return await admin_routes.admin_voice_preview(_rt, req, payload)
+
+@app.get("/admin/controls/graph")
+async def admin_graph_get(req: Request, group_id: int) -> dict[str, Any]:
+    return await admin_routes.admin_graph_get(_rt, req, group_id)
+
+@app.post("/admin/controls/graph/entity")
+async def admin_graph_entity_action(req: Request, payload: admin_routes.AdminGraphEntityRequest) -> dict[str, Any]:
+    return await admin_routes.admin_graph_entity_action(_rt, req, payload)
+
+@app.post("/admin/controls/graph/merge")
+async def admin_graph_merge(req: Request, payload: admin_routes.AdminGraphMergeRequest) -> dict[str, Any]:
+    return await admin_routes.admin_graph_merge(_rt, req, payload)
+
+@app.post("/admin/controls/graph/distill")
+async def admin_graph_distill(req: Request, payload: admin_routes.AdminGraphDistillRequest) -> dict[str, Any]:
+    return await admin_routes.admin_graph_distill(_rt, req, payload)
 
 _history_recovery_groups: set[int] = set()
 

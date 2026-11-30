@@ -44,6 +44,8 @@ TOOLS = [
         "previous": {"type": "integer", "minimum": 1, "description": "历史平台检索记录编号；省略时 source 为本轮编号"},
         "source": {"type": "integer", "minimum": 1}, "offset": {"type": "integer", "minimum": 0},
         "find": {"type": "string", "maxLength": 200}}),
+    schema("recall_memory", "查询本群长期记忆图谱（人物外号/大小号归并/常驻黑话/长期事实）与情景语义记忆；查人物外号、大小号、群梗含义或模糊回忆旧事时优先使用。",
+          {"query": {"type": "string", "minLength": 1, "maxLength": 200}}, ("query",)),
 ]
 for name, desc in (("search_history", "搜索本群全部可用本地归档；关键词、时间、原发言账号、被@账号、消息类型可组合，也可留空关键词浏览。返回片段和 message 编号；cursor 续页时只传 cursor。"),
                    ("search_images", "查本群图片观察、配文与附近话题，不是确定事实")):

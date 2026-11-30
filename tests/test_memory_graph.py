@@ -1,0 +1,311 @@
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from starlette.requests import Request
+
+import bridge
+from qq_hermes_bridge import admin_routes, memory_distiller, memory_graph
+
+
+def _make_request(client_host: str = "127.0.0.1") -> Request:
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/admin/controls/graph",
+        "headers": [],
+        "client": (client_host, 12345),
+    }
+    return Request(scope)
+
+
+def test_memory_graph_store_alt_accounts_merge_supersede_and_recall(tmp_path: Path):
+    store = memory_graph.MemoryGraphStore(tmp_path, 975688631)
+
+    # 1. Upsert person with main QQ and nickname
+    p1 = store.upsert_entity(
+        kind="person",
+        canonical_name="阿强",
+        summary="主玩音游，常驻夜猫子",
+        aliases=[("qq:1110001", "qq_id"), ("老强", "nickname")],
+        confidence=0.88,
+        status="confirmed",
+    )
+    # Upsert alt account as separate entity initially
+    p2 = store.upsert_entity(
+        kind="person",
+        canonical_name="小强小号",
+        summary="阿强的备用号",
+        aliases=[("qq:2220002", "qq_id")],
+        confidence=0.80,
+        status="confirmed",
+    )
+    store.add_claim(
+        subject_id=p2,
+        predicate="alt_account",
+        object_text="2220002 是阿强的深夜水群小号",
+        confidence=0.85,
+        status="confirmed",
+    )
+
+    # 2. Merge alt account into main person
+    assert store.merge_entities(p1, p2) is True
+    exported = store.export_graph()
+    assert len(exported["entities"]) == 1
+    merged = exported["entities"][0]
+    assert merged["id"] == p1
+    alias_values = {a["alias"] for a in merged["aliases"]}
+    assert "qq:1110001" in alias_values
+    assert "qq:2220002" in alias_values
+    assert "老强" in alias_values
+    assert any("深夜水群小号" in c["text"] for c in merged["claims"])
+
+    # 3. Claim superseding
+    c_old = store.add_claim(
+        subject_id=p1,
+        predicate="preference",
+        object_text="最爱喝无糖可乐",
+        confidence=0.8,
+        status="confirmed",
+    )
+    c_new = store.add_claim(
+        subject_id=p1,
+        predicate="preference",
+        object_text="最近戒可乐了，改喝东方树叶",
+        supersedes_text="无糖可乐",
+        confidence=0.9,
+        status="confirmed",
+    )
+    assert c_old != c_new
+    active_claims = store.export_graph()["entities"][0]["claims"]
+    assert all("无糖可乐" not in c["text"] for c in active_claims)
+    assert any("东方树叶" in c["text"] for c in active_claims)
+
+    # 4. Locked entity protection
+    assert store.update_entity(p1, status="locked") is True
+    store.upsert_entity(
+        kind="person",
+        canonical_name="阿强被覆盖",
+        summary="不应该覆盖已锁定简介",
+        aliases=[("qq:1110001", "qq_id")],
+        confidence=0.99,
+        status="confirmed",
+    )
+    after_lock = store.export_graph()["entities"][0]
+    assert after_lock["status"] == "locked"
+    assert after_lock["canonical_name"] == "阿强"
+    assert after_lock["summary"] == "主玩音游，常驻夜猫子"
+
+    # 5. Slang & episodes + deterministic prompt injection + hybrid recall
+    store.upsert_entity(
+        kind="slang",
+        canonical_name="开香槟",
+        summary="指还没赢就提前庆祝结果翻车",
+        aliases=[("提前开香槟", "nickname")],
+        confidence=0.9,
+        status="confirmed",
+    )
+    store.add_episode(
+        title="深夜翻车开香槟",
+        summary="阿强用小号打排位赛提前开香槟结果被翻盘",
+        keywords=["开香槟", "排位", "阿强"],
+        entity_ids=[p1],
+    )
+
+    prompt_ctx = store.render_prompt_context(
+        user_text="老强怎么又在提前开香槟了",
+        sender_qq="2220002",
+    )
+    assert "阿强" in prompt_ctx
+    assert "开香槟" in prompt_ctx
+    assert "东方树叶" in prompt_ctx
+
+    recall_res = store.hybrid_recall("老强 翻车")
+    assert recall_res["entities"]
+    assert recall_res["entities"][0]["name"] == "阿强"
+    assert recall_res["episodes"]
+    assert "深夜翻车开香槟" in recall_res["episodes"][0]["title"]
+
+    # 6. Strict per-group isolation
+    other_store = memory_graph.MemoryGraphStore(tmp_path, 425744312)
+    assert other_store.export_graph()["entities"] == []
+
+
+def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
+    group_id = 975688631
+    arch_dir = tmp_path / "archives" / str(group_id)
+    arch_dir.mkdir(parents=True)
+    lines = [
+        json.dumps({"ts": 1700000000 + i, "user_id": "10086", "sender_name": "小李", "text": f"大家叫我李哥就行，我小号是 20086，今天又爆金币了 第{i}条"})
+        for i in range(5)
+    ]
+    (arch_dir / "2026-12-01.jsonl").write_text("\n".join(lines), encoding="utf-8")
+
+    # Reset module cooldown state
+    memory_distiller._LAST_RUN_AT.clear()
+    memory_distiller._PENDING_COUNTS.clear()
+
+    calls = []
+
+    async def fake_complete(messages, tools, *, config, allow_tools=False, json_output=False):
+        calls.append((config.model, config.reasoning_effort))
+        if len(calls) == 1:
+            payload = {
+                "people": [
+                    {
+                        "canonical_name": "小李",
+                        "qq_ids": ["10086", "20086"],
+                        "aliases": ["李哥"],
+                        "summary": "群里常驻老哥",
+                        "confidence": 0.88,
+                    },
+                    {
+                        "canonical_name": "李哥小号",
+                        "qq_ids": ["30086"],
+                        "aliases": [],
+                        "summary": "疑似小李的另一个号",
+                        "confidence": 0.65,
+                    },
+                ],
+                "slang": [
+                    {
+                        "term": "爆金币",
+                        "aliases": ["爆米"],
+                        "meaning": "指花钱买单或抽卡氪金",
+                        "confidence": 0.9,
+                    }
+                ],
+                "claims": [
+                    {
+                        "subject": "小李",
+                        "predicate": "alt_account",
+                        "object": "20086 是小李的常用小号",
+                        "supersedes": "",
+                        "confidence": 0.85,
+                    }
+                ],
+                "episodes": [
+                    {
+                        "title": "小李自爆大小号",
+                        "summary": "小李在群里公开了自己的小号 20086 并调侃爆金币",
+                        "keywords": ["小李", "20086", "爆金币"],
+                        "participants": ["小李"],
+                    }
+                ],
+            }
+            return SimpleNamespace(ok=True, content=json.dumps(payload, ensure_ascii=False))
+        else:
+            # Nightly review merges 李哥小号 into 小李
+            store = memory_graph.MemoryGraphStore(tmp_path / "groups", group_id)
+            ents = store.export_graph()["entities"]
+            keep = next(e["id"] for e in ents if e["canonical_name"] == "小李")
+            drop = next(e["id"] for e in ents if e["canonical_name"] == "李哥小号")
+            payload = {
+                "merge_entities": [{"keep_id": keep, "drop_id": drop, "reason": "同一个人的大小号"}],
+                "update_entities": [{"id": keep, "summary": "群里常驻老哥，拥有多个小号", "status": "confirmed", "add_aliases": ["老李"]}],
+                "supersede_claims": [],
+                "add_claims": [{"subject_id": keep, "predicate": "identity", "object": "已确认 10086/20086/30086 均为小李", "confidence": 0.92}],
+                "review_note": "合并了小李的重复小号实体并补全别名",
+            }
+            return SimpleNamespace(ok=True, content=json.dumps(payload, ensure_ascii=False))
+
+    rt = SimpleNamespace(
+        GROUP_CONFIG_DIR=tmp_path / "groups",
+        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root_dir=tmp_path / "archives"),
+        recent_messages_for_group=lambda gid: [],
+        context_store=SimpleNamespace(is_pending_bot_context_item=lambda x: False),
+        primary_text_http_config_for_group=lambda gid: {"base_url": "http://mock", "api_key_env": "K", "model": "fast-model"},
+        fallback_text_http_config=lambda: {"base_url": "http://mock", "api_key_env": "K", "model": "smart-model"},
+        model_client=SimpleNamespace(OpenAICompatibleTextConfig=lambda **kw: SimpleNamespace(**kw)),
+        native_chat=SimpleNamespace(complete=fake_complete),
+    )
+
+    inc = asyncio.run(memory_distiller.distill_incremental(rt, group_id, force=True))
+    assert inc["ok"] is True
+    assert inc["model"] == "fast-model"
+    assert inc["people"] == 2
+    assert inc["slang"] == 1
+    assert inc["episodes"] == 1
+
+    nightly = asyncio.run(memory_distiller.run_nightly_review(rt, group_id=group_id))
+    assert nightly["ok"] is True
+    res0 = nightly["results"][0]
+    assert res0["model"] == "smart-model"
+    assert res0["merged"] == 1
+    assert res0["updated"] == 1
+    assert res0["added"] == 1
+
+    store = memory_graph.MemoryGraphStore(tmp_path / "groups", group_id)
+    final_ents = store.export_graph()["entities"]
+    # 2 people merged into 1 + 1 slang = 2 entities total
+    assert len(final_ents) == 2
+    xiaoli = next(e for e in final_ents if e["canonical_name"] == "小李")
+    assert any(a["alias"] == "老李" for a in xiaoli["aliases"])
+    assert any(a["alias"] == "qq:30086" for a in xiaoli["aliases"])
+
+
+def test_admin_graph_routes_local_and_remote_guard(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(bridge, "GROUP_CONFIG_DIR", tmp_path)
+    local_req = _make_request("127.0.0.1")
+    remote_req = _make_request("203.0.113.9")
+
+    # Remote rejected
+    with pytest.raises(Exception) as exc:
+        asyncio.run(admin_routes.admin_graph_get(bridge, remote_req, group_id=975688631))
+    assert getattr(exc.value, "status_code", None) == 403
+
+    # Upsert 2 entities via admin route
+    r1 = asyncio.run(
+        admin_routes.admin_graph_entity_action(
+            bridge,
+            local_req,
+            admin_routes.AdminGraphEntityRequest(
+                group_id=975688631,
+                action="upsert",
+                kind="person",
+                canonical_name="测试大号",
+                summary="管理员手动录入",
+                alias="qq:555111",
+                alias_kind="qq_id",
+            ),
+        )
+    )
+    assert r1["ok"] is True
+    e1 = r1["entity_id"]
+
+    r2 = asyncio.run(
+        admin_routes.admin_graph_entity_action(
+            bridge,
+            local_req,
+            admin_routes.AdminGraphEntityRequest(
+                group_id=975688631,
+                action="upsert",
+                kind="person",
+                canonical_name="测试小号",
+                alias="qq:555222",
+                alias_kind="qq_id",
+            ),
+        )
+    )
+    e2 = r2["entity_id"]
+
+    # Merge via admin route
+    merged = asyncio.run(
+        admin_routes.admin_graph_merge(
+            bridge,
+            local_req,
+            admin_routes.AdminGraphMergeRequest(group_id=975688631, keep_id=e1, drop_id=e2),
+        )
+    )
+    assert merged["ok"] is True
+
+    # Inspect graph
+    snap = asyncio.run(admin_routes.admin_graph_get(bridge, local_req, group_id=975688631))
+    assert snap["ok"] is True
+    assert len(snap["entities"]) == 1
+    assert snap["entities"][0]["status"] == "locked"
+    assert any(a["alias"] == "qq:555222" for a in snap["entities"][0]["aliases"])
