@@ -6,11 +6,44 @@ import socket
 import ssl
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from . import model_usage
+from .text_utils import redact_secrets
+
+
+def safe_prompt_text(text: str | None) -> str:
+    return str(text or "").replace("\x00", "")
+
+
+def terminal_state(choice: dict) -> str:
+    finish = choice.get("finish_reason", "")
+    if not isinstance(finish, str):
+        return "invalid_response"
+    if finish == "length":
+        return "truncated"
+    return "content_filter" if finish == "content_filter" else ""
+
+
+def http_error_diagnostics(response: httpx.Response, *, api_key: str) -> dict:
+    details = {"http_status": response.status_code}
+    try:
+        payload = response.json()
+    except ValueError:
+        return details
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        for field, key, limit in (("message", "provider_error", 1000), ("type", "provider_error_type", 80),
+                                  ("code", "provider_error_code", 80)):
+            value = error.get(field)
+            if field == "code" and value is None:
+                continue
+            text = str(value) if type(value) in (str, int) else ""
+            details[key] = redact_secrets(text, extra_secrets=(api_key,))[:limit]
+    return details
 
 
 def failure_type(exc: BaseException) -> str:
@@ -54,6 +87,7 @@ async def post_json_with_total_deadline(
     usage_phase: str = "primary",
     usage_kind: str = "text",
     response_classifier: Callable[[object], str] | None = None,
+    client: httpx.AsyncClient | None = None,
 ) -> httpx.Response:
     """POST JSON under one cancellable wall-clock deadline."""
 
@@ -64,8 +98,9 @@ async def post_json_with_total_deadline(
     error_type = None
     try:
         async with asyncio.timeout(timeout):
-            async with httpx.AsyncClient(trust_env=False, transport=transport) as client:
-                response = await client.post(url, headers=headers, json=body, timeout=timeout)
+            async with (nullcontext(client) if client is not None else
+                        httpx.AsyncClient(trust_env=False, transport=transport)) as http_client:
+                response = await http_client.post(url, headers=headers, json=body, timeout=timeout)
         http_status = response.status_code
         outcome = "ok" if 200 <= response.status_code < 300 else "http_error"
         try:
@@ -106,15 +141,19 @@ def normalize_chat_completions_url(base_url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
 
 
-def extract_chat_text(payload: Any) -> str:
+def first_choice(payload: object) -> dict | None:
     if not isinstance(payload, dict):
-        return ""
+        return None
     choices = payload.get("choices")
-    if not isinstance(choices, list) or not choices:
-        return ""
-    first = choices[0]
-    if not isinstance(first, dict):
-        return ""
+    return choices[0] if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+
+
+def extract_chat_text(payload: Any) -> str:
+    first = first_choice(payload)
+    return choice_text(first) if first is not None else ""
+
+
+def choice_text(first: dict) -> str:
     message = first.get("message")
     if isinstance(message, dict):
         return content_text(message.get("content"))

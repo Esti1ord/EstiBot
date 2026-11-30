@@ -99,6 +99,18 @@ class SearchRuntime:
     def subject_memory(self) -> policy.SearchSubjectMemory:
         return self._subject_memory
 
+    @property
+    def search_ready(self) -> bool:
+        return bool(self._config.enabled and self._stack.available)
+
+    @property
+    def page_fetch_ready(self) -> bool:
+        fetcher = self._stack.fetcher
+        return bool(
+            fetcher is not None and getattr(getattr(fetcher, "config", None), "enabled", True)
+            and (self._config.page_fetch_enabled or self._config.enabled)
+        )
+
     def resolve_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True) -> tuple[str, bool]:
         return self._subject_memory.resolve(group_key, user_key, text, model_owned=model_owned)
 
@@ -182,7 +194,7 @@ class SearchRuntime:
         started = time.monotonic()
         response = SearchResponse(False, error_type="disabled")
         fetcher = self._stack.fetcher
-        if self._config.enabled and fetcher is not None:
+        if fetcher is not None and (self._config.page_fetch_enabled or self._config.enabled):
             try:
                 result = await asyncio.to_thread(
                     fetcher.fetch, url, policy.sanitize_search_query(turn.user_text),
@@ -216,11 +228,14 @@ class SearchRuntime:
     def _finish(self, outcome: SearchOutcome, route: str, *, operation: str = "search") -> SearchOutcome:
         if callable(self._observer):
             summary = outcome.execution_summary
+            enabled = self._config.enabled is True
+            if operation == "read_url":
+                enabled = bool(self._config.page_fetch_enabled or self._config.enabled)
             try:
                 self._observer("web_search_result", {
                     "operation": operation,
                     "route": route, "action": outcome.intent.action, "reason": outcome.intent.reason,
-                    "status": outcome.status, "enabled": self._config.enabled is True,
+                    "status": outcome.status, "enabled": enabled,
                     "ok": outcome.status == "ok", "result_count": len(outcome.response.results) if outcome.response else 0,
                     "error_type": _safe_error(outcome.response.error_type) if outcome.response and not outcome.response.ok else "",
                     "cached": bool(outcome.response and outcome.response.cached),

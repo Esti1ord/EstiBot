@@ -94,6 +94,15 @@ def build_v2_stack(
     if type(config) is not SearchConfig:
         return SearchV2Stack(False)
     transports = transports or {}
+    fetcher = None
+    if config.page_fetch_enabled is True:
+        fetcher = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
+            enabled=True,
+            max_pages=config.page_fetch_max_pages,
+            max_redirects=config.page_fetch_max_redirects,
+            max_bytes=config.page_fetch_max_bytes,
+            max_excerpt_chars=config.page_fetch_max_excerpt_chars,
+        ), transport=transports.get("page"))
     primary_route = config.primary if type(config.primary) is SearchProviderConfig else None
     assist_route = config.assist if type(config.assist) is SearchProviderConfig else None
     fallback_route = config.fallback if type(config.fallback) is SearchProviderConfig else None
@@ -134,8 +143,8 @@ def build_v2_stack(
         "fallback": RouteReadiness(fallback_configured, fallback_ready),
         "deepseek": RouteReadiness(deepseek_configured, deepseek_ready),
     }
-    if not (primary_ready and fallback_ready):
-        return SearchV2Stack(False, roles=roles)
+    if not (config.enabled and primary_ready and fallback_ready):
+        return SearchV2Stack(False, fetcher=fetcher, roles=roles)
     identities = (
         tavily.route_identity(primary_route),
         anysearch.route_identity(assist_route) if assist_ready else None,
@@ -143,7 +152,7 @@ def build_v2_stack(
     )
     active_identities = [identity for identity in identities if identity is not None]
     if len(set(active_identities)) != len(active_identities) or any(not identity[1] for identity in active_identities):
-        return SearchV2Stack(False, roles=roles)
+        return SearchV2Stack(False, fetcher=fetcher, roles=roles)
     try:
         raw_primary = tavily.TavilyProvider(config, route=primary_route, transport=transports.get("primary"))
         raw_assist = anysearch.AnySearchProvider(config, route=assist_route, transport=transports.get("assist")) if assist_ready else None
@@ -157,15 +166,8 @@ def build_v2_stack(
             raw_deepseek, provider_identity=deepseek.route_identity(deepseek_route),
             request_normalizer=raw_deepseek.normalize_request, cache_policy=policy,
         ) if raw_deepseek is not None else None
-        fetcher = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
-            enabled=config.page_fetch_enabled,
-            max_pages=config.page_fetch_max_pages,
-            max_redirects=config.page_fetch_max_redirects,
-            max_bytes=config.page_fetch_max_bytes,
-            max_excerpt_chars=config.page_fetch_max_excerpt_chars,
-        ), transport=transports.get("page"))
     except Exception:
-        return SearchV2Stack(False, roles=roles)
+        return SearchV2Stack(False, fetcher=fetcher, roles=roles)
     return SearchV2Stack(
         True,
         primary,

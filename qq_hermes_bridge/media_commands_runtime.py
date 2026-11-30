@@ -3,7 +3,9 @@ from __future__ import annotations
 from typing import Any
 from io import BytesIO
 from PIL import Image, ImageOps
-from . import action_tools, draw_command, fun_commands, speak_command
+from . import action_tools, blocking_work, draw_command, fun_commands, speak_command
+
+_stat_fallback_work = blocking_work.BoundedWork(capacity=1)
 
 def fun_status(rt: Any) -> dict:
     return {"enabled_groups": sorted(rt.FUN_GROUPS), "all_groups": rt.FUN_ALL_GROUPS, "active_jobs": len(rt.FUN_JOBS.active),
@@ -804,13 +806,21 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
 
 async def build_stat_command_reply(rt: Any, group_id: int, event: dict[str, Any]) -> str:
     routes = rt.admin_api_routes(group_id)
+    deadline = rt.time.monotonic() + 2.0
     fallback_usage = None
     try:
-        snapshot, fallback_usage = await rt._stat_read_work.run("stat", lambda: (
-            rt.model_usage.last_successful_models(routes),
-            rt.stat_command.recent_chat_fallbacks(rt.RUNTIME_STATS_FILE)), timeout=2.0)
+        snapshot = await rt._stat_read_work.run("stat", lambda: rt.model_usage.last_successful_models(routes),
+                                                timeout=2.0)
     except Exception:
         snapshot = {"models": {}, "ledger_unavailable": True}
+    else:
+        remaining = deadline - rt.time.monotonic()
+        if remaining > 0:
+            try:
+                fallback_usage = await getattr(rt, "_stat_fallback_work", _stat_fallback_work).run("stat", lambda:
+                    rt.stat_command.recent_chat_fallbacks(rt.RUNTIME_STATS_FILE), timeout=remaining)
+            except Exception:
+                fallback_usage = None
     return rt.stat_command.render(snapshot, fallback_usage=fallback_usage,
         search_enabled=rt.WEB_SEARCH_CONFIG.enabled, image_enabled=rt.OCR_ENABLED,
         voice_enabled=rt.voice_output_active({**event, "_speak_command": True}), draw_enabled=rt.DRAW_ENABLED,

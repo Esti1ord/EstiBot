@@ -221,7 +221,7 @@ class PublicResearch:
 def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False,
                   image_memory: bool = False, saved_evidence: bool = False, draw: bool = False,
                   speak: bool = False, speak_chinese_only: bool = False, notes: bool = False,
-                  files: bool = False, reminders: bool = False) -> list[dict]:
+                  files: bool = False, reminders: bool = False, page_fetch: bool | None = None) -> list[dict]:
     names = set()
     if files:
         names.add("read_group_file")
@@ -230,8 +230,11 @@ def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False
     if shared:
         names.add("read_shared_message")
     if web:
-        names.update(("web_search", "read_url", "read_evidence"))
-    elif saved_evidence:
+        names.add("web_search")
+    can_read_url = web if page_fetch is None else page_fetch
+    if can_read_url:
+        names.add("read_url")
+    if web or can_read_url or saved_evidence:
         names.add("read_evidence")
     if memory:
         names.update(("search_history", "query_history", "search_images"))

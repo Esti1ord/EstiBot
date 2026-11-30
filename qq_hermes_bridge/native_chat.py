@@ -35,22 +35,20 @@ class Turn:
 
 
 def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
-    if type(payload) is not dict:
+    first = openai_compat.first_choice(payload)
+    if first is None:
         return Turn(False, reason="invalid_response")
-    choices = payload.get("choices")
-    if type(choices) is not list or not choices or type(choices[0]) is not dict:
-        return Turn(False, reason="invalid_response")
-    first = choices[0]
-    failure = model_client.terminal_failure(first)
-    if failure == "invalid_response":
-        return Turn(False, reason=failure)
+    state = openai_compat.terminal_state(first)
+    truncated = state == "truncated"
+    if state == "invalid_response":
+        return Turn(False, reason=state)
     raw = first.get("message")
     if type(raw) is not dict:
         return Turn(False, reason="invalid_response")
     content = raw.get("content") or ""
     if type(content) is not str or len(content) > 100000:
         return Turn(False, reason="invalid_response")
-    message = {"role": "assistant", "content": model_client.safe_prompt_text(content)}
+    message = {"role": "assistant", "content": openai_compat.safe_prompt_text(content)}
     calls = raw.get("tool_calls") or []
     if type(calls) is not list or len(calls) > 8:
         return Turn(False, reason="invalid_tool_calls")
@@ -90,18 +88,18 @@ def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
                    "completion_tokens": count,
                    "usage_reported": type(usage) is dict and type(usage.get("completion_tokens")) is int and usage["completion_tokens"] >= 0}
     diagnostics.update(model_usage.normalize_usage(payload))
-    if failure:
-        return Turn(False, reason=failure, output_tokens=count, diagnostics=diagnostics)
+    if state == "content_filter":
+        return Turn(False, reason=state, output_tokens=count, diagnostics=diagnostics)
     if content.strip() and not copied:
         reviewed = reply_output.review_reply_format(content)
         if not reviewed.text and 'tool_call_tail' in reviewed.issues:
             # A tool invocation serialized into prose is not an answer. Reuse
             # transport failover before the answer loop spends its last round.
             return Turn(False, message, "invalid_tool_calls", count,
-                        first.get("finish_reason") == "length", diagnostics)
+                        truncated, diagnostics)
     return Turn(bool(content.strip() or copied), message,
                 "" if content.strip() or copied else "empty_answer", count,
-                first.get("finish_reason") == "length", diagnostics)
+                truncated, diagnostics)
 
 
 def response_state(payload: object, *, batch_text: bool = False) -> str:
@@ -112,7 +110,8 @@ def response_state(payload: object, *, batch_text: bool = False) -> str:
 
 async def complete(messages: list[dict], tools: list[dict], *,
                    config: model_client.OpenAICompatibleTextConfig,
-                   allow_tools: bool = True, json_output: bool = False, temperature: float | None = None, transport=None) -> Turn:
+                   allow_tools: bool = True, json_output: bool = False, temperature: float | None = None, transport=None,
+                   client: httpx.AsyncClient | None = None) -> Turn:
     """Called only with bridge-constructed conversation snapshots."""
     url = openai_compat.normalize_chat_completions_url(config.base_url)
     key = os.getenv(config.api_key_env, "").strip()
@@ -139,19 +138,11 @@ async def complete(messages: list[dict], tools: list[dict], *,
     try:
         response = await openai_compat.post_json_with_total_deadline(
             url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            body=body, timeout=config.timeout, transport=transport,
+            body=body, timeout=config.timeout, transport=transport, client=client,
             usage_purpose=config.usage_purpose, usage_phase=config.usage_phase,
             response_classifier=lambda payload: response_state(payload, batch_text=batch_text))
         if not 200 <= response.status_code < 300:
-            diagnostics = {"http_status": response.status_code}
-            try:
-                error = response.json().get("error")
-                if type(error) is dict:
-                    diagnostics["provider_error"] = str(error.get("message") or "")[:1000]
-                    diagnostics["provider_error_type"] = str(error.get("type") or "")[:80]
-            except (ValueError, AttributeError):
-                pass
-            return Turn(False, reason="http_status", diagnostics=diagnostics)
+            return Turn(False, reason="http_status", diagnostics=openai_compat.http_error_diagnostics(response, api_key=key))
         try:
             payload = response.json()
         except ValueError:

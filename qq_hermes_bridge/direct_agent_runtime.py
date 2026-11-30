@@ -175,7 +175,9 @@ async def generate_direct_agent_reply(rt: Any,
                          and action_entry and not event.get("_speak_command"))
     reminders_enabled = bool(notes_enabled and getattr(rt, "SCHEDULED_SPEECH_ENABLED", False)
                              and getattr(rt, "_scheduled_speech", None) is not None)
-    tools = rt.answer_tools.enabled_tools(web=rt.WEB_SEARCH_CONFIG.enabled, memory=memory_enabled,
+    tools = rt.answer_tools.enabled_tools(web=rt.WEB_SEARCH_CONFIG.enabled,
+                                      page_fetch=bool(rt.WEB_SEARCH_CONFIG.enabled or rt.WEB_SEARCH_CONFIG.page_fetch_enabled),
+                                      memory=memory_enabled,
                                       images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
                                       image_memory=bool(rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id)),
                                       notes=notes_enabled, reminders=reminders_enabled, files=bool(file_records),
@@ -563,10 +565,6 @@ async def generate_direct_agent_reply(rt: Any,
     speak_request = event.get("_speak_command") is True
     if speak_request:
         messages.insert(0, {"role": "system", "content": rt.speak_command.POLICY})
-    understanding_state = (rt.turn_understanding.Understanding(targets, image_count=lambda: len(refs),
-        available=lambda: (rt._reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or rt.reply_opportunity_active(event, queued_intent))))
-        if not speak_request and rt.DIRECT_TURN_UNDERSTANDING_ENABLED and targets is not None else None)
     own_opt_out_until: float | None = None
     def commit_opt_out(minutes: int) -> None:
         nonlocal own_opt_out_until
@@ -576,16 +574,18 @@ async def generate_direct_agent_reply(rt: Any,
             now=rt.time.time(), since=opt_out_started_at)
         if own_opt_out_until is not None:
             rt.record_speech_opt_out(group_id, "set")
-    controller_state = None
+    understanding_state = controller_state = None
     candidate_stage = ""
-    if not speak_request and rt.conversation_controller_active(event) and targets is not None and getattr(prompt, "view_refs", ()):
+    turn_state_eligible = (targets is not None and event.get("message_type") != "private"
+                           and not event.get("_speak_command") and rt.group_id_from_event(event) == group_id)
+    if turn_state_eligible and rt.conversation_controller_active(event) and (view_refs := getattr(prompt, "view_refs", ())):
         # Capture the enrolled request. A later switch/scope change cancels it;
         # it must never fall through to a second legacy answer loop.
         candidate_stage = rt.CONVERSATION_CANDIDATE_STAGE
         view_sources = getattr(prompt, "view_sources", ())
         controller_state = rt.conversation_candidate.build(candidate_stage, targets,
             name_entry=rt.is_name_mention(event) or queued_intent.get("_atmosphere_entry") == "ambient",
-            view_refs=getattr(prompt, "view_refs", ()),
+            view_refs=view_refs,
             view_sources=view_sources,
             opt_out_enabled=rt.speech_opt_out_active(event),
             send_time_remaining=lambda: None,
@@ -597,8 +597,11 @@ async def generate_direct_agent_reply(rt: Any,
                 and rt._reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
                 and (not queued_intent.get("_speech_opportunity") or rt.reply_opportunity_active(event, queued_intent))))
-        understanding_state = None
         tools = [*tools, rt.answer_agent.CALCULATE_TOOL]
+    elif turn_state_eligible and rt.DIRECT_TURN_UNDERSTANDING_ENABLED:
+        understanding_state = rt.turn_understanding.Understanding(targets, image_count=lambda: len(refs),
+            available=lambda: (rt._reply_trace_epochs.get(group_id, 0) == understanding_epoch
+                and (not queued_intent.get("_speech_opportunity") or rt.reply_opportunity_active(event, queued_intent))))
     if (rt.DIRECT_SAME_NAME_MODEL and controller_state is not None and rt.is_at_me(event)
             and rt.conversation_view.same_name_authors_visible(controller_state.view_sources, targets)):
         preferred = next((entry for entry in all_routes[1:] if entry[0]["model"] == rt.DIRECT_SAME_NAME_MODEL

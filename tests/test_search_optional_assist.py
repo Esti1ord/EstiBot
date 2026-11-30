@@ -6,8 +6,9 @@ from datetime import datetime, timezone
 import httpx
 import pytest
 
+from test_page_fetch_module import public_resolver
 from test_search_runtime_v2_integration import _config
-from qq_hermes_bridge import page_fetch
+from qq_hermes_bridge import answer_tools, page_fetch
 from qq_hermes_bridge.search.contracts import SearchTurn
 from qq_hermes_bridge.search.runtime import SearchRuntime
 from qq_hermes_bridge.search.stack import build_v2_stack
@@ -84,12 +85,68 @@ def test_assist_key_revocation_and_rotation_are_visible(monkeypatch):
 @pytest.mark.parametrize('missing', ['primary', 'fallback'])
 def test_required_routes_remain_required(monkeypatch, missing):
     monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
-    config = replace(_config(), assist=None)
+    config = replace(_config(), assist=None, page_fetch_enabled=True)
     if missing == 'primary':
         monkeypatch.delenv('TEST_TAVILY_KEY')
     else:
         config = replace(config, fallback=None)
-    assert not build_v2_stack(config).available
+    stack = build_v2_stack(config)
+    assert stack.available is False
+    assert stack.fetcher is not None
+
+
+@pytest.mark.parametrize('search_enabled', [False, True], ids=['search-disabled', 'missing-keys'])
+def test_read_url_without_search_providers(monkeypatch, search_enabled):
+    config = _config()
+    fallback = replace(config.fallback, api_key_env='TEST_SEARXNG_KEY')
+    for key in ('TEST_TAVILY_KEY', 'TEST_SEARXNG_KEY'):
+        if search_enabled:
+            monkeypatch.delenv(key, raising=False)
+        else:
+            monkeypatch.setenv(key, 'synthetic-key')
+    config = replace(config, enabled=search_enabled, assist=None, fallback=fallback, page_fetch_enabled=True)
+    url = 'https://public.example/release'
+    calls = []
+
+    def handle(request):
+        calls.append(str(request.url))
+        return httpx.Response(200, headers={'content-type': 'text/html'}, text='<p>Public release notice.</p>')
+
+    stack = build_v2_stack(config, transports={'page': httpx.MockTransport(handle)})
+    assert stack.available is False
+    assert stack.fetcher is not None
+    monkeypatch.setattr(stack.fetcher, '_resolver', public_resolver)
+    events = []
+    runtime = SearchRuntime(config=config, v2_stack=stack, observer=lambda stat, fields: events.append((stat, fields)))
+    assert runtime.search_ready is False
+    assert runtime.page_fetch_ready is True
+    page_status = {'enabled': True, 'configured': True, 'ready': True, 'max_page_count': config.page_fetch_max_pages}
+    assert stack.admin_status()['page_fetch'] == runtime.admin_status()['page_fetch'] == page_status
+
+    turn = SearchTurn('public release', 'direct', datetime.now(timezone.utc))
+    search = asyncio.run(runtime.search_tool(turn, 'public release', 2))
+    assert search.status == 'failed'
+    assert search.response.error_type == 'disabled'
+    result = asyncio.run(runtime.read_url_tool(turn, url, 2))
+    assert result.status == 'ok'
+    assert 'Public release notice.' in result.response.results[0].snippet
+    assert calls == [url]
+    assert {fields['operation']: fields['enabled'] for stat, fields in events if stat == 'web_search_result'} == {
+        'search': search_enabled, 'read_url': True,
+    }
+
+
+@pytest.mark.parametrize(('web', 'options', 'expected'), [
+    (False, {'page_fetch': True}, {'read_url', 'read_evidence'}),
+    (True, {'page_fetch': False}, {'web_search', 'read_evidence'}),
+    (True, {'page_fetch': True}, {'web_search', 'read_url', 'read_evidence'}),
+    (False, {'page_fetch': False, 'saved_evidence': True}, {'read_evidence'}),
+    (False, {'page_fetch': False}, set()),
+    (True, {}, {'web_search', 'read_url', 'read_evidence'}),
+])
+def test_enabled_tools_lists_search_and_page_fetch_independently(web, options, expected):
+    tools = answer_tools.enabled_tools(web=web, memory=False, images=False, **options)
+    assert {tool['function']['name'] for tool in tools} == expected
 
 
 def test_search_tool_can_fall_back_without_assist(monkeypatch):

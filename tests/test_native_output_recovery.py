@@ -17,6 +17,51 @@ def payload(content, *, calls=None):
         'usage': {'completion_tokens': 31}}
 
 
+def complete_both(monkeypatch, **response):
+    monkeypatch.setenv('TEST_CHAT_KEY', 'relay-credential')
+    config = model_client.OpenAICompatibleTextConfig('https://example.test/v1', 'test', 'TEST_CHAT_KEY', 2)
+    transport = httpx.MockTransport(lambda request: httpx.Response(**response))
+    with httpx.Client(transport=transport) as client:
+        result = model_client.OpenAICompatibleTextClient(client=client).generate('test', config=config)
+
+    async def complete():
+        async with httpx.AsyncClient(transport=transport) as client:
+            turn = await native_chat.complete([], [], config=config, client=client)
+            assert not client.is_closed
+            return turn
+
+    return result, asyncio.run(complete())
+
+
+@pytest.mark.parametrize('body', [[], {}, {'choices': {}}, {'choices': []}, {'choices': [None, {}]}])
+def test_malformed_choice_preserves_client_reasons(monkeypatch, body):
+    text, native = complete_both(monkeypatch, status_code=200, json=body)
+    assert text == {'ok': False, 'text': '', 'reason': 'malformed_response'}
+    assert not native.ok and native.reason == 'invalid_response'
+
+
+def test_length_preserves_partial_text_and_native_truncation_flag(monkeypatch):
+    body = payload('partial')
+    body['choices'][0]['finish_reason'] = 'length'
+    text, native = complete_both(monkeypatch, status_code=200, json=body)
+    assert text['ok'] and text['text'] == 'partial' and not text['reason']
+    assert native.ok and native.truncated and native.message['content'] == 'partial'
+
+
+@pytest.mark.parametrize('response,expected', [
+    ({'content': b'private non-JSON error'}, {}),
+    ({'json': ['private error']}, {}),
+    ({'json': {'error': {'type': 'Bearer abcdefghijkl', 'code': 429,
+                         'message': 'word ' * 199 + 'relay-credential'}}},
+     {'provider_error_type': '[REDACTED]', 'provider_error_code': '429', 'provider_error': 'word ' * 199 + '[REDA'}),
+])
+def test_shared_http_error_diagnostics(monkeypatch, response, expected):
+    text, native = complete_both(monkeypatch, status_code=429, **response)
+    assert text == {'ok': False, 'text': '', 'reason': 'http_status', 'status_code': 429, **expected}
+    assert not native.ok and native.reason == 'http_status'
+    assert native.diagnostics == {'http_status': 429, **expected}
+
+
 @pytest.mark.parametrize('finish,reason', [([], 'invalid_response'), ({}, 'invalid_response'),
                                          (None, 'invalid_response'), ('content_filter', 'content_filter')])
 def test_terminal_failures_discard_partial_text(monkeypatch, finish, reason):

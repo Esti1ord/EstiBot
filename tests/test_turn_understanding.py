@@ -289,6 +289,29 @@ def test_disabled_switch_preserves_existing_single_round_flow():
     assert tu.NAME not in names(seen[0]) and tu.POLICY not in seen[0][0][0]["content"]
 
 
+def test_runtime_controller_does_not_construct_legacy_understanding(monkeypatch):
+    from test_conversation_controller import submit as submit_plan
+    from test_conversation_controller_runtime import configure
+
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, "DIRECT_TURN_UNDERSTANDING_ENABLED", True)
+    event = make_at_event(text="怎么看？", message_id=51)
+    prompt = bridge.build_prompt(event, "怎么看？")
+    assert bridge.conversation_controller_active(event) and prompt.view_refs
+    replies = iter([submit_plan(), turn("两点出发。")])
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("the controller must not construct legacy Understanding")
+
+    async def complete(*args, **kwargs):
+        return next(replies)
+
+    monkeypatch.setattr(bridge.turn_understanding, "Understanding", forbidden)
+    monkeypatch.setattr(bridge.native_chat, "complete", complete)
+    result, _ = asyncio.run(bridge.generate_direct_agent_reply(prompt, GROUP, event, {}, "怎么看？"))
+    assert result["ok"] and result["reply"] == "两点出发。"
+
+
 @pytest.mark.parametrize("actual_at", [False, True])
 def test_runtime_wiring_sends_only_final_body_and_never_stores_interpretation(monkeypatch, actual_at):
     bridge = configure_native(monkeypatch)

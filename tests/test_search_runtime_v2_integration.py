@@ -368,4 +368,6 @@ def test_stack_factory_fails_closed_for_missing_auth_or_duplicate_identity(monke
     monkeypatch.setattr(stack_module.tavily, "route_identity", lambda _route: ("same", "identity"))
     monkeypatch.setattr(stack_module.anysearch, "route_identity", lambda _route: ("same", "identity"))
     monkeypatch.setattr(stack_module.searxng, "route_identity", lambda _route: ("same", "identity"))
-    assert build_v2_stack(_config()).available is False
+    stack = build_v2_stack(replace(_config(), page_fetch_enabled=True))
+    assert stack.available is False
+    assert stack.fetcher is not None

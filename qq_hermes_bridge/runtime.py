@@ -74,6 +74,8 @@ from qq_hermes_bridge import (
     admin_routes,
     context_runtime,
     direct_agent_runtime,
+    inbound_lifecycle,
+    outbound_runtime,
     media_commands_runtime,
     model_execution,
     ocr_runtime,
@@ -503,6 +505,7 @@ _reply_workers_by_group: dict[int, asyncio.Task] = {}
 _recent_outbound_by_group: dict[int, deque[dict[str, Any]]] = {}
 _outbound_inflight_by_group: dict[int, set[str]] = {}
 _stat_read_work = blocking_work.BoundedWork(capacity=1)
+_stat_fallback_work = blocking_work.BoundedWork(capacity=1)
 _runtime_started_at = time.time()
 _last_runtime_summary_at = _runtime_started_at
 _runtime_counters: dict[str, int] = {}
@@ -1023,104 +1026,19 @@ def send_lock_for_group(group_id: int) -> asyncio.Lock:
 
 
 def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any]:
-    now = runtime_now()
-    intent.setdefault("_perf_enqueued_at", now)
-    intent.setdefault("_perf_kind", intent.get("kind") or "unknown")
-    event = intent.get("event") if isinstance(intent.get("event"), dict) else {}
-    if event.get("_atmosphere_entry"):
-        intent["_atmosphere_entry"] = event["_atmosphere_entry"]
-        if event["_atmosphere_entry"] == "ambient":
-            intent["_speech_opportunity"] = True
-            intent["trigger"] = "atmosphere"
-    if direct_reply_actions_active(event) and str(intent.get("kind") or "direct") == "direct":
-        intent["_reply_action_targets"] = reply_action_targets_for_event(event, str(intent.get("user_text") or ""))
-        intent["_reply_context_snapshot"] = reply_actions.ContextSnapshot.capture(
-            intent["_reply_action_targets"], list(recent_messages_for_group(group_id)), format_context_summaries(group_id))
-    if event:
-        interaction_id = intent.setdefault("_perf_interaction_id", runtime_interaction_id(event))
-        intent.setdefault("_perf_event_received_at", _interaction_started_at.get(interaction_id, now))
-    else:
-        interaction_id = str(intent.get("_perf_interaction_id") or "")
-    previous = _reply_queue_by_group.get((group_id, "direct"))
-    previous_event = dict(previous[-1].get("event") or {}) if previous else {}
-    queued = reply_queue.enqueue(
-        group_id,
-        intent,
-        queues=_reply_queue_by_group,
-        max_pending_replies=MAX_PENDING_REPLIES,
-        max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
-        direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
-        now=now,
-    )
-    trace_reply_event(event, "queue", result=queued, queue_size=reply_queue_size(group_id))
-    if queued.get("coalesced") and previous_event:
-        trace_reply_event(previous_event, "completed", status="coalesced", merged_into=interaction_id)
-    elif not queued.get("queued"):
-        trace_reply_event(event, "completed", status="queue_rejected", reason=queued.get("reason"))
-    log({
-        "type": "reply_coalesced" if queued.get("coalesced") else ("reply_queued" if queued.get("queued") else "reply_queue_rejected"),
-        "group_id": group_id,
-        "kind": queued.get("kind") or intent.get("kind"),
-        "queued": queued.get("queued"),
-        "coalesced": bool(queued.get("coalesced")),
-        "queue_size": queued.get("queue_size"),
-        "queue_limit": queued.get("queue_limit"),
-        "reason": queued.get("reason"),
-        "merged_count": queued.get("merged_count"),
-        "coalesced_count": queued.get("coalesced_count"),
-        "coalesce_window_ms": queued.get("coalesce_window_ms"),
-    })
-    if queued.get("coalesced"):
-        increment_runtime_counter("direct_coalesced")
-    else:
-        increment_runtime_counter("reply_enqueued" if queued.get("queued") else "queue_full")
-    emit_perf_stat(
-        "queue_event",
-        group_id=group_id,
-        interaction_id=interaction_id,
-        kind=queued.get("kind") or intent.get("kind"),
-        queued=bool(queued.get("queued")),
-        coalesced=bool(queued.get("coalesced")),
-        queue_size=queued.get("queue_size"),
-        queue_limit=queued.get("queue_limit"),
-        reason=queued.get("reason") or "",
-        status=queued.get("status") or ("coalesced" if queued.get("coalesced") else ("queued" if queued.get("queued") else "rejected")),
-        merged_count=queued.get("merged_count") or 0,
-        coalesced_count=queued.get("coalesced_count") or (1 if queued.get("queued") else 0),
-        coalesce_window_ms=queued.get("coalesce_window_ms") or DIRECT_COALESCE_WINDOW_MS,
-        event_to_enqueue_ms=runtime_elapsed_ms(intent.get("_perf_event_received_at")),
-        direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-        worker_running=not reply_worker_idle(group_id),
-    )
-    return queued
+    return inbound_lifecycle.enqueue_reply_intent(_rt, group_id, intent)
 
 
 def dequeue_reply_intent(group_id: int) -> dict[str, Any] | None:
-    return reply_queue.dequeue(
-        group_id,
-        queues=_reply_queue_by_group,
-        max_pending_replies=MAX_PENDING_REPLIES,
-        max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
-    )
+    return inbound_lifecycle.dequeue_reply_intent(_rt, group_id)
 
 
 def reply_queue_size_by_kind(group_id: int, kind: str = "direct") -> int:
-    return reply_queue.size_by_kind(
-        group_id,
-        kind,
-        queues=_reply_queue_by_group,
-        max_pending_replies=MAX_PENDING_REPLIES,
-        max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
-    )
+    return inbound_lifecycle.reply_queue_size_by_kind(_rt, group_id, kind)
 
 
 def reply_queue_size(group_id: int) -> int:
-    return reply_queue.size(
-        group_id,
-        queues=_reply_queue_by_group,
-        max_pending_replies=MAX_PENDING_REPLIES,
-        max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
-    )
+    return inbound_lifecycle.reply_queue_size(_rt, group_id)
 
 
 def load_text_file(path: Path, fallback: str) -> str:
@@ -2666,234 +2584,48 @@ _forward_retry_after: dict[int, float] = {}
 
 
 def _passive_send_status(value):
-    return value if isinstance(value, str) and value in ('ok', 'async', 'failed', 'http_error', 'timeout', 'network_error') else 'unknown'
+    return outbound_runtime._passive_send_status(_rt, value)
 
 
 async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, Any]:
-    start = time.monotonic()
-    requested_forward = outbound.is_forward_reply(message)
-    forwarded = requested_forward
-    if requested_forward:
-        if start < _forward_retry_after.get(group_id, 0):
-            message = message[0]["data"]["content"]
-            forwarded = False
-        else:
-            _forward_retry_after.pop(group_id, None)
-    data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
-    try:
-        if telegram_adapter.is_telegram_group(group_id):
-            data = await TELEGRAM_RUNTIME.send_group_msg(group_id, message)
-        elif ONEBOT_REVERSE_WS_ENABLED:
-            action, params = outbound.group_send_request(group_id, message)
-            data = await ONEBOT_REVERSE_WS.call(
-                action, params,
-            )
-        else:
-            data = await outbound.send_group_msg(
-                group_id,
-                message,
-                onebot_http_url=ONEBOT_HTTP_URL,
-                access_token=ONEBOT_ACCESS_TOKEN,
-            )
-        transcript = voice_output.ARCHIVE_TRANSCRIPT.get()
-        if (transcript and transcript[0] == group_id and send_group_msg_succeeded(data)
-                and not chat_archive.outbound_message_id(data)):
-            data = {"error": "voice_receipt_missing"}
-        draw = draw_command.ARCHIVE_REQUEST.get()
-        if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
-                and not chat_archive.outbound_message_id(data)):
-            data = {"error": "draw_receipt_missing"}
-        if forwarded and data.get("status") == "failed" and "发送转发消息（res_id：" in str(data.get("message") or data.get("wording")):
-            # NapCat uploaded the resource but could not confirm its group message.
-            data = {**data, "error": "forward_receipt_missing"}
-        if requested_forward and send_group_msg_succeeded(data) and not chat_archive.outbound_message_id(data):
-            data = {"error": "forward_receipt_missing"}
-        if forwarded and data.get("error") == "forward_receipt_missing":
-            _forward_retry_after[group_id] = time.monotonic() + 300
-        archive_available = text_sending.ARCHIVE_AVAILABLE.get()
-        if send_group_msg_succeeded(data) and (archive_available is None or archive_available()):
-            archive_outbound_message(group_id, message[0]["data"]["content"] if forwarded else message, data)
-        status_code = data.get("status_code") if isinstance(data, dict) else None
-        log({
-            "type": "send_group_msg",
-            "status_code": status_code if type(status_code) is int else None,
-            "ok": send_group_msg_succeeded(data) if isinstance(data, dict) else False,
-            "onebot_status": _passive_send_status(data.get('status')),
-            "retcode": data.get('retcode') if type(data.get('retcode')) is int else None,
-            "response_len": len(str(data)) if isinstance(data, dict) else 0,
-        })
-        return data
-    except Exception as exc:
-        data = {"error": type(exc).__name__}
-        reason = ('timeout' if isinstance(exc, (TimeoutError, httpx.TimeoutException)) else
-                  'http_error' if isinstance(exc, httpx.HTTPStatusError) else
-                  'network_error' if isinstance(exc, (ConnectionError, httpx.TransportError)) else 'unknown')
-        log({"type": "send_group_msg_error", "error": reason})
-        return data
-    finally:
-        ok = send_group_msg_succeeded(data)
-        increment_runtime_counter("send_attempts")
-        if not ok:
-            increment_runtime_counter("send_errors")
-        runtime_stat(
-            "send_group_msg",
-            group_id=group_id,
-            duration_ms=runtime_stats.duration_ms(start),
-            ok=ok,
-            status_code=data.get('status_code') if isinstance(data, dict) and type(data.get('status_code')) is int else None,
-            onebot_status=_passive_send_status(data.get('status') if isinstance(data, dict) else None),
-            output_len=outbound.message_length(message),
-            suppressed_duplicate=False,
-        )
+    return await outbound_runtime.send_group_msg(_rt, group_id, message)
 
 
 def send_group_msg_succeeded(data: dict[str, Any]) -> bool:
-    return outbound.send_group_msg_succeeded(data)
+    return outbound_runtime.send_group_msg_succeeded(_rt, data)
 
 
 def _outbound_key(message: str | list[dict], *, scope: str = "") -> str:
-    return outbound.outbound_key(message, scope=scope)
+    return outbound_runtime._outbound_key(_rt, message, scope=scope)
 
 
 def is_recent_duplicate_outbound(group_id: int, message: str | list[dict], now: float | None = None, window: float = 30.0, *, scope: str = "") -> bool:
-    return outbound.is_recent_duplicate_outbound(
-        group_id,
-        message,
-        recent_by_group=_recent_outbound_by_group,
-        now=now,
-        window=window,
-        scope=scope,
-    )
+    return outbound_runtime.is_recent_duplicate_outbound(_rt, group_id, message, now, window, scope=scope)
 
 
 def remember_successful_outbound(group_id: int, message: str | list[dict], now: float | None = None, window: float = 30.0, *, scope: str = "") -> None:
-    outbound.remember_successful_outbound(
-        group_id,
-        message,
-        recent_by_group=_recent_outbound_by_group,
-        now=now,
-        window=window,
-        scope=scope,
-    )
+    return outbound_runtime.remember_successful_outbound(_rt, group_id, message, now, window, scope=scope)
 
 
 async def reserve_outbound_attempt(group_id: int, message: str | list[dict], duplicate_window: float = 30.0, *, scope: str = "") -> tuple[str, bool]:
-    key = _outbound_key(message, scope=scope)
-    async with _outbound_lock:
-        if is_recent_duplicate_outbound(group_id, message, window=duplicate_window, scope=scope):
-            return key, True
-        inflight = _outbound_inflight_by_group.setdefault(group_id, set())
-        if key in inflight:
-            return key, True
-        inflight.add(key)
-        return key, False
+    return await outbound_runtime.reserve_outbound_attempt(_rt, group_id, message, duplicate_window, scope=scope)
 
 
 async def finish_outbound_attempt(group_id: int, message: str | list[dict], key: str, succeeded: bool, duplicate_window: float = 30.0, *, scope: str = "") -> None:
-    async with _outbound_lock:
-        inflight = _outbound_inflight_by_group.setdefault(group_id, set())
-        inflight.discard(key)
-        if succeeded:
-            remember_successful_outbound(group_id, message, window=duplicate_window, scope=scope)
+    return await outbound_runtime.finish_outbound_attempt(_rt, group_id, message, key, succeeded, duplicate_window, scope=scope)
 
 
 async def send_group_msg_once(group_id: int, message: str | list[dict], duplicate_window: float = 30.0, *, scope: str = "") -> tuple[dict[str, Any], bool]:
-    effective_scope = scope or _outbound_dedupe_scope.get()
-    key, suppressed = await reserve_outbound_attempt(group_id, message, duplicate_window, scope=effective_scope)
-    if suppressed:
-        log({"type": "duplicate_outbound_suppressed", "group_id": group_id, "message_len": outbound.message_length(message)})
-        increment_runtime_counter("duplicate_outbound_suppressed")
-        runtime_stat(
-            "send_group_msg",
-            group_id=group_id,
-            duration_ms=0,
-            ok=True,
-            output_len=outbound.message_length(message),
-            suppressed_duplicate=True,
-        )
-        return {"ok": True, "suppressed": "duplicate_outbound"}, True
-    data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
-    try:
-        data = await send_group_msg(group_id, message)
-        return data, False
-    finally:
-        await finish_outbound_attempt(
-            group_id,
-            message,
-            key,
-            send_group_msg_succeeded(data),
-            duplicate_window=duplicate_window,
-            scope=effective_scope,
-        )
+    return await outbound_runtime.send_group_msg_once(_rt, group_id, message, duplicate_window, scope=scope)
 
 
 async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], *, once: bool = False, duplicate_window: float = 30.0, scope: str = "",
                                       before_send: Callable[[], str] | None = None, text_followup: bool = False) -> tuple[dict[str, Any], bool]:
-    global _last_reply_at
-    start = runtime_now()
-    waited_ms = 0
-    data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
-    suppressed = False
-    async with send_lock_for_group(group_id):
-        last_reply_at = _last_reply_at_by_group.get(group_id, 0.0)
-        interval = min(.6, MIN_SECONDS_BETWEEN_REPLIES) if text_followup else MIN_SECONDS_BETWEEN_REPLIES
-        wait = interval - (time.time() - last_reply_at)
-        if wait > 0:
-            wait_start = runtime_now()
-            await asyncio.sleep(wait)
-            waited_ms = runtime_elapsed_ms(wait_start)
-        suppression_reason = before_send() if before_send is not None else ""
-        if suppression_reason:
-            data, suppressed = {"ok": True, "suppressed_reason": suppression_reason}, True
-        elif once:
-            data, suppressed = await send_group_msg_once(group_id, message, duplicate_window=duplicate_window, scope=scope)
-        else:
-            data = await send_group_msg(group_id, message)
-            suppressed = False
-        if not suppression_reason and send_group_msg_succeeded(data):
-            sent_at = time.time()
-            _last_reply_at_by_group[group_id] = sent_at
-            _last_reply_at = sent_at
-    emit_perf_stat(
-        "send_group_msg_rate_limited",
-        group_id=group_id,
-        duration_ms=runtime_elapsed_ms(start),
-        rate_limit_wait_ms=waited_ms,
-        ok=not suppressed and send_group_msg_succeeded(data),
-        output_len=outbound.message_length(message),
-        suppressed_duplicate=suppressed and not suppression_reason,
-        suppressed_before_send=bool(suppression_reason),
-    )
-    return data, suppressed
+    return await outbound_runtime.send_group_msg_rate_limited(_rt, group_id, message, once=once, duplicate_window=duplicate_window, scope=scope, before_send=before_send, text_followup=text_followup)
 
 
 async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any], trigger: str, log_type: str, remember_context: bool = False, **extra: Any) -> dict[str, Any]:
-    """发送不进普通回复队列的命令回复，统一限速、失败判断和用户冷却标记。"""
-    command_epoch = extra.pop("_command_epoch", None)
-    def _check_immediate_send() -> str:
-        if command_epoch is not None and _reply_trace_epochs.get(group_id, 0) != command_epoch:
-            return "command_source_changed"
-        return "blocked_user" if not sender_access_permitted(event) else ""
-    if REPLY_PREFIX:
-        reply = REPLY_PREFIX + reply
-    data, _suppressed = await send_group_msg_rate_limited(group_id, reply, before_send=_check_immediate_send)
-    if _suppressed:
-        return {"ok": True, "replied": False, "ignored": data.get("suppressed_reason", "blocked_user"), "trigger": trigger}
-    if not send_group_msg_succeeded(data):
-        log({
-            "type": f"{log_type}_send_failed",
-            "group_id": group_id,
-            "user_id": event.get("user_id"),
-            "error": _passive_send_status(data.get('error') if isinstance(data, dict) else None),
-            "status_code": data.get('status_code') if isinstance(data, dict) and type(data.get('status_code')) is int else None,
-            "onebot_status": _passive_send_status(data.get('status') if isinstance(data, dict) else None),
-        })
-        return {"ok": False, "replied": False, "trigger": trigger, "error": "send_failed", "response": data}
-    if remember_context:
-        remember_bot_reply(group_id, reply, event.get("self_id"))
-    mark_user_replied(group_id, event.get("user_id"))
-    log({"type": f"{log_type}_reply_sent", "group_id": group_id, "user_id": event.get("user_id"), **extra})
-    return {"ok": True, "replied": True, "trigger": trigger, **extra}
+    return await outbound_runtime.send_immediate_reply(_rt, group_id, reply, event, trigger, log_type, remember_context, **extra)
 
 
 def runtime_dialogue_application_context(group_id=None) -> dialogue_frame.ApplicationContext:
@@ -2974,43 +2706,7 @@ def build_runtime_conversation_frame(
 
 
 def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, trigger: str, result: dict[str, Any], output_len: int, duration_start: float, perf: dict[str, Any] | None = None) -> None:
-    perf = perf or {}
-    trace_reply_event(event, "completed", result=result, timings=perf,
-        status=("failed" if result.get("generation_failed") or result.get("error") else
-                "sent" if result.get("replied") else result.get("ignored") or "completed"))
-    interaction_id = str(perf.get("interaction_id") or "")
-    if result.get("replied"):
-        increment_runtime_counter("direct_replies_sent")
-    if result.get("generation_failed"):
-        increment_runtime_counter("direct_generation_failures")
-    if result.get("error") == "send_failed":
-        increment_runtime_counter("direct_send_errors")
-    emit_perf_stat(
-        "direct_reply_result",
-        interaction_id=interaction_id,
-        group_id=group_id,
-        user_hash=runtime_user_hash(event.get("user_id")),
-        trigger=trigger,
-        ok=bool(result.get("ok")),
-        replied=bool(result.get("replied")),
-        generation_failed=bool(result.get("generation_failed")),
-        send_failed=result.get("error") == "send_failed",
-        failure_notice_sent=bool(result.get("failure_notice_sent")),
-        ignored=result.get("ignored") or "",
-        suppressed_duplicate=result.get("ignored") == "duplicate_outbound",
-        output_len=output_len,
-        queue_remaining=result.get("queue_remaining", reply_queue_size(group_id)),
-        direct_model_profile=runtime_stats.normalize_label(perf.get("direct_model_profile") or "standard", default="standard", max_len=16),
-        direct_model_override=bool(perf.get("direct_model_override")),
-        coalesced_count=perf.get("coalesced_count", 1),
-        coalesce_window_ms=perf.get("coalesce_window_ms", 0),
-        queue_wait_ms=perf.get("queue_wait_ms", 0),
-        prompt_build_ms=perf.get("prompt_build_ms", 0),
-        search_ms=perf.get("search_ms", 0),
-        generation_ms=perf.get("generation_ms", 0),
-        e2e_ms=perf.get("e2e_ms", 0),
-        duration_ms=runtime_stats.duration_ms(duration_start),
-    )
+    return outbound_runtime.record_direct_reply_runtime_result(_rt, group_id, event, trigger=trigger, result=result, output_len=output_len, duration_start=duration_start, perf=perf)
 
 
 async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -> dict[str, Any]:
@@ -3033,123 +2729,27 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
 
 
 async def wait_direct_coalesce_window(group_id: int) -> None:
-    window_ms = max(0, int(DIRECT_COALESCE_WINDOW_MS or 0))
-    if window_ms <= 0:
-        return
-    if reply_queue_size_by_kind(group_id, "direct") <= 0:
-        return
-    await asyncio.sleep(window_ms / 1000.0)
+    return await inbound_lifecycle.wait_direct_coalesce_window(_rt, group_id)
 
 
 async def process_one_reply_intent(group_id: int) -> dict[str, Any]:
-    async with reply_lock_for_group(group_id):
-        await wait_direct_coalesce_window(group_id)
-        queued_intent = dequeue_reply_intent(group_id)
-        if queued_intent is None:
-            return {"ok": True, "ignored": "reply_queue_empty"}
-
-        kind = str(queued_intent.get("kind") or "")
-        interaction_id = str(queued_intent.get("_perf_interaction_id") or "")
-        queue_wait_ms = runtime_elapsed_ms(queued_intent.get("_perf_enqueued_at"))
-        queued_intent["_reply_started"] = True
-        queued_intent["_direct_reply_started"] = kind == "direct"
-        queued_intent["_perf_queue_wait_ms"] = queue_wait_ms
-        emit_perf_stat(
-            "reply_intent_dequeued",
-            group_id=group_id,
-            interaction_id=interaction_id,
-            kind=kind,
-            coalesced_count=reply_queue.coalesced_count(queued_intent),
-            coalesce_window_ms=int(queued_intent.get("_coalesced_window_ms") or 0),
-            queue_wait_ms=queue_wait_ms,
-            direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-        )
-        if kind == "direct":
-            return await process_direct_reply_intent(group_id, queued_intent)
-
-        return {"ok": True, "ignored": "unknown_reply_intent", "kind": kind}
+    return await inbound_lifecycle.process_one_reply_intent(_rt, group_id)
 
 
 async def process_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any]:
-    """Compatibility wrapper: process one queued reply intent immediately."""
-    return await process_one_reply_intent(group_id)
+    return await inbound_lifecycle.process_reply_intent(_rt, group_id, intent)
 
 
 def reply_worker_idle(group_id: int) -> bool:
-    task = _reply_workers_by_group.get(group_id)
-    return task is None or task.done()
+    return inbound_lifecycle.reply_worker_idle(_rt, group_id)
 
 
 async def drain_reply_queue(group_id: int) -> None:
-    cancelled = False
-    worker_start = runtime_now()
-    processed_count = 0
-    error_count = 0
-    log({"type": "reply_worker_started", "group_id": group_id})
-    emit_perf_stat("reply_worker_started", group_id=group_id, direct_queue_size=reply_queue_size_by_kind(group_id, "direct"))
-    try:
-        while True:
-            result = await process_one_reply_intent(group_id)
-            log({
-                "type": "reply_worker_processed",
-                "group_id": group_id,
-                "ok": bool(result.get("ok")),
-                "ignored": result.get("ignored") or "",
-                "error": result.get("error") or "",
-                "generation_failed": bool(result.get("generation_failed")),
-                "failure_notice_sent": bool(result.get("failure_notice_sent")),
-                "queue_remaining": result.get("queue_remaining"),
-            })
-            if result.get("ignored") == "reply_queue_empty":
-                break
-            processed_count += 1
-            if not result.get("ok", True):
-                error_count += 1
-    except asyncio.CancelledError:
-        cancelled = True
-        raise
-    except Exception as exc:
-        error_count += 1
-        log({"type": "reply_worker_error", "group_id": group_id, "error": type(exc).__name__})
-    finally:
-        current = asyncio.current_task()
-        if _reply_workers_by_group.get(group_id) is current:
-            _reply_workers_by_group.pop(group_id, None)
-        queue_remaining = reply_queue_size(group_id)
-        log({"type": "reply_worker_drained", "group_id": group_id, "queue_remaining": queue_remaining})
-        emit_perf_stat(
-            "reply_worker_drained",
-            group_id=group_id,
-            duration_ms=runtime_elapsed_ms(worker_start),
-            processed_count=processed_count,
-            error_count=error_count,
-            queue_remaining=queue_remaining,
-            direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
-        )
-        if not cancelled and not _shutting_down and queue_remaining > 0 and reply_worker_idle(group_id):
-            ensure_reply_worker(group_id)
+    return await inbound_lifecycle.drain_reply_queue(_rt, group_id)
 
 
 def ensure_reply_worker(group_id: int) -> dict[str, Any]:
-    task = _reply_workers_by_group.get(group_id)
-    if task is not None and not task.done():
-        return {
-            "ok": True,
-            "queued": True,
-            "group_id": group_id,
-            "queue_size": reply_queue_size(group_id),
-            "worker": "already_running",
-        }
-    task = asyncio.create_task(drain_reply_queue(group_id))
-    _reply_workers_by_group[group_id] = task
-    log({"type": "reply_worker_scheduled", "group_id": group_id, "queue_size": reply_queue_size(group_id)})
-    return {
-        "ok": True,
-        "queued": True,
-        "group_id": group_id,
-        "queue_size": reply_queue_size(group_id),
-        "worker": "scheduled",
-    }
+    return inbound_lifecycle.ensure_reply_worker(_rt, group_id)
 
 
 async def wait_reply_worker(group_id: int) -> None:
@@ -3723,35 +3323,11 @@ def select_direct_route_action(
     base_context_text: str = "",
     message_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    route_group_id = group_id if group_id is not None else group_id_from_event(event)
-    if is_at_me(event) and matches_event_text(event, user_text):
-        user_text = speaker_identity.prompt_message_text(event["message"], account_roster_for_event(event), omit_self_at=True)
-    return handlers.direct_action_for_event(
-        event,
-        user_text=user_text,
-        skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS and not event.get("_atmosphere_entry"),
-        should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
-            message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False)
-            if isinstance(event.get("message"), list) else text
-        ),
-        should_rate_limit_fn=should_rate_limit_direct_enqueue,
-        group_id_fn=lambda _event: route_group_id,
-        is_reply_to_me_fn=is_reply_to_me,
-        is_at_me_fn=is_at_me,
-        is_name_mention_fn=is_name_mention,
-        enqueue_reply_intent_fn=enqueue_reply_intent,
-        log_fn=log,
-        media_context=media_context,
-        ocr_task=ocr_task,
-        base_context_text=base_context_text,
-        message_identity=message_identity,
-    )
+    return inbound_lifecycle.select_direct_route_action(_rt, event, user_text, media_context, group_id=group_id, ocr_task=ocr_task, base_context_text=base_context_text, message_identity=message_identity)
 
 
 async def execute_route_action(action: dict[str, Any]) -> dict[str, Any]:
-    if action.get("kind") == "process_reply_intent":
-        return ensure_reply_worker(action["group_id"])
-    return action
+    return await inbound_lifecycle.execute_route_action(_rt, action)
 
 
 @app.post("/onebot")
@@ -3762,29 +3338,11 @@ async def onebot_event(req: Request) -> dict[str, Any]:
 
 
 def _qq_segments_have_tgfile(message: Any) -> bool:
-    if not isinstance(message, (list, str)):
-        return False
-    for seg in message_content.segments(message):
-        if seg.get('type') == 'text':
-            continue
-        data = seg.get('data')
-        if isinstance(data, dict):
-            if any(isinstance(v, str) and v.startswith('tgfile:') for v in data.values()):
-                return True
-            if _qq_segments_have_tgfile(data.get('message')):
-                return True
-    return False
+    return inbound_lifecycle._qq_segments_have_tgfile(_rt, message)
 
 
 async def process_qq_event(event):
-    if isinstance(event, dict):
-        if telegram_adapter.is_telegram_group(event.get('group_id')):
-            return {'ok': True, 'ignored': 'other_group'}
-        uploaded = event.get('file')
-        if (_qq_segments_have_tgfile(event.get('message'))
-                or (isinstance(uploaded, dict) and any(isinstance(v, str) and v.startswith('tgfile:') for v in uploaded.values()))):
-            return {'ok': True, 'ignored': 'invalid_media'}
-    return await process_onebot_event(event)
+    return await inbound_lifecycle.process_qq_event(_rt, event)
 
 
 @app.websocket("/onebot/v11/ws")
@@ -3811,312 +3369,31 @@ async def telegram_status(req: Request):
 
 
 def _screen_recalled_event(group_id, event):
-    recalled = _recent_recalls.get(group_id)
-    if not recalled:
-        return True
-    if message_id_from_event(event) in recalled:
-        return False
-    for segment in onebot.reply_segments(event):
-        data = segment.get('data')
-        target = onebot.reply_segment_message_id(data) if isinstance(data, dict) else ''
-        if target in recalled:
-            reply_resolution.scrub_quote(event, target)
-    return True
+    return inbound_lifecycle._screen_recalled_event(_rt, group_id, event)
 
 
-async def apply_edited_group_message(event):
-    if not is_allowed_group(event):
-        return
-    gid = event['group_id']
-    mid = str(event['message_id'])
-    if not _screen_recalled_event(gid, event):
-        return
-    raw_text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
-    clipped = text_utils.clip_context_text(raw_text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
-    def edit_record(record):
-        record['text'] = clipped
-        if 'text_without_ocr' in record:
-            record['text_without_ocr'] = clipped
-        record['mentions'] = list(onebot.mentioned_account_ids(event['message']))
-        record['real_at_bot'] = is_at_me(event)
+def invalidate_group_transient_sources(group_id: int, message_id: str) -> None:
+    return inbound_lifecycle.invalidate_group_transient_sources(_rt, group_id, message_id)
 
-    item = recent_message_by_id(gid, mid)
-    if item is not None:
-        edit_record(item)
-        _sync_legacy_recent_messages(gid)
-    _reply_trace_epochs[gid] = _reply_trace_epochs.get(gid, 0) + 1
-    for intent in _reply_queue_by_group.get((gid, 'direct'), ()):
-        remove = False
-        for member in reply_queue.members(intent):
-            current = member.get('event') or {}
-            snapshot = member.get('_reply_context_snapshot')
-            targets = member.get('_reply_action_targets')
-            if message_id_from_event(current) == mid:
-                current = {**current, 'message': event['message']}
-                current.pop('raw_message', None)
-                member.update(event=current, user_text=message_to_text(current['message'], bot_qq=bot_id_for_event(current)), base_context_text=raw_text)
-                if not should_trigger_direct_reply(current) and not intent.get('_speech_opportunity'):
-                    remove = True
-                    continue
-                targets = reply_action_targets_for_event(current, raw_text)
-                member['_reply_action_targets'] = targets
-                if not intent.get('_speech_opportunity'):
-                    member['trigger'] = 'at' if is_at_me(current) else 'reply_to_bot' if is_reply_to_me(current) else 'name'
-            elif isinstance(snapshot, reply_actions.ContextSnapshot):
-                targets = replace(snapshot.targets, messages=tuple((handle, msg_id, author, clipped[:240] if msg_id == mid else preview, relation)
-                    for handle, msg_id, author, preview, relation in snapshot.targets.messages))
-            if isinstance(snapshot, reply_actions.ContextSnapshot):
-                records = []
-                for record in snapshot.messages:
-                    if message_id_from_event(record) == mid:
-                        record = dict(record)
-                        edit_record(record)
-                    records.append(record)
-                member['_reply_context_snapshot'] = replace(snapshot, targets=targets, messages=tuple(records))
-                member['_reply_action_targets'] = targets
-        if remove:
-            reply_queue.remove_member(intent, mid)
-        else:
-            reply_queue.refresh(intent)
-    if item is not None and CONTEXT_PERSIST_ENABLED:
-        await save_context_cache_async()
+
+async def revoke_group_message_source(group_id: int, recalled_id: str) -> None:
+    return await inbound_lifecycle.revoke_group_message_source(_rt, group_id, recalled_id)
+
+
+async def apply_edited_group_message(event: dict[str, Any]) -> None:
+    return await inbound_lifecycle.apply_edited_group_message(_rt, event)
 
 
 async def process_moderation_command(event: dict[str, Any], command: tuple) -> dict[str, Any]:
-    action, target = command
-    group = event["group_id"]
-    if not mark_event_seen(event):
-        return {"ok": True, "ignored": "duplicate_event"}
-    if not bot_admin(event):
-        message = "只有机器人管理员可以使用这个命令。"
-    elif target is None:
-        message = "请使用 /屏蔽 @用户 或 /取消屏蔽 @用户，每次指定一位群友。"
-    elif target in (TELEGRAM_ADMIN_IDS if telegram_adapter.is_telegram_group(group) else BOT_ADMIN_IDS) or target == group_moderation.account(event.get("self_id")):
-        message = "不能屏蔽机器人或机器人管理员。"
-    else:
-        try:
-            changed = await GROUP_MODERATION.change(group, target, blocked=action == "block")
-            message = (("已在本群屏蔽该用户。" if changed else "该用户已被本群屏蔽。") if action == "block"
-                       else ("已取消本群对该用户的屏蔽。" if changed else "该用户未被本群屏蔽。"))
-        except group_moderation.Unavailable:
-            message = "屏蔽设置暂时无法保存，请稍后再试。"
-    data, suppressed = await send_group_msg_rate_limited(group,
-        [{"type": "reply", "data": {"id": message_id_from_event(event)}},
-         {"type": "text", "data": {"text": message}}], once=True,
-        scope="moderation:" + runtime_interaction_id(event),
-        before_send=lambda: "blocked_user" if not sender_access_permitted(event) else "")
-    return {"ok": not suppressed and send_group_msg_succeeded(data), "command": action,
-            "replied": not suppressed and send_group_msg_succeeded(data)}
+    return await inbound_lifecycle.process_moderation_command(_rt, event, command)
 
 
 async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
-    if type(event) is not dict:
-        raise HTTPException(status_code=400, detail="invalid event")
-    with telegram_adapter.event_topic(event):
-        return await _process_group_event(event)
+    return await inbound_lifecycle.process_onebot_event(_rt, event)
 
 
 async def _process_group_event(event):
-    if event.get("message_type") == "private":
-        return {"ok": True, "ignored": "not_group_message"}
-    if (event.get("post_type") == "message" and event.get("message_type") == "group"
-            and group_access_enabled(event.get("group_id"))):
-        try:
-            await GROUP_MODERATION.ready()
-        except group_moderation.Unavailable:
-            return {"ok": False, "ignored": "moderation_unavailable"}
-        event["_user_access_revision"] = GROUP_MODERATION.revision(event["group_id"], event.get("user_id"))
-        if not sender_access_permitted(event):
-            return {"ok": True, "ignored": "blocked_user"}
-        management = group_moderation.command(event)
-        if management is not None:
-            return await process_moderation_command(event, management)
-    await initialize_discovered_group(event)
-    request_start = runtime_now()
-    if event.get("post_type") == "notice" and event.get("notice_type") == "group_upload":
-        uploaded = event.get("file")
-        if (is_allowed_group({**event, "message_type": "group"}) and isinstance(uploaded, dict)
-                and (uploaded.get("name") or uploaded.get("fileName"))
-                and any(uploaded.get(key) for key in ("id", "file_id", "fileId", "url"))):
-            remember_message({**event, "post_type": "message", "message_type": "group",
-                              "message": [{"type": "file", "data": dict(uploaded)}]})
-            return {"ok": True, "ignored": "group_upload_recorded"}
-    if event.get("post_type") == "notice" and event.get("notice_type") in {"group_recall", "message_recall"}:
-        recalled_group = event.get('group_id')
-        recalled_id = str(event.get("message_id") or "")
-        if type(recalled_group) is not int or not (recalled_group > 0 or telegram_adapter.is_telegram_group(recalled_group)):
-            return {'ok': True, 'ignored': 'invalid_group_id'}
-        if recalled_id:
-            _recent_recalls.setdefault(recalled_group, deque(maxlen=256)).append(recalled_id)
-            WEB_SEARCH_RUNTIME.invalidate_subject(recalled_group, recalled_id)
-            # Purge this group's transient observations on any source recall.
-            if ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled:
-                SPEECH_EXIT_STATE.clear(speech_group_hash(recalled_group))
-            _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
-            if _atmosphere_observer is not None:
-                _atmosphere_observer.invalidate(recalled_group)
-            SPEAK_QUEUE.invalidate(recalled_group)
-            _voice_last_spontaneous_at.pop(recalled_group, None)
-            DRAW_FLIGHT.invalidate(recalled_group)
-            FUN_JOBS.invalidate(recalled_group)
-            try:
-                REPLY_TRACE_STORE.clear(recalled_group)
-            except Exception:
-                REPLY_TRACE_STORE.errors += 1
-            for intent in _reply_queue_by_group.get((recalled_group, "direct"), ()):
-                for member in reply_queue.members(intent):
-                    reply_resolution.scrub_quote(member.get('event') or {}, recalled_id)
-                    snapshot = member.get('_reply_context_snapshot')
-                    if isinstance(snapshot, reply_actions.ContextSnapshot):
-                        member['_reply_context_snapshot'] = snapshot.without(recalled_id)
-                        member['_reply_action_targets'] = member['_reply_context_snapshot'].targets
-                reply_queue.remove_member(intent, recalled_id)
-            context_runtime.forget_message(_rt, recalled_group, recalled_id)
-            try:
-                async with _meme_write_lock:
-                    await asyncio.to_thread(meme_store(recalled_group).revoke_message, recalled_id)
-            except (OSError, ValueError, meme_stickers.sqlite3.Error):
-                log({'type': 'meme_revoke_failed'})
-            if CHAT_ARCHIVE_CONFIG.enabled:
-                if await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id) == 'error':
-                    log({'type': 'archive_revoke_failed', 'group_id': recalled_group})
-            if CONTEXT_PERSIST_ENABLED:
-                await save_context_cache_async()
-    interaction_id = runtime_interaction_id(event)
-    remember_interaction_start(interaction_id, request_start)
-    log_record = handlers.event_log_record(event)
-    event_record = runtime_event_record({**event, "post_type": log_record["post_type"],
-                                        "message_type": log_record["message_type"]})
-    emit_perf_stat("interaction_received", interaction_id=interaction_id, duration_ms=runtime_elapsed_ms(request_start), **event_record)
-    increment_runtime_counter("events_total")
-    if event.get("post_type") == "message" and event.get("message_type") == "group" and is_allowed_group(event):
-        increment_runtime_counter("allowed_group_messages")
-    runtime_stat("inbound_event", interaction_id=interaction_id, **event_record)
-    log(log_record)
-    if event.get("post_type") == "message" and event.get("message_type") == "group" and not mark_event_seen(event):
-        increment_runtime_counter("duplicate_events")
-        increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason="duplicate_event", duration_ms=runtime_elapsed_ms(request_start))
-        maybe_log_runtime_summary()
-        log({"type": "ignored", "reason": "duplicate_event", "group_id": event.get("group_id"), "message_id": event.get("message_id")})
-        return {"ok": True, "ignored": "duplicate_event"}
-    precheck = handlers.precheck_group_message(event, is_allowed_group_fn=is_allowed_group)
-    if precheck is not None:
-        missing_group_id = event.get("post_type") == "message" and event.get("message_type") == "group" and required_group_id_from_event(event) is None
-        if missing_group_id:
-            increment_runtime_counter("ignored_total")
-            runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
-            maybe_log_runtime_summary()
-            return {"ok": True, "ignored": "missing_group_id"}
-        increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=precheck.get("ignored", "precheck"), duration_ms=runtime_elapsed_ms(request_start))
-        maybe_log_runtime_summary()
-        return precheck
-
-    group_id = required_group_id_from_event(event)
-    if group_id is None:
-        increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
-        maybe_log_runtime_summary()
-        return {"ok": True, "ignored": "missing_group_id"}
-    if not _screen_recalled_event(group_id, event):
-        return {'ok': True, 'ignored': 'message_recalled'}
-    archive_status = archive_inbound_event(event)
-    # Clear at arrival, before commands, queue waits or model work. Older
-    # in-flight controls cannot reinstate a withdrawal after this wake-up.
-    resume_speech_on_at(event)
-    event["_reply_trace_epoch"] = _reply_trace_epochs.get(group_id, 0)
-    trace_reply_event(event, "received", message_id=message_id_from_event(event),
-        user_id=event.get("user_id"), self_id=event.get("self_id"),
-        text=message_to_text(event.get("message"), bot_qq=bot_id_for_event(event)), segments=event.get("message"))
-    user_text = onebot.message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_rich=False)
-    if telegram_adapter.is_telegram_group(group_id):
-        command = event.get('_telegram_command')
-        if command in {'/draw', '/speak', '/wordcloud', '/daily'}:
-            remember_message(event)
-            if command == '/draw':
-                return await submit_draw_command(event)
-            if command == '/speak':
-                return await enqueue_speak_command(event)
-            return await submit_fun_command(event)
-        if command in {'/jrrp', '/stat'} and not event.get('_telegram_args'):
-            user_text = command[1:]
-    # Explicit command exceptions coexist with their model-owned tools.
-    if is_jrrp_command(user_text) or stat_command.is_stat_command(user_text):
-        command = "jrrp" if is_jrrp_command(user_text) else "stat"
-        reply, first_draw = build_jrrp_reply(event.get("user_id"), _sender_name(event)) if command == "jrrp" else ("", False)
-        remember_message_and_schedule_context_ocr(event)
-        command_action = {"command": command, "reply": reply, "trigger": command, "log_type": command,
-                          "remember_context": False, "extra": {"first_draw": first_draw} if command == "jrrp" else {},
-                          "interaction_id": interaction_id}
-        runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id,
-                               command=command, trigger=command, duration_ms=runtime_elapsed_ms(request_start))
-        result = await execute_command_action(group_id, event, command_action)
-        trace_reply_event(event, "completed", status="command", result=result)
-        maybe_log_runtime_summary()
-        return result
-
-    quote_status = await reply_resolution.hydrate_quotes(
-        event, cached=recent_message_by_id, fetch=quote_fetcher_for_group(group_id),
-    )
-    if not _screen_recalled_event(group_id, event):
-        return {'ok': True, 'ignored': 'message_recalled'}
-    if quote_status != "skipped":
-        log({"type": "quote_resolution", "status": quote_status})
-    direct_trigger = should_trigger_direct_reply(event)
-    trace_reply_event(event, "input_prepared", quote_status=quote_status,
-                      direct_candidate=direct_trigger, text=message_to_text(event.get("message"), bot_qq=bot_id_for_event(event)))
-    if (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
-            and conversation_controller_active(event)
-            and not telegram_adapter.is_telegram_private(group_id)):
-        if str(event.get("user_id") or "") == bot_id_for_event(event):
-            remember_message_and_schedule_context_ocr(event)
-            return {"ok": True, "ignored": "atmosphere_self"}
-        if direct_trigger:
-            remember_message(event)
-        else:
-            remember_message_and_schedule_context_ocr(event)
-        trigger = ("at" if is_at_me(event) else "name" if is_name_mention(event)
-                   else "reply_to_bot" if is_reply_to_me(event) else "")
-        result = atmosphere_runtime().notify(group_id, event, trigger=trigger)
-        maybe_log_runtime_summary()
-        return result
-    if not direct_trigger:
-        remember_message_and_schedule_context_ocr(event)
-        increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason="not_at_me", duration_ms=runtime_elapsed_ms(request_start))
-        maybe_log_runtime_summary()
-        return {"ok": True, "ignored": "not_at_me"}
-
-    user_text = message_to_text(event.get("message"), bot_qq=bot_id_for_event(event))
-    base_context_text = message_to_text(event.get("message"), bot_qq=bot_id_for_event(event), include_at=False) or "（非文本消息）"
-    message_identity = message_identity_from_event(event)
-    remember_message(event, base_context_text)
-    # Native participation must decide before new image work. Images remain
-    # selectable by open_images; existing cached observations are still reusable.
-    ocr_task = (None if direct_reply_actions_active(event)
-                else schedule_direct_ocr_for_event(event, base_text=base_context_text, identity=message_identity))
-    action = select_direct_route_action(
-        event,
-        user_text,
-        "（当前消息没有图片识别结果）",
-        group_id=group_id,
-        ocr_task=ocr_task,
-        base_context_text=base_context_text,
-        message_identity=message_identity,
-    )
-    if action.get("kind") != "process_reply_intent" and ocr_task is not None and not ocr_task.done():
-        ocr_task.cancel()
-    if action.get("kind") == "process_reply_intent":
-        increment_runtime_counter("direct_requests")
-        runtime_route_decision("direct", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), trigger=(action.get("intent") or {}).get("trigger", "at"), queued=True, duration_ms=runtime_elapsed_ms(request_start))
-        result = await execute_route_action(action)
-        maybe_log_runtime_summary()
-        return result
-    increment_runtime_counter("ignored_total")
-    runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "direct_not_queued"), duration_ms=runtime_elapsed_ms(request_start))
-    maybe_log_runtime_summary()
-    return action
+    return await inbound_lifecycle._process_group_event(_rt, event)
 
 
 

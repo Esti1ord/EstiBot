@@ -118,7 +118,12 @@ def test_unavailable_ledger_does_not_substitute_configured_model(monkeypatch, er
     class BrokenWork:
         async def run(self, *args, **kwargs):
             raise error('private diagnostic')
+
+    def forbidden(path):
+        pytest.fail('a failed ledger read must skip the fallback scan')
+
     monkeypatch.setattr(bridge, '_stat_read_work', BrokenWork())
+    monkeypatch.setattr(bridge.stat_command, 'recent_chat_fallbacks', forbidden)
     text = asyncio.run(bridge.build_stat_command_reply(101, {}))
     assert text.count('记录暂不可读') == 3
     assert 'configured-model' not in text and 'private diagnostic' not in text
@@ -132,6 +137,43 @@ def test_read_runs_off_loop(monkeypatch):
         return {'models': {}}
     monkeypatch.setattr(bridge.model_usage, 'last_successful_models', read)
     assert '暂无成功记录' in asyncio.run(bridge.build_stat_command_reply(101, {}))
+
+
+def assert_ledger_only_card(text):
+    assert '文本模型：successful-backup' in text
+    assert '识图模型：vision-model' in text and '生图模型：image-model' in text
+    assert '近100次聊天请求主模型失败转备用：暂无数据' in text
+    assert '记录暂不可读' not in text
+
+
+def test_failed_fallback_scan_keeps_ledger(monkeypatch):
+    bridge = configure(monkeypatch)
+
+    def scan(path):
+        raise OSError('private diagnostic')
+
+    monkeypatch.setattr(bridge.stat_command, 'recent_chat_fallbacks', scan)
+    text = asyncio.run(bridge.build_stat_command_reply(101, {}))
+    assert_ledger_only_card(text)
+    assert 'private diagnostic' not in text
+
+
+def test_timed_out_fallback_scan_keeps_ledger_and_does_not_block_next_read(monkeypatch):
+    bridge = configure(monkeypatch)
+    started, release = threading.Event(), threading.Event()
+    monkeypatch.setattr(bridge.media_commands_runtime, '_stat_fallback_work', blocking_work.BoundedWork(capacity=1))
+
+    def scan(path):
+        started.set()
+        release.wait()
+
+    monkeypatch.setattr(bridge.stat_command, 'recent_chat_fallbacks', scan)
+    try:
+        assert_ledger_only_card(asyncio.run(bridge.build_stat_command_reply(101, {})))
+        assert started.is_set()
+        assert_ledger_only_card(asyncio.run(bridge.build_stat_command_reply(101, {})))
+    finally:
+        release.set()
 
 
 @pytest.mark.parametrize(('command', 'change'), [('stat', 'read'), ('stat', 'recall'),
@@ -197,6 +239,28 @@ def test_recent_hundred_deduplicates_calls_across_rotation(tmp_path):
     path.write_text(''.join(rows[60:]) + call_record(106, 'fallback', purpose='draw_prompt')
                     + call_record(107, 'fallback', purpose='subagent') + '{unfinished')
     assert stat_command.recent_chat_fallbacks(path) == {'requests': 100, 'fallback_requests': 50}
+
+
+@pytest.mark.parametrize(('newer', 'older'), [('.1.gz', '.2.gz'), ('.2025-12-31.gz', '.2025-12-30.gz')])
+@pytest.mark.parametrize('active_count', [40, 105])
+def test_recent_hundred_stops_opening_archives_once_sample_is_full(tmp_path, monkeypatch, newer, older, active_count):
+    path = tmp_path / 'runtime_stats.jsonl'
+    path.write_text(''.join(call_record(index, second=1) for index in range(80, 80 + active_count)))
+    with gzip.open(str(path) + newer, 'wt') as stream:
+        stream.write(''.join(call_record(index, ok=False, second=0) +
+                             (call_record(index, 'fallback', second=0) if index >= 20 else '') for index in range(80)))
+    (tmp_path / (path.name + older)).touch()
+    opened = []
+    real_open = gzip.open
+
+    def tracked_open(file, *args, **kwargs):
+        opened.append(file.name)
+        return real_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(stat_command.gzip, 'open', tracked_open)
+    expected_fallbacks = 100 - active_count if active_count < 100 else 0
+    assert stat_command.recent_chat_fallbacks(path) == {'requests': 100, 'fallback_requests': expected_fallbacks}
+    assert opened == ([path.name + newer] if active_count < 100 else [])
 
 
 def test_only_failed_primary_followed_by_actual_fallback_counts(tmp_path):

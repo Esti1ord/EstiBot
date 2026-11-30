@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import openai_compat, model_usage
+from .openai_compat import safe_prompt_text
 from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
@@ -32,16 +33,9 @@ def provider_supports_direct_http(provider: str | None) -> bool:
     return str(provider or "").strip().lower() in OPENAI_COMPATIBLE_TEXT_PROVIDER_ALIASES
 
 
-def safe_prompt_text(text: str | None) -> str:
-    """Remove NUL bytes that cannot safely cross all provider transports."""
-    return str(text or "").replace("\x00", "")
-
-
 def terminal_failure(choice: dict) -> str:
-    finish = choice.get("finish_reason", "")
-    if not isinstance(finish, str):
-        return "invalid_response"
-    return "content_filter" if finish == "content_filter" else ""
+    state = openai_compat.terminal_state(choice)
+    return "" if state == "truncated" else state
 
 
 def apply_text_thinking_override(body: dict[str, Any], *, base_url: str = "") -> None:
@@ -236,14 +230,15 @@ class OpenAICompatibleTextClient:
             return {"ok": False, "text": "", "reason": type(exc).__name__}
 
         if response.status_code < 200 or response.status_code >= 300:
-            return {"ok": False, "text": "", "reason": "http_status", "status_code": response.status_code}
+            details = openai_compat.http_error_diagnostics(response, api_key=api_key)
+            return {"ok": False, "text": "", "reason": "http_status", "status_code": details.pop("http_status"), **details}
         try:
             payload = response.json()
         except ValueError:
             return {"ok": False, "text": "", "reason": "invalid_json"}
-        choices = payload.get("choices") if isinstance(payload, dict) else None
-        failure = terminal_failure(choices[0]) if isinstance(choices, list) and choices and isinstance(choices[0], dict) else "malformed_response"
-        text = "" if failure else openai_compat.extract_chat_text(payload)
+        first = openai_compat.first_choice(payload)
+        failure = terminal_failure(first) if first is not None else "malformed_response"
+        text = "" if failure else openai_compat.choice_text(first)
         result = {"ok": bool(text), "text": text, "reason": failure or ("" if text else "malformed_response")}
         usage = model_usage.normalize_usage(payload)
         if usage:

@@ -12,16 +12,23 @@ from . import admin_view, matching
 
 def recent_chat_fallbacks(path: Path) -> dict | None:
     """Count unique chat requests with a failed primary followed by a fallback call."""
-    rolled = re.compile(re.escape(path.name) + r"\.\d{4}-\d{2}-\d{2}(?:\.gz)?$")
+    rolled = re.compile(re.escape(path.name) + r"\.(?:(\d{4})-(\d{2})-(\d{2})|(\d+))(?:\.gz)?$")
     requests = {}
     try:
-        files = [p for p in path.parent.iterdir() if p.name == path.name or rolled.fullmatch(p.name)]
+        files = []
+        for file in path.parent.iterdir():
+            if file == path:
+                files.append(((0, 0), file))
+            elif match := rolled.fullmatch(file.name):
+                year, month, day, rotation = match.groups()
+                order = (1, int(rotation)) if rotation else (2, -int(year + month + day))
+                files.append((order, file))
         if not files:
             return None
-        for file in files:
+        for file_index, (_, file) in enumerate(sorted(files)):
             opener = gzip.open if file.suffix == '.gz' else open
             with opener(file, 'rt', encoding='utf-8') as stream:
-                for line in stream:
+                for line_index, line in enumerate(stream):
                     if '"model_call"' not in line or '"direct_reply_agent"' not in line:
                         continue
                     try:
@@ -35,13 +42,16 @@ def recent_chat_fallbacks(path: Path) -> dict | None:
                             or phase not in {'primary', 'fallback'}):
                         continue
                     ts = record.get('ts', '')
-                    row = requests.setdefault(key, {'last_at': '', 'failed_at': None, 'fallback_at': None})
-                    row['last_at'] = max(row['last_at'], ts)
+                    position = (-file_index, line_index)
+                    row = requests.setdefault(key, {'last_seen': position, 'failed_at': None, 'fallback_at': None})
+                    row['last_seen'] = max(row['last_seen'], position)
                     if phase == 'primary' and event.get('ok') is False:
                         row['failed_at'] = min(row['failed_at'], ts) if row['failed_at'] else ts
                     if phase == 'fallback':
                         row['fallback_at'] = max(row['fallback_at'], ts) if row['fallback_at'] else ts
-        recent = sorted(requests.values(), key=lambda r: r['last_at'], reverse=True)[:100]
+            if len(requests) >= 100:
+                break
+        recent = sorted(requests.values(), key=lambda r: r['last_seen'], reverse=True)[:100]
         switched = sum(bool(r['failed_at'] and r['fallback_at'] and r['failed_at'] <= r['fallback_at']) for r in recent)
         return {'requests': len(recent), 'fallback_requests': switched}
     except (OSError, EOFError, UnicodeError):
