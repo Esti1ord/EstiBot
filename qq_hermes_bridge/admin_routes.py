@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 from fastapi import Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from . import group_registration
 
@@ -933,6 +933,30 @@ class AdminGroupActionRequest(_StrictAdminModel):
     action: str
 
 
+class AdminNoteUpdateRequest(_StrictAdminModel):
+    group_id: int
+    entry_id: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=1200)
+    entry_type: str | None = None
+
+
+class AdminPersonaControlRequest(_StrictAdminModel):
+    group_id: int
+    action: str
+    text: str | None = Field(default=None, max_length=4000)
+
+
+class AdminScheduleCancelRequest(_StrictAdminModel):
+    group_id: int
+    reminder_id: str = Field(min_length=1, max_length=64)
+
+
+class AdminVoicePreviewRequest(_StrictAdminModel):
+    mode: str
+    text: str = Field(min_length=1, max_length=240)
+    lang: str = "zh"
+
+
 async def admin_set_group_model(rt: Any, req: Request, payload: AdminGroupModelRequest) -> dict[str, Any]:
     rt.require_admin_access(req)
     gid = int(payload.group_id)
@@ -987,6 +1011,140 @@ async def admin_group_action(rt: Any, req: Request, payload: AdminGroupActionReq
         _TG_GROUP_NAMES_AT = 0.0
         return {"ok": True, "group_id": gid, "action": action}
     raise rt.HTTPException(status_code=400, detail="invalid_admin_action")
+
+
+async def admin_notes_list(rt: Any, req: Request, group_id: int) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(group_id)
+    path = Path(rt.GROUP_CONFIG_DIR) / str(gid) / "manual_memory.json"
+    entries: list[dict[str, Any]] = []
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            raw_list = data.get("manual_entries") if isinstance(data, dict) else []
+            if isinstance(raw_list, list):
+                for item in raw_list:
+                    if not isinstance(item, dict) or item.get("enabled") is False:
+                        continue
+                    entries.append({
+                        "id": str(item.get("id") or ""),
+                        "text": str(item.get("text") or ""),
+                        "entry_type": str(item.get("entry_type") or "memory"),
+                        "weight": float(item.get("weight") or 1.0),
+                        "reinforcement": int(item.get("reinforcement") or 0),
+                        "created_at": str(item.get("ts") or ""),
+                    })
+        except Exception:
+            entries = []
+    return {"ok": True, "group_id": gid, "entries": entries}
+
+
+async def admin_notes_update(rt: Any, req: Request, payload: AdminNoteUpdateRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(payload.group_id)
+    new_text = payload.text.strip()
+    if not new_text:
+        raise rt.HTTPException(status_code=400, detail="empty_note_text")
+    path = Path(rt.GROUP_CONFIG_DIR) / str(gid) / "manual_memory.json"
+    if not path.is_file():
+        raise rt.HTTPException(status_code=404, detail="entry_not_found")
+    def _update():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        raw_list = data.get("manual_entries") if isinstance(data, dict) else None
+        if not isinstance(raw_list, list):
+            return False
+        target_id = payload.entry_id.strip()
+        for item in raw_list:
+            if isinstance(item, dict) and str(item.get("id") or "") == target_id:
+                item["text"] = new_text
+                if payload.entry_type in {"memory", "fact", "preference", "rule"}:
+                    item["entry_type"] = payload.entry_type
+                data["updated_at"] = rt.datetime.now().isoformat(timespec="seconds")
+                tmp = path.with_suffix(".tmp")
+                tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                tmp.replace(path)
+                return True
+        return False
+    updated = await rt.asyncio.to_thread(_update)
+    if not updated:
+        raise rt.HTTPException(status_code=404, detail="entry_not_found")
+    return {"ok": True, "group_id": gid, "entry_id": payload.entry_id}
+
+
+async def admin_control_persona_get(rt: Any, req: Request, group_id: int) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(group_id)
+    path = Path(rt.GROUP_CONFIG_DIR) / str(gid) / "persona.md"
+    text = ""
+    if path.is_file():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+    return {"ok": True, "group_id": gid, "text": text, "exists": path.is_file(), "chars": len(text)}
+
+
+async def admin_control_persona_post(rt: Any, req: Request, payload: AdminPersonaControlRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._phase9_group_id(payload.group_id)
+    action = str(payload.action or "").strip()
+    if action == "replace":
+        text = str(payload.text or "").strip()
+        if not text:
+            raise rt.HTTPException(status_code=400, detail="empty_persona")
+        status, outcome = await rt._run_phase9_operation(
+            gid, lambda: rt.PERSONA_ADMIN_SERVICE.replace(gid, text))
+        if status != "ok" or not outcome:
+            raise rt.HTTPException(status_code=400, detail="persona_rejected")
+        return {"ok": True, "group_id": gid, "action": "replace", "chars": len(text)}
+    if action == "reset":
+        status, outcome = await rt._run_phase9_operation(
+            gid, lambda: rt.PERSONA_ADMIN_SERVICE.reset(gid))
+        if status != "ok":
+            raise rt.HTTPException(status_code=503, detail=f"admin_{status}")
+        return {"ok": bool(outcome), "group_id": gid, "action": "reset"}
+    raise rt.HTTPException(status_code=400, detail="invalid_persona_action")
+
+
+async def admin_schedules_list(rt: Any, req: Request, group_id: int) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(group_id)
+    sched = getattr(rt, "_scheduled_speech", None)
+    if sched is None or not getattr(rt, "SCHEDULED_SPEECH_ENABLED", False):
+        return {"ok": True, "enabled": False, "group_id": gid, "reminders": []}
+    items = sched.list_reminders(gid)
+    return {"ok": True, "enabled": True, "group_id": gid, "reminders": items}
+
+
+async def admin_schedules_cancel(rt: Any, req: Request, payload: AdminScheduleCancelRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = rt._admin_memory_group_id(payload.group_id)
+    sched = getattr(rt, "_scheduled_speech", None)
+    if sched is None:
+        raise rt.HTTPException(status_code=503, detail="scheduler_unavailable")
+    res = sched.cancel_reminder(gid, payload.reminder_id, requester_id=0, is_admin=True)
+    if res.get("status") != "cancelled":
+        raise rt.HTTPException(status_code=404, detail=res.get("status") or "not_found")
+    return {"ok": True, "group_id": gid, "reminder_id": payload.reminder_id}
+
+
+async def admin_voice_preview(rt: Any, req: Request, payload: AdminVoicePreviewRequest) -> Response:
+    rt.require_admin_access(req)
+    if not rt.VOICE_OUTPUT_SETTINGS.enabled:
+        raise rt.HTTPException(status_code=503, detail="voice_disabled")
+    mode = str(payload.mode or "").strip()
+    text = payload.text.strip()
+    if mode == "tts":
+        lang = "ja" if payload.lang == "ja" else "zh"
+        audio = await rt.VOICE_OUTPUT_CLIENT.synthesize(((lang, text),))
+    elif mode == "sing":
+        audio = await rt.VOICE_OUTPUT_CLIENT.sing(text)
+    else:
+        raise rt.HTTPException(status_code=400, detail="invalid_voice_mode")
+    if audio.status != "ok" or not audio.data:
+        code = 404 if audio.status == "not_found" else 503 if audio.status in {"busy", "unavailable", "timeout"} else 400
+        raise rt.HTTPException(status_code=code, detail=f"voice_{audio.status}")
+    return Response(content=audio.data, media_type="audio/wav")
 
 
 async def admin_persona_summary(rt: Any, req: Request, group_id: int) -> dict[str, Any]:

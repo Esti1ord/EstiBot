@@ -3173,6 +3173,34 @@ async def admin_group_action(
 ) -> dict[str, Any]:
     return await admin_routes.admin_group_action(_rt, req, payload)
 
+@app.get("/admin/controls/notes")
+async def admin_notes_list(req: Request, group_id: int) -> dict[str, Any]:
+    return await admin_routes.admin_notes_list(_rt, req, group_id)
+
+@app.post("/admin/controls/notes/update")
+async def admin_notes_update(req: Request, payload: admin_routes.AdminNoteUpdateRequest) -> dict[str, Any]:
+    return await admin_routes.admin_notes_update(_rt, req, payload)
+
+@app.get("/admin/controls/persona")
+async def admin_control_persona_get(req: Request, group_id: int) -> dict[str, Any]:
+    return await admin_routes.admin_control_persona_get(_rt, req, group_id)
+
+@app.post("/admin/controls/persona")
+async def admin_control_persona_post(req: Request, payload: admin_routes.AdminPersonaControlRequest) -> dict[str, Any]:
+    return await admin_routes.admin_control_persona_post(_rt, req, payload)
+
+@app.get("/admin/controls/schedules")
+async def admin_schedules_list(req: Request, group_id: int) -> dict[str, Any]:
+    return await admin_routes.admin_schedules_list(_rt, req, group_id)
+
+@app.post("/admin/controls/schedules/cancel")
+async def admin_schedules_cancel(req: Request, payload: admin_routes.AdminScheduleCancelRequest) -> dict[str, Any]:
+    return await admin_routes.admin_schedules_cancel(_rt, req, payload)
+
+@app.post("/admin/controls/voice-preview")
+async def admin_voice_preview(req: Request, payload: admin_routes.AdminVoicePreviewRequest):
+    return await admin_routes.admin_voice_preview(_rt, req, payload)
+
 _history_recovery_groups: set[int] = set()
 
 @app.post("/admin/history/recover")

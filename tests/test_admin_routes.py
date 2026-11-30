@@ -1069,3 +1069,28 @@ def test_admin_controls_switch_group_model_features_and_clear_context(tmp_path, 
             bridge.admin_routes.AdminGroupModelRequest(group_id=101, model_slot="default"),
         ))
     assert exc.value.status_code == 403
+
+
+def test_admin_studio_notes_update_and_persona_read(tmp_path, monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "GROUP_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {101})
+    monkeypatch.setattr(bridge, "TARGET_GROUP_ID", 101)
+    req = FakeRequest()
+
+    added = asyncio.run(bridge.admin_memory_add(
+        req, bridge.AdminMemoryAddRequest(group_id=101, entry_type="memory", text="初始备忘", weight=1.0)))
+    entry_id = added["entry"]["id"]
+    listed = asyncio.run(bridge.admin_notes_list(req, 101))
+    assert len(listed["entries"]) == 1 and listed["entries"][0]["text"] == "初始备忘"
+
+    updated = asyncio.run(bridge.admin_notes_update(
+        req, bridge.admin_routes.AdminNoteUpdateRequest(group_id=101, entry_id=entry_id, text="修改后的完整备忘", entry_type="rule")))
+    assert updated["ok"] is True
+    listed2 = asyncio.run(bridge.admin_notes_list(req, 101))
+    assert listed2["entries"][0]["text"] == "修改后的完整备忘"
+    assert listed2["entries"][0]["entry_type"] == "rule"
+
+    (tmp_path / "101" / "persona.md").write_text("测试群人设文本", encoding="utf-8")
+    persona = asyncio.run(bridge.admin_control_persona_get(req, 101))
+    assert persona["ok"] is True and persona["text"] == "测试群人设文本"
