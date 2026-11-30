@@ -1,5 +1,6 @@
 """Fun commands, drawing, speech synthesis queues, and group action tool execution."""
 from __future__ import annotations
+import re
 from typing import Any
 from io import BytesIO
 from PIL import Image, ImageOps
@@ -636,6 +637,22 @@ async def send_action_tool_result(rt: Any, event: dict, text: str, *, epoch: int
     return {"status": "not_sent" if suppressed or rt.outbound.definitely_rejected(data) else "delivery_unknown"}
 
 
+def _format_song_caption(query: str) -> str:
+    cleaned = ' '.join((query or '').split())
+    if not cleaned:
+        return ''
+    match = re.search(r'[《「『]([^》」』]+)[》」』]', cleaned)
+    if not match:
+        return cleaned
+    title = match.group(1).strip()
+    if not title:
+        return cleaned
+    artist = f'{cleaned[:match.start()]} {cleaned[match.end():]}'
+    artist = re.sub(r'^[\s\-—–/:：·]+|[\s\-—–/:：·]+$', '', artist)
+    artist = ' '.join(artist.split())
+    return f'《{title}》 - {artist}' if artist else f'《{title}》'
+
+
 async def sing_song_action(rt, event, group, args, targets, epoch, marker, accept_text):
     query = args['query'].strip()
     if not 1 <= len(query) <= 100 or rt.text_utils.contains_authentication_secret(query):
@@ -654,11 +671,17 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
             return {'status': 'invalid_target'}
         if delivery.reply_id:
             reply.append({'type': 'reply', 'data': {'id': delivery.reply_id}})
+    caption_reply = list(reply)
+    if not caption_reply:
+        request_msg_id = rt.message_id_from_event(event)
+        if request_msg_id:
+            caption_reply.append({'type': 'reply', 'data': {'id': request_msg_id}})
 
-    async def send(message, label, kind):
+    async def send(message, label, kind, *, text_followup=False):
         data, suppressed = await rt.send_group_msg_rate_limited(group, message, once=True,
             scope=f"action-sing_song-{kind}:{rt.runtime_interaction_id(event)}",
-            before_send=lambda: '' if available() else 'action_source_changed')
+            before_send=lambda: '' if available() else 'action_source_changed',
+            text_followup=text_followup)
         receipt = rt.chat_archive.outbound_message_id(data)
         if suppressed or not rt.send_group_msg_succeeded(data) or not receipt:
             return 'not_sent' if suppressed or rt.outbound.definitely_rejected(data) else 'delivery_unknown'
@@ -699,6 +722,10 @@ async def sing_song_action(rt, event, group, args, targets, epoch, marker, accep
             rt.voice_output.ARCHIVE_TRANSCRIPT.reset(transcript)
         if status != 'sent':
             return {'status': status}
+        caption = _format_song_caption(query)
+        if caption and available():
+            await send(caption_reply + [{'type': 'text', 'data': {'text': caption}}], caption, 'caption',
+                       text_followup=True)
     finally:
         rt.text_sending.ARCHIVE_AVAILABLE.reset(token)
     rt.increment_runtime_counter('voice_sing_sent')

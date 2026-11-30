@@ -682,11 +682,14 @@ def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
     args = {'query': query, 'text': intro, 'reply_to': 'm1'}
     bridge, result, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', args)])], setup=setup, transport=transport)
     assert result['replied'] and len(seen) == 1 and '可用唱歌曲目目录' not in str(seen[0][0])
-    assert len(sent) == 1 + bool(intro) and sent[-1] == voice_output.validate_wav(wav(rate=48000)).segments()
+    assert len(sent) == 2 + bool(intro)
+    audio_idx = int(bool(intro))
+    assert sent[audio_idx] == voice_output.validate_wav(wav(rate=48000)).segments()
+    assert sent[-1] == [{'type': 'reply', 'data': {'id': '51'}}, {'type': 'text', 'data': {'text': query}}]
     if intro:
         assert [part['type'] for part in sent[0]] == ['reply', 'text'] and transcripts[0] is None
-    assert transcripts[-1] == (GROUP, label)
-    assert bridge.recent_messages_for_group(GROUP)[-1]['text'] == label
+    assert transcripts[audio_idx] == (GROUP, label) and transcripts[-1] is None
+    assert [m['text'] for m in list(bridge.recent_messages_for_group(GROUP))[-2:]] == [label, query]
     transcripts.clear()
     _, _, sent, seen, _, _ = scenario(monkeypatch, [turn(calls=[('sing_song', {**args, 'query': 'missing'})]), turn('没有这首歌。')], setup=setup, transport=transport)
     if intro:
@@ -694,6 +697,35 @@ def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
     else:
         assert 'not_found' in str(seen[1][0])
     assert not any('record' in str(message) for message in sent)
+
+
+def test_sing_song_quotes_requesting_message_with_formatted_title_and_artist(monkeypatch):
+    from test_text_sending import scenario
+    from qq_hermes_bridge import media_commands_runtime
+    assert media_commands_runtime._format_song_caption('《晴天》 周杰伦') == '《晴天》 - 周杰伦'
+    assert media_commands_runtime._format_song_caption('周杰伦 《晴天》') == '《晴天》 - 周杰伦'
+    assert media_commands_runtime._format_song_caption('《晴天》 - 周杰伦') == '《晴天》 - 周杰伦'
+    assert media_commands_runtime._format_song_caption('《桑塔露琪亚》') == '《桑塔露琪亚》'
+    assert media_commands_runtime._format_song_caption('晴天 周杰伦') == '晴天 周杰伦'
+
+    def setup(bridge):
+        async def sing(value, *, available):
+            return voice_output.validate_wav(wav(rate=48000))
+        monkeypatch.setattr(bridge, 'speak_tool_active', lambda _: True)
+        monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, 'sing', sing)
+
+    def transport(index):
+        return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 700 + index}}
+
+    _, result, sent, _, _, _ = scenario(
+        monkeypatch,
+        [turn(calls=[('sing_song', {'query': '《アイロニ》 鹿乃'})])],
+        setup=setup,
+        transport=transport,
+    )
+    assert result['replied'] and len(sent) == 2
+    assert sent[0] == voice_output.validate_wav(wav(rate=48000)).segments()
+    assert sent[1] == [{'type': 'reply', 'data': {'id': '51'}}, {'type': 'text', 'data': {'text': '《アイロニ》 - 鹿乃'}}]
 
 
 def test_song_cache_tracks_aliases_and_evicts_oldest(tmp_path):
