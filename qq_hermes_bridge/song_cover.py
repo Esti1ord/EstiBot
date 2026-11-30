@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 import unicodedata
-from urllib import parse, request
+from urllib import error, parse, request
 import wave
 
 import numpy as np
@@ -60,7 +60,7 @@ _INST_RE = re.compile(
     r'伴奏|纯音乐|纯伴奏|无人声|消音|卡拉ok|instrumental|off\s*vocal|backing\s*track|karaoke|'
     r'钢琴|指弹|吉他谱|吉他版|ギターカバー|电贝司|贝斯版|鼓谱|动态谱|动态鼓谱|完整示范|tab谱|'
     r'八音盒|唢呐|古筝|二胡|竹笛|口琴|小提琴|大提琴|\bpiano\b|\bcello\b|\bviolin\b|music\s*box|'
-    r'guitar\s*cover|drum\s*cover|bass\s*cover|演奏',
+    r'guitar\s*cover|drum\s*cover|bass\s*cover|演奏|轻音乐',
     re.I,
 )
 _JUNK_RE = re.compile(
@@ -74,13 +74,13 @@ _BAD_BILI_TYPES = frozenset({
     '演奏', '音乐教学', '影视剪辑', 'mad·amv', '短片·手书·配音', '手机游戏',
     '单机游戏', '网络游戏', '电子竞技', '搞笑', '鬼畜调教', '音mad', '人力vocaloid', '宅舞',
 })
-_PV_PENALTY_RE = re.compile(r'动画pv|电影pv|宣传片|预告|✖|清唱|acappella|a\s*cappella', re.I)
+_PV_PENALTY_RE = re.compile(r'动画pv|电影pv|宣传片|预告|✖|清唱|acappella|a\s*cappella|范读|示唱|朗诵', re.I)
 _REMIX_RE = re.compile(r'\bdj\b|dj版|\bremix\b|慢摇|喊麦|夜店|蹦迪|bootleg|mashup|填词版', re.I)
 _FAKE_ORIG_RE = re.compile(r'[（(【\[]\s*原唱\s*[:：]?\s*[^）)】\]]+[）)】\]]')
 _COVER_RE = re.compile(r'翻唱|\bcover\b|女声版|男声版|粤语版|中文版|日文版|英文版|合唱|填词|翻弹', re.I)
 _LIVE_RE = re.compile(r'\blive\b|现场|演唱会|音乐节|\bmama\b', re.I)
 _QUALITY_RE = re.compile(r'无损|hi-?res|flac|纯享|音频可视化|official|官方|录音棚|自投稿|原创歌曲|原盘', re.I)
-_SPEAKER_REC_RE = re.compile(r'大声听|外放|音响试听|百万豪装|耳机试听|车载')
+_SPEAKER_REC_RE = re.compile(r'大声听|外放|音响试听|百万豪装|耳机试听|车载|hifi精选|音响', re.I)
 
 _BILI_LOCK = threading.Lock()
 _BILI_JAR: http.cookiejar.CookieJar | None = None
@@ -392,7 +392,7 @@ def candidate_score(
         if all_hits < needed:
             return None
 
-    if _SPEAKER_REC_RE.search(norm_title):
+    if _SPEAKER_REC_RE.search(f'{norm_title} {norm_artist}'):
         score -= 45
     elif _QUALITY_RE.search(inspect_meta):
         score += 18
@@ -522,6 +522,12 @@ def _netease_fetch_item(song: dict) -> tuple[bytes, str] | None:
     return None
 
 
+def _reset_bili_opener() -> None:
+    global _BILI_JAR, _BILI_READY_AT
+    with _BILI_LOCK:
+        _BILI_JAR, _BILI_READY_AT = None, 0.0
+
+
 def _bili_opener() -> request.OpenerDirector:
     global _BILI_JAR, _BILI_READY_AT
     now = time.monotonic()
@@ -540,13 +546,44 @@ def _bili_opener() -> request.OpenerDirector:
 
 def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
     opener = _bili_opener()
+    refreshed = False
     seen_bvids: set[str] = set()
     ranked: list[tuple[int, dict]] = []
     keywords = [f"{parsed['raw']} 无损 纯享", f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
+
+    def fetch_page(qs: str) -> dict | None:
+        nonlocal opener, refreshed
+        url = f'https://api.bilibili.com/x/web-interface/search/type?{qs}'
+        for _ in range(2):
+            try:
+                with opener.open(url, timeout=_source_timeout(5)) as resp:
+                    payload = json.loads(resp.read(768 * 1024))
+                if payload.get('code') == -412 and not refreshed:
+                    refreshed = True
+                    _reset_bili_opener()
+                    opener = _bili_opener()
+                    continue
+                return payload
+            except error.HTTPError as exc:
+                if exc.code == 412 and not refreshed:
+                    refreshed = True
+                    _reset_bili_opener()
+                    opener = _bili_opener()
+                    continue
+                return None
+            except TimeoutError:
+                if getattr(_SOURCE_CONTEXT, 'deadline', math.inf) <= time.monotonic():
+                    raise
+                return None
+            except (error.URLError, OSError, json.JSONDecodeError):
+                return None
+        return None
+
     for keyword in _search_keywords(parsed, ranked, keywords, '' if parsed['allow_live'] else ' 无损'):
         qs = parse.urlencode({'search_type': 'video', 'keyword': keyword, 'page': 1})
-        with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=_source_timeout(5)) as resp:
-            payload = json.loads(resp.read(768 * 1024))
+        payload = fetch_page(qs)
+        if not isinstance(payload, dict):
+            continue
         items = (payload.get('data') or {}).get('result') or []
         for item in items[:16]:
             bvid = str(item.get('bvid') or '').strip()
@@ -668,22 +705,30 @@ def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2
     parsed = _parse_query(query)
     if not parsed['core_title'] and not parsed['tokens']:
         raise ValueError('voice:not_found')
-    deadline = time.monotonic() + max(0.0, min(30.0, deadline_s))
+    remaining = max(0.0, min(30.0, deadline_s))
     attempts = max(0, min(4, max_attempts))
     seen_tracks: set[str] = set()
     deferred: list[tuple[int, str, dict]] = []
 
     def available():
-        return attempts > 0 and len(seen_tracks) < max_candidates and time.monotonic() < deadline
+        return attempts > 0 and len(seen_tracks) < max_candidates and remaining > 0.0
+
+    def call_source(operation, *args, **kwargs):
+        nonlocal remaining
+        started = time.monotonic()
+        try:
+            return _source_call(started + remaining, operation, *args, **kwargs)
+        finally:
+            remaining = max(0.0, remaining - (time.monotonic() - started))
 
     def fetch(operation, *args, **kwargs):
         nonlocal attempts
         attempts -= 1
         try:
-            result = _source_call(deadline, operation, *args, **kwargs)
+            result = call_source(operation, *args, **kwargs)
         except Exception:
             return None
-        if result and result[1] not in seen_tracks and time.monotonic() < deadline:
+        if result and result[1] not in seen_tracks and remaining > 0.0:
             seen_tracks.add(result[1])
             return result
         return None
@@ -699,7 +744,7 @@ def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2
         if not available():
             break
         try:
-            ranked = _source_call(deadline, search, parsed)
+            ranked = call_source(search, parsed)
         except Exception:
             continue
         for score, item in ranked:
@@ -726,12 +771,12 @@ def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2
         while available():
             attempts -= 1
             try:
-                result = _source_call(deadline, next_candidate)
+                result = call_source(next_candidate)
             except Exception:
                 break
             if result is exhausted:
                 break
-            if result and result[1] not in seen_tracks and time.monotonic() < deadline:
+            if result and result[1] not in seen_tracks and remaining > 0.0:
                 seen_tracks.add(result[1])
                 yield result
 

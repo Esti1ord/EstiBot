@@ -167,3 +167,49 @@ def test_singing_503_distinguishes_unavailable_from_busy(payload, expected):
 
     client = voice_output.Client(voice_output.Settings(enabled=True), transport=httpx.MockTransport(send))
     assert asyncio.run(client.sing('invented song')).status == expected
+
+
+def test_classical_scoring_filters_light_orchestra_and_demotes_recitation_and_hifi_demos():
+    score = song_cover.candidate_score
+    assert score('《托塞利小夜曲》 托塞利', title='托塞利小夜曲', artist='新时代轻音乐团', structured=True) is None
+    recitation = score('《小夜曲》 舒伯特', title='舒伯特 小夜曲 德语范读与示唱 Ständchen Schubert')
+    vocal = score('《小夜曲》 舒伯特', title='弗洛雷兹演唱舒伯特艺术歌曲小夜曲Standchen')
+    speaker_demo = score('《小夜曲》 舒伯特', title='【DS的HiFi精选】蔡琴《月光小夜曲》无损录制', artist='aperionaudio音响')
+    assert vocal is not None and recitation is not None and speaker_demo is not None
+    assert vocal > recitation > speaker_demo
+
+
+def test_bili_search_refreshes_cookie_once_on_412(monkeypatch):
+    from urllib.error import HTTPError
+    resets = []
+    calls = []
+
+    class FlakyOpener:
+        def open(self, url, data=None, **kwargs):
+            calls.append(url)
+            if len(calls) == 1:
+                raise HTTPError(url, 412, 'Precondition Failed', {}, None)
+            return io.BytesIO(json.dumps({
+                'code': 0,
+                'data': {'result': [dict(bvid='BV1aaDwY4ECy', title='无损音质 戴玉强&殷秀梅《桑塔·露琪亚》', duration='5:01', typename='音乐综合')]},
+            }).encode())
+
+    opener = FlakyOpener()
+    monkeypatch.setattr(song_cover, '_bili_opener', lambda: opener)
+    monkeypatch.setattr(song_cover, '_reset_bili_opener', lambda: resets.append(1))
+    ranked = song_cover._bili_search(song_cover._parse_query('《桑塔露琪亚》'))
+    assert len(resets) == 1
+    assert ranked and ranked[0][1]['bvid'] == 'BV1aaDwY4ECy'
+
+
+def test_candidate_source_budget_excludes_caller_processing_time(monkeypatch):
+    monkeypatch.setattr(song_cover, '_bili_search', lambda parsed: [
+        (120, {'bvid': 'BV1p2421M758'}),
+        (118, {'bvid': 'BV1aaDwY4ECy'}),
+    ])
+    monkeypatch.setattr(song_cover, '_ytdlp_download_url', lambda url, track_key, **kw: (b'raw', track_key))
+    seen = []
+    for _, track_key in song_cover.iter_song_candidates('《桑塔露琪亚》', max_candidates=2, deadline_s=0.15):
+        seen.append(track_key)
+        time.sleep(0.20)
+    assert seen == ['bili:BV1p2421M758', 'bili:BV1aaDwY4ECy']

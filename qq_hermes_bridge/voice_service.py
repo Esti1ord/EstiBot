@@ -336,7 +336,7 @@ def load_singing(config: dict) -> Callable[[str], bytes] | None:
             import numpy as np
             import soundfile as sf
             import torch
-            for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=2):
+            for raw, track_key in song_cover.iter_song_candidates(query, proxy=settings.get('proxy', ''), max_candidates=3):
                 cached = cache.get_by_track(track_key)
                 if cached is not None:
                     cache.bind(query, track_key)
