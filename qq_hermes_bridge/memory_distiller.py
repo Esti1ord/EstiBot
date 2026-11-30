@@ -212,8 +212,12 @@ async def _call_distill_llm(
                 allow_tools=False,
                 json_output=True,
             )
-            if turn.ok and (turn.content or "").strip():
-                parsed = _extract_json_object(turn.content)
+            msg = getattr(turn, "message", None)
+            raw_content = (
+                msg.get("content") if isinstance(msg, dict) else getattr(turn, "content", "")
+            ) or ""
+            if turn.ok and str(raw_content).strip():
+                parsed = _extract_json_object(str(raw_content))
                 if parsed:
                     return parsed, str(raw_cfg["model"])
         except Exception:

@@ -9,7 +9,7 @@ import pytest
 from starlette.requests import Request
 
 import bridge
-from qq_hermes_bridge import admin_routes, memory_distiller, memory_graph
+from qq_hermes_bridge import admin_routes, memory_distiller, memory_graph, native_chat
 
 
 def _make_request(client_host: str = "127.0.0.1") -> Request:
@@ -197,7 +197,7 @@ def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
                     }
                 ],
             }
-            return SimpleNamespace(ok=True, content=json.dumps(payload, ensure_ascii=False))
+            return native_chat.Turn(ok=True, message={"role": "assistant", "content": json.dumps(payload, ensure_ascii=False)})
         else:
             # Nightly review merges 李哥小号 into 小李
             store = memory_graph.MemoryGraphStore(tmp_path / "groups", group_id)
@@ -211,7 +211,7 @@ def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
                 "add_claims": [{"subject_id": keep, "predicate": "identity", "object": "已确认 10086/20086/30086 均为小李", "confidence": 0.92}],
                 "review_note": "合并了小李的重复小号实体并补全别名",
             }
-            return SimpleNamespace(ok=True, content=json.dumps(payload, ensure_ascii=False))
+            return native_chat.Turn(ok=True, message={"role": "assistant", "content": json.dumps(payload, ensure_ascii=False)})
 
     rt = SimpleNamespace(
         GROUP_CONFIG_DIR=tmp_path / "groups",
