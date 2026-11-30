@@ -488,40 +488,46 @@ async def admin_page(rt: Any, req: Request) -> HTMLResponse:
     return rt.HTMLResponse(rt.admin_view.build_admin_html())
 
 _GROUP_NAME_CACHE: dict[int, str] = {}
-_GROUP_NAME_CACHE_AT: float = 0.0
+_QQ_GROUP_NAMES_AT: float = 0.0
+_TG_GROUP_NAMES_AT: float = 0.0
 _GROUP_NAME_CACHE_TTL_SECONDS: float = 600.0
 
 
 async def _refresh_group_names_if_needed(rt: Any, group_ids: list[int]) -> dict[int, str]:
-    global _GROUP_NAME_CACHE_AT
+    global _QQ_GROUP_NAMES_AT, _TG_GROUP_NAMES_AT
     now = rt.time.time()
-    if _GROUP_NAME_CACHE and (now - _GROUP_NAME_CACHE_AT) < _GROUP_NAME_CACHE_TTL_SECONDS:
-        return dict(_GROUP_NAME_CACHE)
-    updated: dict[int, str] = {}
-    try:
-        if rt.ONEBOT_REVERSE_WS_ENABLED and rt.ONEBOT_REVERSE_WS.status().get("connected"):
-            resp = await rt.ONEBOT_REVERSE_WS.call("get_group_list", {}, timeout=1.5)
-            payload = resp.get("data") if isinstance(resp, dict) else None
-            if isinstance(payload, dict):
-                payload = payload.get("data")
-            if isinstance(payload, list):
-                for item in payload:
-                    if not isinstance(item, dict):
-                        continue
-                    raw_id = item.get("group_id")
-                    raw_name = item.get("group_name") or item.get("group_remark") or ""
-                    try:
-                        gid = int(raw_id)
-                    except (TypeError, ValueError):
-                        continue
-                    safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
-                    if safe_name and safe_name != rt.admin_view.REDACTED:
-                        updated[gid] = safe_name
-    except Exception:
-        pass
+    if (now - _QQ_GROUP_NAMES_AT) >= _GROUP_NAME_CACHE_TTL_SECONDS:
+        try:
+            if rt.ONEBOT_REVERSE_WS_ENABLED and rt.ONEBOT_REVERSE_WS.status().get("connected"):
+                resp = await rt.ONEBOT_REVERSE_WS.call("get_group_list", {}, timeout=1.5)
+                payload = resp.get("data") if isinstance(resp, dict) else None
+                if isinstance(payload, dict):
+                    payload = payload.get("data")
+                if isinstance(payload, list):
+                    qq_updated: dict[int, str] = {}
+                    for item in payload:
+                        if not isinstance(item, dict):
+                            continue
+                        raw_id = item.get("group_id")
+                        raw_name = item.get("group_name") or item.get("group_remark") or ""
+                        try:
+                            gid = int(raw_id)
+                        except (TypeError, ValueError):
+                            continue
+                        safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
+                        if safe_name and safe_name != rt.admin_view.REDACTED:
+                            qq_updated[gid] = safe_name
+                    if qq_updated:
+                        _GROUP_NAME_CACHE.update(qq_updated)
+                        _QQ_GROUP_NAMES_AT = now
+        except Exception:
+            pass
     tg = getattr(rt, "TELEGRAM_RUNTIME", None)
     tg_mod = getattr(rt, "telegram_adapter", None)
-    if tg is not None and tg_mod is not None and getattr(tg, "enabled", False) and getattr(tg, "connected", False):
+    if ((now - _TG_GROUP_NAMES_AT) >= _GROUP_NAME_CACHE_TTL_SECONDS
+            and tg is not None and tg_mod is not None
+            and getattr(tg, "enabled", False) and getattr(tg, "connected", False)):
+        tg_updated: dict[int, str] = {}
         for gid in group_ids:
             if not tg_mod.is_telegram_group(gid):
                 continue
@@ -538,12 +544,12 @@ async def _refresh_group_names_if_needed(rt: Any, group_ids: list[int]) -> dict[
                 )
                 safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
                 if safe_name and safe_name != rt.admin_view.REDACTED:
-                    updated[gid] = safe_name
+                    tg_updated[gid] = safe_name
             except Exception:
                 continue
-    if updated:
-        _GROUP_NAME_CACHE.update(updated)
-        _GROUP_NAME_CACHE_AT = now
+        if tg_updated:
+            _GROUP_NAME_CACHE.update(tg_updated)
+            _TG_GROUP_NAMES_AT = now
     return dict(_GROUP_NAME_CACHE)
 
 
