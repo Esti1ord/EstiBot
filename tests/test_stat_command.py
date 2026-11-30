@@ -3,6 +3,7 @@ import asyncio
 import gzip
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -25,11 +26,41 @@ def test_only_three_successful_models_are_displayed():
     text = stat_command.render({'models': {'text': 'chat-backup', 'vision': 'vision-model',
         'image': 'image-model'}, 'durations_ms': {'text': 1234, 'vision': 2300, 'image': 34567},
         'routes': [{'model': 'unrelated-backup'}]}, fallback_usage={'requests': 100, 'fallback_requests': 64},
-        search_enabled=True, image_enabled=True, voice_enabled=False, draw_enabled=True)
-    assert text == ('当前状态\n\n文本模型：chat-backup｜耗时 1.2 秒\n识图模型：vision-model｜耗时 2.3 秒'
-                    '\n生图模型：image-model｜耗时 34.6 秒\n\n近100次聊天请求主模型失败转备用：64%'
+        search_enabled=True, image_enabled=True, voice_enabled=False, draw_enabled=True,
+        group_counts={'context': 38, 'summaries': 4, 'memories': 6, 'reminders': 0, 'memes': 28})
+    assert text == ('当前状态\n\n运行态：空闲｜主动发言：关｜阈值 70/100'
+                    '\n文本模型：chat-backup｜耗时 1.2 秒\n识图模型：vision-model｜耗时 2.3 秒'
+                    '\n生图模型：image-model｜耗时 34.6 秒\n近100次聊天请求主模型失败转备用：64%'
                     '\n\n本群功能：联网开 / 识图开 / 语音关 / 生图开'
-                    '\n主动发言：关｜阈值 70/100')
+                    '\n本群记录：上下文 38条(摘要4) · 记忆 6 · 提醒 0 · 表情 28 · 屏蔽 0人')
+
+
+@pytest.mark.parametrize('seconds,label', [(0, '<1分钟'), (60, '1分钟'), (3600, '1小时'),
+    (3660, '1小时1分'), (86400, '1天'), (187200, '2天4小时'), (-1, None), (float('nan'), None)])
+def test_uptime(seconds, label):
+    assert stat_command.render({}, uptime_seconds=seconds).splitlines()[0] == (
+        f'当前状态（运行 {label}）' if label else '当前状态')
+
+
+@pytest.mark.parametrize('phase,tag', [('primary', '主'), ('fallback', '备')])
+@pytest.mark.parametrize('delta,age', [(59, '刚刚'), (60, '1分钟前'), (3600, '1小时前'),
+                                      (86400, '昨天'), (172800, '2天前')])
+def test_model_phase_and_freshness(phase, tag, delta, age):
+    card = stat_command.render({'models': {'text': 'chat'}, 'phases': {'text': phase},
+                                'timestamps': {'text': 100}}, now=100 + delta)
+    assert f'文本模型：chat（{tag}）｜{age}' in card.splitlines()
+
+
+def test_freshness_and_phase_come_from_same_success(monkeypatch, tmp_path):
+    from qq_hermes_bridge import model_usage
+
+    monkeypatch.setattr(model_usage, '_path', tmp_path / 'usage.sqlite3')
+    monkeypatch.setattr(model_usage, 'time', SimpleNamespace(time=lambda: 100))
+    route = {'base_url': 'https://invented.test', 'model': 'chat', 'purpose': 'direct_reply_agent'}
+    model_usage.record({'choices': [{'message': {'content': 'ok'}}]}, phase='fallback', **route)
+    monkeypatch.setattr(model_usage.time, 'time', lambda: 160)
+    model_usage.record(None, outcome='timeout', **route)
+    assert '文本模型：chat（备）｜1分钟前' in stat_command.render(model_usage.last_successful_models(), now=160)
 
 
 def test_no_record_and_unreadable_are_distinct():
@@ -47,7 +78,7 @@ def test_sensitive_labels_and_extra_fields_cannot_escape(secret):
 
 @pytest.fixture(autouse=True)
 def isolated_stat_logs(monkeypatch, tmp_path):
-    monkeypatch.setattr(load_bridge_module(), 'RUNTIME_STATS_FILE', tmp_path / 'runtime_stats.jsonl')
+    monkeypatch.setenv('RUNTIME_STATS_FILE', str(tmp_path / 'runtime_stats.jsonl'))
 
 
 def configure(monkeypatch):
@@ -146,6 +177,42 @@ def assert_ledger_only_card(text):
     assert '记录暂不可读' not in text
 
 
+@pytest.mark.parametrize('page_ready,blocked,search', [(True, set(), '仅读网页'),
+    (False, {92345671, 92345672}, '未就绪')])
+def test_live_group_status(monkeypatch, tmp_path, page_ready, blocked, search):
+    bridge = configure(monkeypatch)
+
+    class InlineWork:
+        async def run(self, key, work, *, timeout):
+            return work()
+
+    monkeypatch.setattr(bridge, '_stat_read_work', InlineWork())
+    monkeypatch.setattr(bridge, '_stat_fallback_work', InlineWork())
+    monkeypatch.setattr(bridge, 'GROUP_CONFIG_DIR', tmp_path)
+    monkeypatch.setattr(bridge, 'SCHEDULED_SPEECH_ENABLED', True)
+    monkeypatch.setattr(bridge, '_scheduled_speech', SimpleNamespace(list_reminders=lambda gid: [1, 2]))
+    monkeypatch.setattr(bridge, 'MEME_STICKERS_ENABLED', True)
+    def broken_catalog(gid):
+        raise OSError('private storage path')
+    monkeypatch.setattr(bridge, 'meme_store', broken_catalog)
+    monkeypatch.setattr(bridge, 'WEB_SEARCH_CONFIG', SimpleNamespace(enabled=True))
+    monkeypatch.setattr(bridge, 'WEB_SEARCH_RUNTIME', SimpleNamespace(search_ready=False, page_fetch_ready=page_ready))
+    monkeypatch.setattr(bridge, 'fun_group_enabled', lambda key, gid: gid == 101 and key in {'daily', 'wordcloud'})
+    monkeypatch.setitem(bridge.GROUP_MODERATION.groups, 101, blocked)
+    monkeypatch.setitem(bridge.GROUP_MODERATION.groups, 202, {92345673})
+    monkeypatch.setitem(bridge._direct_reply_inflight_groups, 101, {'busy'})
+    monkeypatch.setattr(bridge, 'reply_queue_size', lambda gid: 2 if gid == 101 else 0)
+    monkeypatch.setattr(bridge, 'speech_opt_out_active', lambda event: event['group_id'] == 101)
+    bridge.SPEECH_EXIT_STATE.set(bridge.speech_group_hash(101), 9, now=bridge.time.time())
+    text = asyncio.run(bridge.build_stat_command_reply(101, {}))
+    assert len(text.splitlines()) == 10
+    assert '运行态：生成中·排队2条｜' in text and '（暂退剩9分钟）' in text
+    assert f'本群功能：联网{search} /' in text and '｜扩展：日报·词云\n' in text
+    assert '记忆 0 · 提醒 2 · 屏蔽' in text and 'private storage path' not in text
+    assert '文本模型：successful-backup' in text
+    assert text.endswith(f' · 屏蔽 {len(blocked)}人') and '9234567' not in text
+
+
 def test_failed_fallback_scan_keeps_ledger(monkeypatch):
     bridge = configure(monkeypatch)
 
@@ -161,7 +228,7 @@ def test_failed_fallback_scan_keeps_ledger(monkeypatch):
 def test_timed_out_fallback_scan_keeps_ledger_and_does_not_block_next_read(monkeypatch):
     bridge = configure(monkeypatch)
     started, release = threading.Event(), threading.Event()
-    monkeypatch.setattr(bridge.media_commands_runtime, '_stat_fallback_work', blocking_work.BoundedWork(capacity=1))
+    monkeypatch.setattr(bridge, '_stat_fallback_work', blocking_work.BoundedWork(capacity=1))
 
     def scan(path):
         started.set()

@@ -1,6 +1,8 @@
 """Transient group withdrawal: only group hashes and timestamps, no chat data."""
 from __future__ import annotations
 
+import math
+
 
 class State:
     """Owned by the runtime event loop; a restart creates an empty owner."""
@@ -25,6 +27,10 @@ class State:
         self._expire(now)
         until = self._until.get(group_hash)
         return until is not None and until != own_until
+
+    def remaining_minutes(self, group_hash: str, *, now: float) -> int:
+        until = self._until.get(group_hash)
+        return max(1, math.ceil((until - now) / 60)) if until is not None and until > now else 0
 
     def clear(self, group_hash: str, *, now: float | None = None) -> None:
         self._until.pop(group_hash, None)

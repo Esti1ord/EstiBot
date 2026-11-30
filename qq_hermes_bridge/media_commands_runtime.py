@@ -804,10 +804,69 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
         outputs.results[key] = result(status="invalid_arguments", message=str(error))
     return outputs.results[key]
 
+def _stat_busy_items(rt: Any, group_id: int) -> list[str]:
+    items = []
+    if group_id in rt._direct_reply_inflight_groups:
+        items.append('生成中')
+    if (queued := rt.reply_queue_size(group_id)) > 0:
+        items.append(f'排队{queued}条')
+    speech = rt.SPEAK_QUEUE.groups.get(group_id)
+    if speech and any(job and not job.cancelled for job in (speech.active, *speech.waiting)):
+        items.append('语音中')
+    elif getattr(rt.VOICE_OUTPUT_CLIENT, 'busy', False):
+        items.append('语音合成中')
+    draw = rt.DRAW_FLIGHT.groups.get(group_id)
+    if draw and ((draw.active and not draw.active.cancelled) or draw.waiting):
+        items.append('生图中')
+    if any(gid == group_id and not job.cancelled for (gid, _), (job, _) in rt.FUN_JOBS.active.items()):
+        items.append('制图中')
+    return items
+
+
+def _stat_search_state(rt: Any) -> str:
+    search = rt.WEB_SEARCH_RUNTIME
+    if rt.WEB_SEARCH_CONFIG.enabled and getattr(search, 'search_ready', True):
+        try:
+            status = search.admin_status()
+            if all(status.get(role, {}).get('circuit', {}).get('state') == 'open' for role in ('primary', 'fallback')):
+                return '熔断'
+        except Exception:
+            pass
+        return '开'
+    if getattr(search, 'page_fetch_ready', False):
+        return '仅读网页'
+    return '未就绪' if rt.WEB_SEARCH_CONFIG.enabled else '关'
+
+
+def _stat_disk_details(rt: Any, group_id: int) -> tuple[dict | None, dict]:
+    counts = {}
+    try:
+        memory = rt.admin_memory.memory_summary(group_id, group_config_dir=rt.GROUP_CONFIG_DIR)
+        counts['memories'] = None if 'error' in memory else memory['active']
+    except Exception:
+        counts['memories'] = None
+    if getattr(rt, 'SCHEDULED_SPEECH_ENABLED', False) and getattr(rt, '_scheduled_speech', None) is not None:
+        try:
+            counts['reminders'] = len(rt._scheduled_speech.list_reminders(group_id))
+        except Exception:
+            counts['reminders'] = None
+    if rt.MEME_STICKERS_ENABLED and not rt.telegram_adapter.is_telegram_private(group_id):
+        try:
+            counts['memes'] = len(rt.meme_store(group_id).list_catalog())
+        except Exception:
+            counts['memes'] = None
+    try:
+        usage = rt.stat_command.recent_chat_fallbacks(rt.RUNTIME_STATS_FILE)
+    except Exception:
+        usage = None
+    return usage, counts
+
+
 async def build_stat_command_reply(rt: Any, group_id: int, event: dict[str, Any]) -> str:
     routes = rt.admin_api_routes(group_id)
     deadline = rt.time.monotonic() + 2.0
     fallback_usage = None
+    disk_counts = {}
     try:
         snapshot = await rt._stat_read_work.run("stat", lambda: rt.model_usage.last_successful_models(routes),
                                                 timeout=2.0)
@@ -817,15 +876,29 @@ async def build_stat_command_reply(rt: Any, group_id: int, event: dict[str, Any]
         remaining = deadline - rt.time.monotonic()
         if remaining > 0:
             try:
-                fallback_usage = await getattr(rt, "_stat_fallback_work", _stat_fallback_work).run("stat", lambda:
-                    rt.stat_command.recent_chat_fallbacks(rt.RUNTIME_STATS_FILE), timeout=remaining)
+                fallback_usage, disk_counts = await getattr(rt, "_stat_fallback_work", _stat_fallback_work).run(
+                    "stat", lambda: _stat_disk_details(rt, group_id), timeout=remaining)
             except Exception:
                 fallback_usage = None
-    return rt.stat_command.render(snapshot, fallback_usage=fallback_usage,
-        search_enabled=rt.WEB_SEARCH_CONFIG.enabled, image_enabled=rt.OCR_ENABLED,
-        voice_enabled=rt.voice_output_active({**event, "_speak_command": True}), draw_enabled=rt.DRAW_ENABLED,
+    now = rt.time.time()
+    event = {**event, 'group_id': group_id}
+    counts = {**disk_counts, 'context': len(rt.recent_messages_for_group(group_id)),
+              'summaries': len(rt.visible_context_summaries(group_id)),
+              'blocked': len(rt.GROUP_MODERATION.groups.get(group_id, ()))}
+    draw_ready = any(route.get('role') == 'image_generation' and route.get('ready') for route in routes)
+    return rt.stat_command.render(snapshot, fallback_usage=fallback_usage, now=now,
+        uptime_seconds=max(0, int(now - getattr(rt, '_runtime_started_at', now))),
+        busy_items=_stat_busy_items(rt, group_id), group_counts=counts,
+        opt_out_minutes=(rt.SPEECH_EXIT_STATE.remaining_minutes(rt.speech_group_hash(group_id), now=now)
+                         if rt.speech_opt_out_active(event) else 0),
+        search_state=_stat_search_state(rt),
+        image_state=('关' if not rt.OCR_ENABLED else '开' if rt.build_ocr_provider() is not None else '未就绪'),
+        draw_state=('关' if not rt.DRAW_ENABLED else '开' if draw_ready else '未就绪'),
+        extensions=[label for key, label in [('daily', '日报'), ('wordcloud', '词云'), ('sticker', '贴纸')]
+                    if rt.fun_group_enabled(key, group_id)],
+        voice_enabled=rt.voice_output_active({**event, "_speak_command": True}),
         proactive_enabled=rt.ATMOSPHERE_SETTINGS.enabled and rt.ATMOSPHERE_SETTINGS.send_enabled
-                          and rt.conversation_controller_active({**event, "group_id": group_id}),
+                          and rt.conversation_controller_active(event),
         proactive_threshold=rt.atmosphere_threshold(group_id))
 
 async def execute_command_action(rt: Any, group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:

@@ -25,7 +25,7 @@ def intent_prefix(name):
 
 
 TOOLS = [
-    schema('stat', intent_prefix('stat') + '在本群展示最近成功的文本、识图、生图模型及对应耗时，近100次聊天请求主模型失败转备用的比例、本群功能开关和主动发言阈值；无需额外复述。'),
+    schema('stat', intent_prefix('stat') + '展示本群排队、主动发言阈值及暂退状态，最近成功模型、耗时与距今时间，近100次聊天请求主模型失败转备用的比例，功能就绪状态及上下文、记忆、提醒、表情和屏蔽人数；无需额外复述。'),
     schema('set_proactive_threshold', '机器人管理员明确要求调整本群主动发言时调用。阈值0到100，越低越容易插话，默认70；只改当前群，立即生效并保存，真实@回复不受影响。修改后自动发送确认。',
            {'threshold': {'type': 'integer', 'minimum': 0, 'maximum': 100}}, ('threshold',)),
     schema('jrrp', intent_prefix('jrrp') + '抽取并发送当前提问者的今日人品；同账号当天保持一致，不替他人抽取。'),

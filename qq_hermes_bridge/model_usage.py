@@ -310,13 +310,18 @@ def last_successful_models(known_routes: Iterable[dict] = ()) -> dict:
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)) as db:
             for kind, purposes in SUCCESS_MODEL_PURPOSES.items():
                 row = db.execute(
-                    "SELECT fields FROM usage_calls WHERE ts <= ? "
+                    "SELECT ts, fields FROM usage_calls WHERE ts <= ? "
                     "AND json_extract(fields, '$.outcome') = 'ok' "
                     "AND json_extract(fields, '$.response_state') = 'valid' "
                     "AND json_extract(fields, '$.purpose') IN (" + ",".join("?" for _ in purposes) + ") "
                     "ORDER BY ts DESC, rowid DESC LIMIT 1", (time.time(), *purposes)).fetchone()
                 if row:
-                    fields = json.loads(row[0])
+                    ts, encoded = row
+                    fields = json.loads(encoded)
+                    if type(ts) in (int, float) and math.isfinite(ts):
+                        result.setdefault("timestamps", {})[kind] = ts
+                    if fields.get("phase") in ("primary", "fallback"):
+                        result.setdefault("phases", {})[kind] = fields["phase"]
                     result["models"][kind] = (fields.get("model_name") or names.get(fields.get("model_route_hash"))
                         or names.get(fields.get("requested_model_route_hash")) or "历史模型名称不可恢复")
                     if "duration_ms" in fields:
