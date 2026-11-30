@@ -117,7 +117,11 @@ def _coalesced_items_for_intent(intent: dict[str, Any]) -> list[dict[str, str]]:
             intent[_COALESCED_ITEMS_KEY] = normalized
             return normalized
     first_text = str(intent.get("user_text") or "")
-    normalized = [{"user_text": first_text}]
+    first_mid = str(_intent_event(intent).get("message_id") or "").strip()
+    entry: dict[str, str] = {"user_text": first_text}
+    if first_mid:
+        entry["message_id"] = first_mid
+    normalized = [entry]
     intent[_COALESCED_ITEMS_KEY] = normalized
     return normalized
 
@@ -209,7 +213,11 @@ def _same_direct_coalesce_bucket(group_id: int, existing: dict[str, Any], incomi
 
 def _coalesce_into(existing: dict[str, Any], incoming: dict[str, Any], *, window_ms: int | float, now: float) -> None:
     items = _coalesced_items_for_intent(existing)
-    items.append({"user_text": str(incoming.get("user_text") or "")})
+    incoming_entry: dict[str, str] = {"user_text": str(incoming.get("user_text") or "")}
+    incoming_mid = str(_intent_event(incoming).get("message_id") or "").strip()
+    if incoming_mid:
+        incoming_entry["message_id"] = incoming_mid
+    items.append(incoming_entry)
 
     # Reply to the most recent QQ message while preserving all text for the prompt.
     if isinstance(incoming.get("event"), dict):
@@ -370,3 +378,29 @@ def size(
         max_pending_replies=max_pending_replies,
         max_pending_direct_replies=max_pending_direct_replies,
     )
+
+
+def queued_direct_message_ids(
+    group_id: int,
+    *,
+    queues: dict[Any, deque[dict[str, Any]]],
+) -> set[str]:
+    """Message IDs already waiting in the group's direct queue as explicit turns."""
+    pending = queues.get((group_id, "direct"))
+    if not pending:
+        return set()
+    ids: set[str] = set()
+    for item in pending:
+        if not isinstance(item, dict) or item.get("_speech_opportunity"):
+            continue
+        mid = str(_intent_event(item).get("message_id") or "").strip()
+        if mid:
+            ids.add(mid)
+        coalesced = item.get(_COALESCED_ITEMS_KEY)
+        if isinstance(coalesced, list):
+            for entry in coalesced:
+                if isinstance(entry, dict):
+                    cmid = str(entry.get("message_id") or "").strip()
+                    if cmid:
+                        ids.add(cmid)
+    return ids

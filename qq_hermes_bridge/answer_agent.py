@@ -851,7 +851,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         if not loaded:
                             raise ValueError("meme_invalid_id")
                         prepared_batch.append(("meme", (m_id, reply_id, loaded), call_id))
-                if arrivals is not None and text_rechecks < 1:
+                if arrivals is not None and text_rechecks < 1 and not (direct_text and text_turn.sent_count == 0):
                     room = context_budget - 2000 - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
                     if room < 2000:
                         raise ValueError("text_context_budget")
@@ -1337,13 +1337,18 @@ async def run(messages: list[dict], *, tools: list[dict],
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
                             if name in {'sing_song', 'speak'}:
                                 parsed = json.loads(observation)
-                                if (name == 'speak' and parsed.get('status') == 'queued'
-                                        and args.get('end_turn', True) is not False and action_outputs is not None):
-                                    if text_turn is not None:
-                                        text_turn.closed = True
-                                    return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
-                                if (name == 'sing_song' and parsed.get('end_turn') is True
-                                        and parsed.get('status') in {'sent', 'not_found'}):
+                                early_end = (
+                                    (name == 'speak' and parsed.get('status') == 'queued'
+                                     and args.get('end_turn', True) is not False and action_outputs is not None)
+                                    or (name == 'sing_song' and parsed.get('end_turn') is True
+                                        and parsed.get('status') in {'sent', 'not_found'})
+                                )
+                                if early_end:
+                                    clean_obs = prompt_service.neutralize_untrusted_prompt_text(observation)
+                                    session.append({"role": "tool", "tool_call_id": call["id"], "content": clean_obs})
+                                    emit("tool_result", round=step + 1, tool=name, observation=clean_obs,
+                                         duration_ms=int((time.monotonic() - tool_start) * 1000), error_type="",
+                                         returned=True)
                                     if text_turn is not None:
                                         text_turn.closed = True
                                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)

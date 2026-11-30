@@ -727,7 +727,8 @@ async def generate_direct_agent_reply(rt: Any,
             arrival_reader.acknowledge_sent(receipt.get("message_id", ""))
             if own_opt_out_until is not None:
                 text_turn.closed = True
-        rt.runtime_stat("text_send", status=receipt["status"], count=text_turn.sent_count)
+        rt.runtime_stat("text_send", interaction_id=rt.runtime_interaction_id(event),
+                        status=receipt["status"], count=text_turn.sent_count)
         return receipt
 
     async def send_meme_candidate(payload, timeout):
@@ -788,8 +789,17 @@ async def generate_direct_agent_reply(rt: Any,
             arrival_reader.acknowledge_sent(receipt.get("message_id", ""))
             if own_opt_out_until is not None:
                 text_turn.closed = True
-        rt.runtime_stat("meme_send", status=receipt["status"], count=len(text_turn.meme_receipts))
+        rt.runtime_stat("meme_send", interaction_id=rt.runtime_interaction_id(event),
+                        status=receipt["status"], count=len(text_turn.meme_receipts))
         return receipt
+
+    def live_arrivals(limit: int) -> str:
+        queued_ids = (rt.reply_queue.queued_direct_message_ids(group_id, queues=rt._reply_queue_by_group)
+                      if candidate_stage == "context" else set())
+        records = [m for m in rt.recent_messages_for_group(group_id)
+                   if not queued_ids or rt.reply_actions.message_id(m) not in queued_ids]
+        return arrival_reader.collect(records, limit,
+            **({"report_omitted": True} if candidate_stage == "continuity" else {}))
 
     if (ledger is None and rt.GLM_RESOLVED_REPLY_ENABLED and controller_state is not None
             and any(route["model"].casefold() == rt.glm_group_reply.MODEL for route, _ in all_routes)):
@@ -811,8 +821,7 @@ async def generate_direct_agent_reply(rt: Any,
         **({"voice_enabled": True} if rt.voice_output_active(event) else {}),
         commit_opt_out=commit_opt_out if opt_out_active or (controller_state is not None and controller_state.opt_out_enabled) else None,
         custom_role=custom_role,
-        arrivals=lambda limit: arrival_reader.collect(list(rt.recent_messages_for_group(group_id)), limit,
-            **({"report_omitted": True} if candidate_stage == "continuity" else {})),
+        arrivals=live_arrivals,
         observe=observe_answer,
         **({"text_turn": text_turn, "send_text": send_text_candidate} if text_turn is not None else {}),
         **({"meme_ids": meme_id_set, "prepare_meme": prepare_meme_candidate, "send_meme": send_meme_candidate}
@@ -934,6 +943,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
         return result
     text_turn = None
+    last_attached_capsule: dict[str, Any] = {}
     def record_delivery_result(*args, **kwargs):
         if text_turn is None:
             rt.record_direct_reply_runtime_result(*args, **kwargs)
@@ -943,6 +953,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
                 ignored=outcome.get("ignored", ""), sequence=text_turn.sent_count + 1)
 
     async def deliver_generated(generated, search_result):
+        nonlocal last_attached_capsule
         if generated.get("reply") and not generated.get("generation_failed"):
             rt.trace_reply_event(event, "editor", enabled=False, outcome="disabled", duration_ms=0)
         perf["prompt_build_ms"] = prompt_build_ms
@@ -1234,6 +1245,10 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
             return result
         web_research_status = rt.search_provenance.from_outcome(search_result)
         capsule = rt.evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
+        if capsule and capsule == last_attached_capsule:
+            capsule = {}
+        elif capsule:
+            last_attached_capsule = capsule
         if model_actions:
             rt.remember_bot_reply(group_id, reply, event.get("self_id"), web_research_status=web_research_status, public_evidence=capsule)
             item = rt.recent_messages_for_group(group_id)[-1]

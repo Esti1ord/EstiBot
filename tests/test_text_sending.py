@@ -567,3 +567,73 @@ def test_context_native_request_allows_co_calls_and_full_escaped_batch(monkeypat
         config=model_client.OpenAICompatibleTextConfig('https://example.invalid/v1', 'synthetic', 'BATCH_TEST_KEY', 2),
         transport=httpx.MockTransport(respond)))
     assert result.ok and len(result.message['tool_calls']) == 2
+
+
+def test_context_first_send_skips_delta_and_followup_ignores_queued_at(monkeypatch):
+    def hook(bridge, intent, number):
+        if number == 1:
+            bridge.remember_message(make_at_event(text='首轮旁人插话', message_id=901, user_id=222))
+        elif number == 2:
+            queued_ev = make_at_event(text='独立新艾特提问', message_id=902, user_id=333)
+            bridge.remember_message(queued_ev)
+            bridge._reply_queue_by_group.setdefault((GROUP, 'direct'), bridge.deque()).append(
+                {'event': queued_ev, 'user_text': '独立新艾特提问', 'trigger': 'at', 'kind': 'direct'}
+            )
+            bridge.remember_message(make_at_event(text='跟原话题有关的补充', message_id=903, user_id=222))
+
+    _, result, sent, seen, _, _ = scenario(
+        monkeypatch,
+        [send('首条直出', end_turn=False), send('准备补第二条'), send('结合补充后的第二条')],
+        stage='context',
+        hook=hook,
+    )
+    assert result['replied'] and bodies(sent) == ['首条直出', '结合补充后的第二条']
+    assert len(seen) == 3
+    assert 'context_updated' in str(seen[2][0])
+    assert '跟原话题有关的补充' in str(seen[2][0])
+    assert '独立新艾特提问' not in str(seen[2][0])
+
+
+def test_context_multi_bubble_attaches_public_evidence_once(monkeypatch):
+    from dataclasses import replace
+    from test_public_evidence_followup import capsule
+
+    def setup(bridge):
+        monkeypatch.setattr(bridge, 'WEB_SEARCH_CONFIG', replace(bridge.WEB_SEARCH_CONFIG, enabled=True))
+        monkeypatch.setattr(
+            bridge.answer_tools.PublicResearch,
+            'outcome',
+            lambda self: {'model_owned': True, 'status': 'ok', 'public_evidence': capsule()},
+        )
+        async def execute(owner, name, args, timeout):
+            return '检索摘录'
+        monkeypatch.setattr(bridge.answer_tools.PublicResearch, 'execute', execute)
+
+    replies = [
+        turn(calls=[('web_search', {'query': '测试'})]),
+        turn(calls=[('send_text', {'messages': [{'text': '结论气泡'}, {'text': '补刀气泡'}]})]),
+    ]
+    bridge, result, sent, _, _, _ = scenario(monkeypatch, replies, stage='context', setup=setup)
+    assert result['replied'] and bodies(sent) == ['结论气泡', '补刀气泡']
+    saved = [m for m in bridge.recent_messages_for_group(GROUP) if str(m.get('message_id')) in {'601', '602'}]
+    assert len(saved) == 2
+    assert 'public_evidence' in saved[0] and 'public_evidence' not in saved[1]
+
+
+def test_early_ending_sing_song_emits_tool_result(monkeypatch):
+    def setup(bridge):
+        monkeypatch.setattr(bridge, 'voice_output_active', lambda event: True)
+        async def fake_action(event, name, args, *, targets, outputs, epoch, **kw):
+            outputs.external.append(bridge.text_sending.ExternalReceipt('701', '[唱歌]'))
+            return json.dumps({'status': 'sent', 'message_id': '701', 'end_turn': True})
+        monkeypatch.setattr(bridge, 'execute_group_action_tool', fake_action)
+
+    _, result, _, seen, traces, _ = scenario(
+        monkeypatch,
+        [turn(calls=[('sing_song', {'query': '测试曲'})])],
+        stage='context',
+        setup=setup,
+    )
+    assert result['replied'] and len(seen) == 1
+    tool_events = [data for name, data in traces if name == 'tool_result' and data.get('tool') == 'sing_song']
+    assert len(tool_events) == 1 and tool_events[0]['returned'] is True
