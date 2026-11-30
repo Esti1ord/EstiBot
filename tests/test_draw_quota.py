@@ -156,7 +156,7 @@ def test_success_five_images_tool_and_command_share_account_across_groups(monkey
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('failure', ['prepare', 'generate', 'recalled', 'cancelled'])
+@pytest.mark.parametrize('failure', ['prepare', 'generate', 'recalled', 'recalled_after_generation', 'cancelled'])
 def test_failed_or_cancelled_request_releases_reservation(monkeypatch, tmp_path, failure):
     bridge, event, sent, calls = setup(monkeypatch, tmp_path)
     started = asyncio.Event()
@@ -167,6 +167,9 @@ def test_failed_or_cancelled_request_releases_reservation(monkeypatch, tmp_path,
     async def generate(prompt):
         started.set()
         if failure == 'cancelled': await asyncio.Event().wait()
+        if failure == 'recalled_after_generation':
+            bridge.DRAW_FLIGHT.invalidate(GROUP)
+            return png()
         raise image_generation.GenerationError('timeout')
     monkeypatch.setattr(bridge, 'prepare_draw_prompt', prepare)
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
@@ -178,6 +181,9 @@ def test_failed_or_cancelled_request_releases_reservation(monkeypatch, tmp_path,
             await bridge.DRAW_FLIGHT.close()
         await asyncio.gather(task, return_exceptions=True)
         assert await bridge.DRAW_QUOTA.used(event['user_id']) == 0 and not bridge.DRAW_QUOTA.pending
+        if failure == 'recalled_after_generation':
+            assert started.is_set()
+            assert not any(segment['type'] == 'image' for _, message in sent for segment in message)
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 

@@ -10,6 +10,16 @@ from test_rich_card_and_structured_fetch import pdf_bytes
 from test_telegram_adapter import GROUP, runtime, update
 
 
+def test_pdf_extraction_stops_on_first_full_page(monkeypatch):
+    import pypdf
+    from types import SimpleNamespace
+    cap = group_file_reader.MAX_EXTRACTED_CHARS
+    pages = [SimpleNamespace(extract_text=lambda: '页' * cap),
+             SimpleNamespace(extract_text=lambda: pytest.fail('extracted beyond cap'))]
+    monkeypatch.setattr(pypdf, 'PdfReader', lambda *args, **kwargs: SimpleNamespace(pages=pages))
+    assert group_file_reader._extract('note.pdf', b'%PDF-example') == '页' * cap
+
+
 @pytest.mark.parametrize('quoted', [False, True])
 @pytest.mark.parametrize('name,raw,expected', [('note.txt', b'Test note', 'Test note'),
                                               ('note.pdf', pdf_bytes(), 'Test PDF page')])

@@ -83,6 +83,27 @@ def test_recall_revokes_retained_shared_message_without_feedback_dependency(monk
     assert bridge.recent_message_by_id(group, "7") is None
 
 
+def test_recalled_quoted_forward_is_omitted_from_turn_context(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    group = bridge.TARGET_GROUP_ID
+    snapshot = message_content.snapshot([seg("forward", content=[seg("node", content="已撤回转发原文")])], group)
+    incoming = event([seg("reply", id="10", shared_message=snapshot), seg("text", text="怎么看")], group=group)
+    bridge.remember_message(incoming)
+    monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: {
+        "base_url": "https://example.com/v1", "model": "fixture", "api_key_env": "INVENTED"})
+    monkeypatch.setattr(bridge, "model_fallback_available", lambda *a, **kw: False)
+    seen = []
+
+    async def complete(session, schemas, **kwargs):
+        seen.extend(session)
+        return native_chat.Turn(True, {"role": "assistant", "content": "这条转发已不可见。"})
+
+    monkeypatch.setattr(bridge.native_chat, "complete", complete)
+    asyncio.run(bridge.generate_direct_agent_reply("怎么看", group, incoming, {}, "怎么看"))
+    assert seen and "已撤回转发原文" not in str(seen)
+
+
 def test_native_answer_reads_forward_then_opens_its_image_without_rearchiving_author(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

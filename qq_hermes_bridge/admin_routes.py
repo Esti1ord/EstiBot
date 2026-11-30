@@ -10,6 +10,8 @@ def admin_request_is_allowed(rt: Any, req: Request) -> bool:
     headers = getattr(req, "headers", {})
     if rt.app_helpers.request_is_authorized(headers, rt.BRIDGE_INBOUND_TOKEN) and bool(rt.BRIDGE_INBOUND_TOKEN):
         return True
+    if any(name.lower() in {"x-forwarded-for", "forwarded", "x-real-ip"} for name in headers):
+        return False
     client = getattr(req, "client", None)
     host = str(getattr(client, "host", "") or "").strip()
     if host in {"localhost", "localhost.localdomain"}:
@@ -214,8 +216,8 @@ def admin_api_routes(rt: Any, group_id: int | None = None) -> list[dict[str, Any
         rt.DRAW_CLIENT.image.base_url, rt.DRAW_CLIENT.image.api_key_env, rt.DRAW_ENABLED, "PRIMARY_MODEL_SOURCE_LABEL")
     return routes
 
-def build_admin_state(rt: Any, group_id: int | None = None) -> dict[str, Any]:
-    selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
+def _build_admin_state_snapshot(rt: Any, selected_group_id: int) -> dict[str, Any]:
+    """Summarize live state on its owning event loop before reading disk-backed memory."""
     selected_event = {"message_type": "group", "group_id": selected_group_id}
     controller_eligible = rt.conversation_controller_active(selected_event)
     understanding_eligible = bool(rt.DIRECT_TURN_UNDERSTANDING_ENABLED
@@ -461,7 +463,6 @@ def build_admin_state(rt: Any, group_id: int | None = None) -> dict[str, Any]:
         },
         "groups": group_states,
         "reply_errors": reply_errors,
-        "memory_management": rt._admin_memory_summary_for_group(selected_group_id),
         "naturalness_guard": rt._admin_naturalness_guard_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
@@ -476,18 +477,27 @@ def build_admin_state(rt: Any, group_id: int | None = None) -> dict[str, Any]:
         },
     }
 
+def build_admin_state(rt: Any, group_id: int | None = None) -> dict[str, Any]:
+    selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
+    state = _build_admin_state_snapshot(rt, selected_group_id)
+    state["memory_management"] = rt._admin_memory_summary_for_group(selected_group_id)
+    return state
+
 async def admin_page(rt: Any, req: Request) -> HTMLResponse:
     rt.require_admin_access(req)
     return rt.HTMLResponse(rt.admin_view.build_admin_html())
 
 async def admin_state(rt: Any, req: Request, group_id: int | None = None) -> dict[str, Any]:
     rt.require_admin_access(req)
-    status, state = await rt._run_phase9_operation(
-        group_id if group_id is not None else rt.TARGET_GROUP_ID,
-        lambda: rt.build_admin_state(group_id),
+    selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
+    state = _build_admin_state_snapshot(rt, selected_group_id)
+    status, memory_summary = await rt._run_phase9_operation(
+        selected_group_id,
+        lambda: rt._admin_memory_summary_for_group(selected_group_id),
     )
     if status != "ok":
         raise rt.HTTPException(status_code=503, detail=f"admin_state_{status}")
+    state["memory_management"] = memory_summary
     return state
 
 async def admin_reply_traces(rt: Any, req: Request, group_id: int, limit: int = 20) -> dict[str, Any]:
@@ -650,9 +660,14 @@ for _phase9_model in (AdminPersonaReplaceRequest, AdminPersonaResetRequest):
     _phase9_model.model_rebuild()
 
 def _admin_memory_group_id(rt: Any, group_id: int | None) -> int:
-    return rt.admin_memory.group_id_or_default(group_id, target_group_id=rt.TARGET_GROUP_ID)
+    gid = rt.admin_memory.group_id_or_default(group_id, target_group_id=rt.TARGET_GROUP_ID)
+    if not rt.group_access_enabled(gid):
+        raise rt.HTTPException(status_code=403, detail="group_not_allowed")
+    return gid
 
 def _raise_admin_memory_error(rt: Any, exc: Exception) -> None:
+    if isinstance(exc, rt.HTTPException):
+        raise exc
     if isinstance(exc, rt.admin_memory.AdminMemoryNotFound):
         raise rt.HTTPException(status_code=404, detail="entry not found") from exc
     if isinstance(exc, rt.admin_memory.AdminMemoryError):

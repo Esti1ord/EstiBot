@@ -131,14 +131,13 @@ fi
 
 section "Login hints"
 if [ "$online" != "true" ] && command -v docker >/dev/null 2>&1 && $DOCKER ps --filter name="^/${CONTAINER}$" --format '{{.Names}}' 2>/dev/null | grep -qx "$CONTAINER"; then
-  latest_qr="$($DOCKER logs "$CONTAINER" 2>&1 | grep '二维码解码URL' | tail -1 || true)"
-  latest_kick="$($DOCKER logs --since 2h "$CONTAINER" 2>&1 | grep -E 'KickedOffLine|登录态已失效|账号状态变更为离线|请重新登录' | tail -5 || true)"
+  latest_kick="$($DOCKER logs --since 2h "$CONTAINER" 2>&1 | grep -E 'KickedOffLine|登录态已失效|账号状态变更为离线|请重新登录' | grep -vE '二维码解码URL|https?://txz\.qq\.com/' | tail -5 || true)"
   if [ -n "$latest_kick" ]; then
     notice "最近 2 小时出现登录失效/离线日志："
     printf '%s\n' "$latest_kick"
   fi
-  if [ -n "$latest_qr" ]; then
-    say "最新二维码 URL：$latest_qr"
+  if $DOCKER logs --since 2h "$CONTAINER" 2>&1 | grep '二维码解码URL' >/dev/null; then
+    say "最近 2 小时的日志中检测到登录二维码"
   fi
   mkdir -p "$BASE_DIR/napcat-login"
   if $DOCKER cp "$CONTAINER:/app/napcat/cache/qrcode.png" "$QR_PATH" >/dev/null 2>&1; then

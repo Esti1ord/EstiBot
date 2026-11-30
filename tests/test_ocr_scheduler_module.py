@@ -1,7 +1,53 @@
 import asyncio
+import threading
 import time
 
+import pytest
+
 from qq_hermes_bridge import ocr_scheduler
+
+
+@pytest.mark.parametrize('stage', ['preprocess', 'provider'])
+@pytest.mark.parametrize('timed_out', [False, True])
+def test_interrupted_thread_retains_admission_until_it_finishes(stage, timed_out):
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(ocr_scheduler.OCRSchedulerConfig(
+            preprocess_limit=1, provider_limit=1))
+        submit = getattr(scheduler, f'run_{stage}')
+        loop = asyncio.get_running_loop()
+        started, second_started = asyncio.Event(), asyncio.Event()
+        release = threading.Event()
+        deadline = asyncio.timeout(None)
+
+        def work():
+            loop.call_soon_threadsafe(started.set)
+            assert release.wait(2)
+
+        async def first():
+            async with deadline:
+                await submit('background', None, lambda: asyncio.to_thread(work))
+
+        async def second():
+            second_started.set()
+            return 'next'
+
+        pending = asyncio.create_task(first())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=1)
+            if timed_out:
+                deadline.reschedule(loop.time())
+            else:
+                pending.cancel()
+            with pytest.raises(TimeoutError if timed_out else asyncio.CancelledError):
+                await asyncio.wait_for(pending, timeout=0.5)
+            followup = asyncio.create_task(submit('background', None, second))
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(second_started.wait(), timeout=0.02)
+        finally:
+            release.set()
+        assert (await asyncio.wait_for(followup, timeout=1)).value == 'next'
+
+    asyncio.run(run())
 
 
 def test_scheduler_config_clamps_reservation_and_invalid_times():

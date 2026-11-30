@@ -20,6 +20,8 @@ from urllib.parse import urlparse, urlunparse
 
 import httpx
 
+from ...page_fetch import bounded_search_response
+
 from ...search_config import SearchConfig, SearchProviderConfig
 from ..contracts import Evidence, SearchRequest, SearchResponse
 from ..policy import normalize_model_query
@@ -538,23 +540,15 @@ class AnySearchProvider:
                 if math.isfinite(requested_timeout):
                     timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
         try:
-            if self._client is not None:
-                response = self._client.post(
-                    endpoint,
-                    headers=headers,
-                    json=build_request(clean_request),
-                    timeout=timeout_seconds,
-                    follow_redirects=False,
-                )
-            else:
-                with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(
-                        endpoint,
-                        headers=headers,
-                        json=build_request(clean_request),
-                        timeout=timeout_seconds,
-                        follow_redirects=False,
-                    )
+            response = bounded_search_response(
+                "POST",
+                endpoint,
+                client=self._client, transport=self._transport,
+                headers=headers,
+                json=build_request(clean_request),
+                timeout=timeout_seconds,
+                follow_redirects=False,
+            )
         except httpx.TimeoutException:
             return self._runtime_failure("timeout")
         except httpx.HTTPError:

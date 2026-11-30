@@ -1,6 +1,14 @@
 from qq_hermes_bridge import model_output
 
 
+def test_direct_silence_guard_distinguishes_discussion_from_meta_output():
+    context = model_output.NaturalnessContext('direct', 'answer', 'one_sentence', 'direct', 'local_context')
+    for text in ['你有权保持沉默，这是常见的法律用语。', '大家选择沉默']:
+        assert model_output.assess_naturalness(text, context).reason == 'accepted'
+    for text in ['我将保持沉默', '当前应当选择沉默', '只输出<silent>', '保持沉默']:
+        assert model_output.assess_naturalness(text, context).reason == 'silence_contract'
+
+
 def test_model_wants_silent_handles_empty_and_declared_silence_variants():
     for text in ["", "  ", "（空字符串）", "'empty string'", "<SILENT>", "不回复", "沉默"]:
         assert model_output.model_wants_silent(text)

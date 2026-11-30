@@ -42,6 +42,35 @@ async def invoke_moderation(bridge, event):
         epoch=bridge._reply_trace_epochs.get(event['group_id'], 0)))
 
 
+def test_telegram_block_protects_only_telegram_admins(monkeypatch, tmp_path):
+    bridge, sent = setup(monkeypatch, tmp_path)
+    gid = bridge.telegram_adapter.tg_chat_to_group_id(-123)
+    monkeypatch.setattr(bridge, 'TELEGRAM_ENABLED', True)
+    monkeypatch.setattr(bridge, 'TELEGRAM_ADMIN_IDS', {USER, 777})
+    async def run():
+        for mid, target in enumerate((777, ADMIN), 1):
+            event = command_event(target=target, sender=USER, gid=gid, mid=mid)
+            await bridge.process_onebot_event(event)
+        assert not bridge.GROUP_MODERATION.blocked(gid, 777)
+        assert bridge.GROUP_MODERATION.blocked(gid, ADMIN)
+        assert '不能屏蔽' in sent[0][1][-1]['data']['text']
+    asyncio.run(run())
+
+
+def test_scheduler_uses_live_creator_permissions(monkeypatch, tmp_path):
+    bridge, _ = setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(bridge, 'SCHEDULED_SPEECH_ENABLED', True)
+    monkeypatch.setattr(bridge, 'SCHEDULED_SPEECH_STATE', tmp_path / 'state.sqlite3')
+    monkeypatch.setattr(bridge, 'SCHEDULED_SPEECH_FILE', tmp_path / 'jobs.json')
+    async def run():
+        async with bridge.app_lifespan(bridge.app):
+            permitted = bridge._scheduled_speech.user_permitted
+            assert permitted(GROUP, USER)
+            await bridge.GROUP_MODERATION.change(GROUP, USER, blocked=True)
+            assert not permitted(GROUP, USER) and permitted(GROUP + 1, USER)
+    asyncio.run(run())
+
+
 def test_parser_uses_only_platform_mentions_and_top_level_command():
     event = command_event()
     assert gm.command(event) == ('block', USER)
@@ -198,8 +227,8 @@ def test_block_during_image_generation_suppresses_delivery(monkeypatch, tmp_path
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
         assert all(s['type'] != 'image' for _, message in sent for s in message)
         assert not bridge.DRAW_FLIGHT.for_group(GROUP).retained
-        # An image already generated is charged once, even if delivery is revoked.
-        assert await bridge.DRAW_QUOTA.used(USER) == 1
+        assert bridge.GROUP_MODERATION.blocked(GROUP, USER)
+        assert await bridge.DRAW_QUOTA.used(USER) == 0 and not bridge.DRAW_QUOTA.pending
     asyncio.run(run())
 
 

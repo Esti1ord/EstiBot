@@ -6,7 +6,7 @@ from copy import deepcopy
 import json
 import re
 
-from . import onebot, outbound, voice_output
+from . import onebot, outbound, reply_resolution, voice_output
 from .speaker_identity import GroupAccounts, prompt_message_text
 
 
@@ -398,8 +398,11 @@ class ContextSnapshot:
 
     def without(self, recalled_id: str):
         targets = replace(self.targets, messages=tuple(item for item in self.targets.messages if item[1] != recalled_id))
-        return ContextSnapshot(targets, tuple(item for item in self.messages
-            if all(str(item.get(k) or "") != recalled_id for k in ("message_id", "id", "message_seq", "real_id"))), self.summaries)
+        messages = tuple(deepcopy(item) for item in self.messages
+            if all(str(item.get(k) or "") != recalled_id for k in ("message_id", "id", "msg_id", "message_seq", "real_id")))
+        for item in messages:
+            reply_resolution.scrub_quote(item, recalled_id)
+        return ContextSnapshot(targets, messages, '')
 
 
 def editor_context(delivery: Delivery, targets: Targets) -> str:

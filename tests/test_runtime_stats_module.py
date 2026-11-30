@@ -1,6 +1,16 @@
 from qq_hermes_bridge import runtime_stats
 
 
+def test_segment_counts_use_only_known_types():
+    message = [
+        {"type": "text"}, {"type": "image"}, {"type": "photo"}, {"type": "document"},
+        {"type": "private chat text"}, {"type": {"hidden": "private content"}}, {}, None,
+    ]
+    assert runtime_stats.segment_type_counts(message) == {
+        "text": 1, "image": 1, "photo": 1, "document": 1, "unknown": 4,
+    }
+
+
 def test_safe_event_record_excludes_raw_message_and_sender_names():
     event = {
         "post_type": "message",

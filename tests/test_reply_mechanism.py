@@ -181,12 +181,17 @@ def test_frozen_queue_context_ignores_newer_speakers_messages_and_mutations(monk
 def test_snapshot_coalesces_with_current_trigger_and_recall_cancels_pending_reply(monkeypatch):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, "DIRECT_COALESCE_WINDOW_MS", 1000)
-    first = {"event": make_at_event(message_id=51), "user_text": "Esti first", "trigger": "at"}
+    first_event = make_at_event(message_id=51)
+    first = {"event": first_event, "user_text": "Esti first", "trigger": "at"}
     second = {"event": make_at_event(message_id=52), "user_text": "Esti second", "trigger": "at"}
     bridge.enqueue_reply_intent(GROUP, first)
     bridge.enqueue_reply_intent(GROUP, second)
     assert first["_reply_context_snapshot"].targets.matches(second["event"])
     asyncio.run(bridge.process_onebot_event({"post_type": "notice", "notice_type": "group_recall", "group_id": GROUP, "message_id": 52}))
+    assert not first.get("_trigger_recalled")
+    assert first["_reply_context_snapshot"].targets.matches(first_event)
+    assert bridge.reply_queue.coalesced_user_text_for_prompt(first) == "Esti first"
+    asyncio.run(bridge.process_onebot_event({"post_type": "notice", "notice_type": "group_recall", "group_id": GROUP, "message_id": 51}))
     monkeypatch.setattr(bridge, "build_prompt", lambda *a, **k: pytest.fail("recalled trigger"))
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP, first))
     assert result["ignored"] == "direct_message_recalled" and not result["replied"]

@@ -253,11 +253,12 @@ def test_end_to_end_and_edit(monkeypatch):
     monkeypatch.setattr(bridge, 'generate_text_raw', lambda *args, **kw: '合成回答')
     monkeypatch.setattr(bridge, 'CONTEXT_PERSIST_ENABLED', False)
     async def run():
-        _, event = value.normalize_update(update(text='@Estilord_bot 你好', entities=[
+        _, event = value.normalize_update(update(is_topic_message=True, message_thread_id=81, text='@Estilord_bot 你好', entities=[
             {'type': 'mention', 'offset': 0, 'length': 13}]))
         assert (await bridge.process_onebot_event(event))['queued']
         await bridge.wait_reply_worker(GROUP)
         assert len(sent) == 1 and sent[0]['chat_id'] == CHAT and sent[0]['text'] == '合成回答'
+        assert sent[0]['message_thread_id'] == 81
         kind, edited = value.normalize_update({'edited_message': update(text='编辑后')['message']})
         assert kind == 'edit'
         await bridge.apply_edited_group_message(edited)
@@ -269,6 +270,7 @@ def test_end_to_end_and_edit(monkeypatch):
         assert (await bridge.process_onebot_event(dm_event))['queued']
         await bridge.wait_reply_worker(priv_group)
         assert len(sent) == 2 and sent[1]['chat_id'] == USER['id'] and sent[1]['text'] == '合成回答'
+        assert 'message_thread_id' not in sent[1]
         assert (await bridge.process_qq_event({'post_type': 'message', 'message_type': 'private', 'user_id': 1234, 'message': 'hi'}))['ignored'] == 'not_group_message'
         await value.close()
     asyncio.run(run())

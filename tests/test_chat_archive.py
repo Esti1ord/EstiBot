@@ -53,6 +53,44 @@ def test_config_formats_and_invalid_or_disabled_fail_closed(tmp_path):
     assert not chat_archive.config_from_values("true", "jsonl", str(tmp_path / "d"), "9" * 10000).enabled
 
 
+def test_index_waits_for_paired_archive_rollback(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from qq_hermes_bridge import history_query
+
+    archive = chat_archive.ChatArchive(config(tmp_path / 'archive'))
+    assert archive.archive_inbound(event()) == 'stored'
+    index = history_query.HistoryIndex(archive.config, 101)
+    assert index.update()['indexed_messages'] == 1
+    pending, release, scanning = (threading.Event() for _ in range(3))
+    append, paths = chat_archive._append_one, index._paths
+
+    def fail_txt(path, raw):
+        if path.suffix == '.txt':
+            pending.set()
+            assert release.wait(5)
+            raise OSError('write failed')
+        return append(path, raw)
+
+    def begin_scan():
+        scanning.set()
+        return paths()
+
+    monkeypatch.setattr(chat_archive, '_append_one', fail_txt)
+    monkeypatch.setattr(index, '_paths', begin_scan)
+    with ThreadPoolExecutor(2) as pool:
+        writer = pool.submit(archive.archive_inbound, event(message_id=304))
+        assert pending.wait(5)
+        reader = pool.submit(index.update)
+        try:
+            assert scanning.wait(5)
+            with pytest.raises(TimeoutError):
+                reader.result(timeout=0.1)
+        finally:
+            release.set()
+        assert writer.result() == 'error'
+        assert reader.result()['indexed_messages'] == 1
+
+
 def test_config_expanduser_failure_and_direct_relative_or_hostile_root_fail_closed(tmp_path, monkeypatch):
     real_expanduser = chat_archive.Path.expanduser
     monkeypatch.setattr(chat_archive.Path, "expanduser", lambda _self: (_ for _ in ()).throw(RuntimeError("private home")))

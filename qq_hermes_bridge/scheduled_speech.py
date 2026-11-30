@@ -23,6 +23,7 @@ MAX_ACTIVE_REMINDERS_PER_GROUP = 10
 MAX_REMINDER_MESSAGE_CHARS = 240
 MAX_REMINDER_HORIZON_SECONDS = 366 * 86400
 GRACE_SECONDS = 900
+OPERATOR_GRACE_SECONDS = 300
 _ZONE = ZoneInfo('Asia/Shanghai')
 _TIME = r'(?:[01][0-9]|2[0-3]):[0-5][0-9]'
 
@@ -65,11 +66,12 @@ class Job:
     instruction: str
     timezone: str = "Asia/Shanghai"
 
-    def due(self, now: datetime) -> datetime | None:
-        local = now.astimezone(ZoneInfo(self.timezone))
-        if local.strftime('%H:%M') in self.times:
-            return local.replace(second=0, microsecond=0)
-        return None
+    def due(self, now: datetime) -> tuple[datetime, ...]:
+        zone = ZoneInfo(self.timezone)
+        minute = now.astimezone(timezone.utc).replace(second=0, microsecond=0)
+        slots = ((minute - timedelta(minutes=offset)).astimezone(zone)
+                 for offset in reversed(range(OPERATOR_GRACE_SECONDS // 60)))
+        return tuple(slot for slot in slots if slot.strftime('%H:%M') in self.times)
 
 
 def load_jobs(path: Path) -> tuple[Job, ...]:
@@ -193,10 +195,12 @@ class Scheduler:
                  send: Callable[[Job, datetime, Callable[[], bool]], Awaitable[str]] | None = None, *,
                  config: Path | None = None, state: Path | None = None, dispatch=None,
                  record: Callable[[dict], None] = lambda event: None, now: Callable[[], datetime] | None = None,
-                 remind_send: Callable[[UserReminder, str, Callable[[], bool]], Awaitable[str]] | None = None):
+                 remind_send: Callable[[UserReminder, str, Callable[[], bool]], Awaitable[str]] | None = None,
+                 user_permitted: Callable[[int, int], bool] | None = None):
         self.config, self.ledger = Path(config_path or config), Ledger(Path(db_path or state))
         self.dispatch, self.record = dispatch if dispatch is not None else send, record
         self.remind_send = remind_send
+        self.user_permitted = user_permitted
         self.now = now or (lambda: datetime.now(timezone.utc))
         self.task: asyncio.Task | None = None
         self.inflight = 0
@@ -281,6 +285,13 @@ class Scheduler:
             return {'status': 'cancelled', 'reminder_id': str(reminder_id), 'message': row['message']}
 
     def _enabled(self, reminder: UserReminder) -> bool:
+        if self.user_permitted is not None:
+            try:
+                creator_id = int(reminder.creator_id)
+            except (ValueError, TypeError):
+                return False
+            if not self.user_permitted(reminder.group_id, creator_id):
+                return False
         with closing(self._conn()) as db:
             return db.execute('SELECT 1 FROM user_reminders WHERE group_id=? AND id=? AND enabled=1',
                               (reminder.group_id, reminder.id)).fetchone() is not None
@@ -335,7 +346,7 @@ class Scheduler:
 
     def valid(self, job: Job, slot: datetime) -> bool:
         try:
-            return (0 <= (self.now() - slot).total_seconds() < 300
+            return (0 <= self.now().timestamp() - slot.timestamp() < OPERATOR_GRACE_SECONDS
                     and job in load_jobs(self.config))
         except (OSError, ValueError, KeyError, TypeError):
             return False
@@ -343,14 +354,13 @@ class Scheduler:
     async def tick(self, now: datetime | float | None = None) -> None:
         try:
             jobs = await asyncio.to_thread(load_jobs, self.config)
-        except (OSError, ValueError):
+        except (OSError, ValueError, KeyError):
             self.record({'type': 'scheduled_speech', 'status': 'invalid_schedule'})
             jobs = ()
         due_at = (self.now() if now is None else now if isinstance(now, datetime)
                   else datetime.fromtimestamp(now, timezone.utc))
-        for job in jobs:
-            slot = job.due(due_at)
-            if slot is None or not await asyncio.to_thread(self.ledger.claim, job, slot):
+        for job, slot in ((job, slot) for job in jobs for slot in job.due(due_at)):
+            if not await asyncio.to_thread(self.ledger.claim, job, slot):
                 continue
             status = 'failed'
             self.inflight += 1

@@ -397,6 +397,8 @@ REPLY_TRACE_STORE = reply_trace.Store(
     secrets=text_utils.collect_env_secrets(os.environ),
 )
 _reply_trace_epochs: dict[int, int] = {}
+_recent_recalls: dict[int, deque[str]] = {}
+_shutting_down = False
 ATMOSPHERE_SETTINGS = atmosphere_observer.Settings.from_env()
 _atmosphere_observer = None
 RUNTIME_STATS_ENABLED = runtime_stats.enabled_from_env(os.getenv("RUNTIME_STATS_ENABLED", "true"))
@@ -1163,9 +1165,14 @@ _quote_group = ContextVar('quote_group', default=None)
 
 def quote_fetcher_for_group(group_id):
     async def fetch(message_id):
+        if str(message_id) in _recent_recalls.get(group_id, ()):
+            return {'status': 'failed', 'retcode': 1}
         token = _quote_group.set(group_id)
         try:
-            return await fetch_quoted_message(message_id)
+            result = await fetch_quoted_message(message_id)
+            if str(message_id) in _recent_recalls.get(group_id, ()):
+                return {'status': 'failed', 'retcode': 1}
+            return result
         finally:
             _quote_group.reset(token)
     return fetch
@@ -2658,6 +2665,10 @@ def direct_failure_notice_for_event(event: dict[str, Any], reason: str = "") -> 
 _forward_retry_after: dict[int, float] = {}
 
 
+def _passive_send_status(value):
+    return value if isinstance(value, str) and value in ('ok', 'async', 'failed', 'http_error', 'timeout', 'network_error') else 'unknown'
+
+
 async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, Any]:
     start = time.monotonic()
     requested_forward = outbound.is_forward_reply(message)
@@ -2705,16 +2716,19 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         status_code = data.get("status_code") if isinstance(data, dict) else None
         log({
             "type": "send_group_msg",
-            "status_code": status_code,
+            "status_code": status_code if type(status_code) is int else None,
             "ok": send_group_msg_succeeded(data) if isinstance(data, dict) else False,
-            "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
-            "retcode": data.get("retcode") if isinstance(data, dict) else None,
+            "onebot_status": _passive_send_status(data.get('status')),
+            "retcode": data.get('retcode') if type(data.get('retcode')) is int else None,
             "response_len": len(str(data)) if isinstance(data, dict) else 0,
         })
         return data
     except Exception as exc:
         data = {"error": type(exc).__name__}
-        log({"type": "send_group_msg_error", "error": type(exc).__name__})
+        reason = ('timeout' if isinstance(exc, (TimeoutError, httpx.TimeoutException)) else
+                  'http_error' if isinstance(exc, httpx.HTTPStatusError) else
+                  'network_error' if isinstance(exc, (ConnectionError, httpx.TransportError)) else 'unknown')
+        log({"type": "send_group_msg_error", "error": reason})
         return data
     finally:
         ok = send_group_msg_succeeded(data)
@@ -2726,8 +2740,8 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
             group_id=group_id,
             duration_ms=runtime_stats.duration_ms(start),
             ok=ok,
-            status_code=data.get("status_code") if isinstance(data, dict) else None,
-            onebot_status=str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
+            status_code=data.get('status_code') if isinstance(data, dict) and type(data.get('status_code')) is int else None,
+            onebot_status=_passive_send_status(data.get('status') if isinstance(data, dict) else None),
             output_len=outbound.message_length(message),
             suppressed_duplicate=False,
         )
@@ -2855,20 +2869,24 @@ async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], 
 
 async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any], trigger: str, log_type: str, remember_context: bool = False, **extra: Any) -> dict[str, Any]:
     """发送不进普通回复队列的命令回复，统一限速、失败判断和用户冷却标记。"""
+    command_epoch = extra.pop("_command_epoch", None)
+    def _check_immediate_send() -> str:
+        if command_epoch is not None and _reply_trace_epochs.get(group_id, 0) != command_epoch:
+            return "command_source_changed"
+        return "blocked_user" if not sender_access_permitted(event) else ""
     if REPLY_PREFIX:
         reply = REPLY_PREFIX + reply
-    data, _suppressed = await send_group_msg_rate_limited(group_id, reply,
-        before_send=lambda: "blocked_user" if not sender_access_permitted(event) else "")
+    data, _suppressed = await send_group_msg_rate_limited(group_id, reply, before_send=_check_immediate_send)
     if _suppressed:
-        return {"ok": True, "replied": False, "ignored": "blocked_user", "trigger": trigger}
+        return {"ok": True, "replied": False, "ignored": data.get("suppressed_reason", "blocked_user"), "trigger": trigger}
     if not send_group_msg_succeeded(data):
         log({
             "type": f"{log_type}_send_failed",
             "group_id": group_id,
             "user_id": event.get("user_id"),
-            "error": data.get("error") if isinstance(data, dict) else "",
-            "status_code": data.get("status_code") if isinstance(data, dict) else None,
-            "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
+            "error": _passive_send_status(data.get('error') if isinstance(data, dict) else None),
+            "status_code": data.get('status_code') if isinstance(data, dict) and type(data.get('status_code')) is int else None,
+            "onebot_status": _passive_send_status(data.get('status') if isinstance(data, dict) else None),
         })
         return {"ok": False, "replied": False, "trigger": trigger, "error": "send_failed", "response": data}
     if remember_context:
@@ -3005,7 +3023,10 @@ async def generate_direct_agent_reply(
     return await direct_agent_runtime.generate_direct_agent_reply(_rt, prompt, group_id, event, queued_intent, question, strong=strong)
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
-    return await direct_agent_runtime.process_direct_reply_intent(_rt, group_id, queued_intent)
+    if queued_intent.get('_trigger_recalled'):
+        return {'ok': True, 'replied': False, 'ignored': 'direct_message_recalled'}
+    with telegram_adapter.event_topic(queued_intent.get('event') or {}):
+        return await direct_agent_runtime.process_direct_reply_intent(_rt, group_id, queued_intent)
 
 async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any], *, pending_id: str) -> dict[str, Any]:
     return await direct_agent_runtime._process_direct_reply_intent(_rt, group_id, queued_intent, pending_id=pending_id)
@@ -3060,6 +3081,7 @@ def reply_worker_idle(group_id: int) -> bool:
 
 
 async def drain_reply_queue(group_id: int) -> None:
+    cancelled = False
     worker_start = runtime_now()
     processed_count = 0
     error_count = 0
@@ -3083,6 +3105,9 @@ async def drain_reply_queue(group_id: int) -> None:
             processed_count += 1
             if not result.get("ok", True):
                 error_count += 1
+    except asyncio.CancelledError:
+        cancelled = True
+        raise
     except Exception as exc:
         error_count += 1
         log({"type": "reply_worker_error", "group_id": group_id, "error": type(exc).__name__})
@@ -3101,7 +3126,7 @@ async def drain_reply_queue(group_id: int) -> None:
             queue_remaining=queue_remaining,
             direct_queue_size=reply_queue_size_by_kind(group_id, "direct"),
         )
-        if queue_remaining > 0 and reply_worker_idle(group_id):
+        if not cancelled and not _shutting_down and queue_remaining > 0 and reply_worker_idle(group_id):
             ensure_reply_worker(group_id)
 
 
@@ -3199,7 +3224,8 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
     if not available():
         return "skipped"
     message = outbound.forward_long_reply(outbound.text_segments(text), text=text, self_id=bot_id_for_group(group_id))
-    return await _send_scheduled_message(group_id, message, text, "操作员配置的定时提醒", available)
+    status = await _send_scheduled_message(group_id, message, text, "操作员配置的定时提醒", available)
+    return 'failed' if status == 'delivery_unknown' else status
 
 
 async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: str, valid) -> str:
@@ -3243,7 +3269,7 @@ async def _send_scheduled_message(group_id, message, text, annotation, available
     if not send_group_msg_succeeded(data):
         return "failed" if outbound.definitely_rejected(data) else "delivery_unknown"
     if not message_id:
-        return "failed"
+        return "delivery_unknown"
     if available():
         remember_bot_reply(group_id, text, bot_id_for_group(group_id))
         item = recent_messages_for_group(group_id)[-1]
@@ -3256,7 +3282,8 @@ async def _send_scheduled_message(group_id, message, text, annotation, available
 
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
-    global _scheduled_speech
+    global _scheduled_speech, _shutting_down
+    _shutting_down = False
     availability_task = None
     availability_recorder = None
     watchdog = loop_watchdog.LoopWatchdog(loop_watchdog.timeout_from_value(
@@ -3284,10 +3311,12 @@ async def app_lifespan(app: FastAPI):
             await TELEGRAM_RUNTIME.start(process_onebot_event, apply_edited_group_message)
         if SCHEDULED_SPEECH_ENABLED:
             _scheduled_speech = scheduled_speech.Scheduler(SCHEDULED_SPEECH_FILE, SCHEDULED_SPEECH_STATE,
-                dispatch=dispatch_scheduled_speech, remind_send=dispatch_user_reminder, record=log)
+                dispatch=dispatch_scheduled_speech, remind_send=dispatch_user_reminder, record=log,
+                user_permitted=lambda gid, uid: sender_access_permitted({'group_id': gid, 'user_id': uid, 'message_type': 'group'}))
             _scheduled_speech.start()
         yield
     finally:
+        _shutting_down = True
         if TELEGRAM_ENABLED and TELEGRAM_BOT_TOKEN:
             await TELEGRAM_RUNTIME.close()
         if _scheduled_speech is not None:
@@ -3781,39 +3810,76 @@ async def telegram_status(req: Request):
     return TELEGRAM_RUNTIME.status()
 
 
+def _screen_recalled_event(group_id, event):
+    recalled = _recent_recalls.get(group_id)
+    if not recalled:
+        return True
+    if message_id_from_event(event) in recalled:
+        return False
+    for segment in onebot.reply_segments(event):
+        data = segment.get('data')
+        target = onebot.reply_segment_message_id(data) if isinstance(data, dict) else ''
+        if target in recalled:
+            reply_resolution.scrub_quote(event, target)
+    return True
+
+
 async def apply_edited_group_message(event):
-    if is_allowed_group(event):
-        gid = event['group_id']
-        mid = str(event['message_id'])
-        item = recent_message_by_id(gid, mid)
-        if item is not None:
-            raw_text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
-            clipped = text_utils.clip_context_text(raw_text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
-            item['text'] = clipped
-            if 'text_without_ocr' in item:
-                item['text_without_ocr'] = clipped
-            _sync_legacy_recent_messages(gid)
-            _reply_trace_epochs[gid] = _reply_trace_epochs.get(gid, 0) + 1
-            for intent in _reply_queue_by_group.get((gid, 'direct'), ()):
-                if message_id_from_event(intent.get('event') or {}) == mid:
-                    intent['event'] = {**intent['event'], 'message': event['message']}
-                    intent['user_text'] = raw_text
-                snapshot = intent.get('_reply_context_snapshot')
-                if type(snapshot) is reply_actions.ContextSnapshot:
-                    updated_msgs = tuple(
-                        {**m, 'text': clipped, **({'text_without_ocr': clipped} if 'text_without_ocr' in m else {})}
-                        if any(str(m.get(k) or '') == mid for k in ('message_id', 'id', 'message_seq', 'real_id')) else m
-                        for m in snapshot.messages
-                    )
-                    updated_targets = replace(
-                        snapshot.targets,
-                        messages=tuple((h, m_id, author, clipped[:240] if m_id == mid else prev, rel)
-                                       for h, m_id, author, prev, rel in snapshot.targets.messages),
-                    )
-                    intent['_reply_context_snapshot'] = reply_actions.ContextSnapshot(updated_targets, updated_msgs, snapshot.summaries)
-                    intent['_reply_action_targets'] = updated_targets
-            if CONTEXT_PERSIST_ENABLED:
-                await save_context_cache_async()
+    if not is_allowed_group(event):
+        return
+    gid = event['group_id']
+    mid = str(event['message_id'])
+    if not _screen_recalled_event(gid, event):
+        return
+    raw_text = message_to_text(event['message'], include_at=False, bot_qq=bot_id_for_event(event))
+    clipped = text_utils.clip_context_text(raw_text or '（非文本消息）', CONTEXT_MAX_CHARS_PER_MESSAGE)
+    def edit_record(record):
+        record['text'] = clipped
+        if 'text_without_ocr' in record:
+            record['text_without_ocr'] = clipped
+        record['mentions'] = list(onebot.mentioned_account_ids(event['message']))
+        record['real_at_bot'] = is_at_me(event)
+
+    item = recent_message_by_id(gid, mid)
+    if item is not None:
+        edit_record(item)
+        _sync_legacy_recent_messages(gid)
+    _reply_trace_epochs[gid] = _reply_trace_epochs.get(gid, 0) + 1
+    for intent in _reply_queue_by_group.get((gid, 'direct'), ()):
+        remove = False
+        for member in reply_queue.members(intent):
+            current = member.get('event') or {}
+            snapshot = member.get('_reply_context_snapshot')
+            targets = member.get('_reply_action_targets')
+            if message_id_from_event(current) == mid:
+                current = {**current, 'message': event['message']}
+                current.pop('raw_message', None)
+                member.update(event=current, user_text=message_to_text(current['message'], bot_qq=bot_id_for_event(current)), base_context_text=raw_text)
+                if not should_trigger_direct_reply(current) and not intent.get('_speech_opportunity'):
+                    remove = True
+                    continue
+                targets = reply_action_targets_for_event(current, raw_text)
+                member['_reply_action_targets'] = targets
+                if not intent.get('_speech_opportunity'):
+                    member['trigger'] = 'at' if is_at_me(current) else 'reply_to_bot' if is_reply_to_me(current) else 'name'
+            elif isinstance(snapshot, reply_actions.ContextSnapshot):
+                targets = replace(snapshot.targets, messages=tuple((handle, msg_id, author, clipped[:240] if msg_id == mid else preview, relation)
+                    for handle, msg_id, author, preview, relation in snapshot.targets.messages))
+            if isinstance(snapshot, reply_actions.ContextSnapshot):
+                records = []
+                for record in snapshot.messages:
+                    if message_id_from_event(record) == mid:
+                        record = dict(record)
+                        edit_record(record)
+                    records.append(record)
+                member['_reply_context_snapshot'] = replace(snapshot, targets=targets, messages=tuple(records))
+                member['_reply_action_targets'] = targets
+        if remove:
+            reply_queue.remove_member(intent, mid)
+        else:
+            reply_queue.refresh(intent)
+    if item is not None and CONTEXT_PERSIST_ENABLED:
+        await save_context_cache_async()
 
 
 async def process_moderation_command(event: dict[str, Any], command: tuple) -> dict[str, Any]:
@@ -3825,7 +3891,7 @@ async def process_moderation_command(event: dict[str, Any], command: tuple) -> d
         message = "只有机器人管理员可以使用这个命令。"
     elif target is None:
         message = "请使用 /屏蔽 @用户 或 /取消屏蔽 @用户，每次指定一位群友。"
-    elif target in BOT_ADMIN_IDS or target == group_moderation.account(event.get("self_id")):
+    elif target in (TELEGRAM_ADMIN_IDS if telegram_adapter.is_telegram_group(group) else BOT_ADMIN_IDS) or target == group_moderation.account(event.get("self_id")):
         message = "不能屏蔽机器人或机器人管理员。"
     else:
         try:
@@ -3846,6 +3912,11 @@ async def process_moderation_command(event: dict[str, Any], command: tuple) -> d
 async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if type(event) is not dict:
         raise HTTPException(status_code=400, detail="invalid event")
+    with telegram_adapter.event_topic(event):
+        return await _process_group_event(event)
+
+
+async def _process_group_event(event):
     if event.get("message_type") == "private":
         return {"ok": True, "ignored": "not_group_message"}
     if (event.get("post_type") == "message" and event.get("message_type") == "group"
@@ -3871,9 +3942,13 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
                               "message": [{"type": "file", "data": dict(uploaded)}]})
             return {"ok": True, "ignored": "group_upload_recorded"}
     if event.get("post_type") == "notice" and event.get("notice_type") in {"group_recall", "message_recall"}:
-        recalled_group = required_group_id_from_event(event)
+        recalled_group = event.get('group_id')
         recalled_id = str(event.get("message_id") or "")
-        if recalled_group is not None and recalled_id:
+        if type(recalled_group) is not int or not (recalled_group > 0 or telegram_adapter.is_telegram_group(recalled_group)):
+            return {'ok': True, 'ignored': 'invalid_group_id'}
+        if recalled_id:
+            _recent_recalls.setdefault(recalled_group, deque(maxlen=256)).append(recalled_id)
+            WEB_SEARCH_RUNTIME.invalidate_subject(recalled_group, recalled_id)
             # Purge this group's transient observations on any source recall.
             if ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled:
                 SPEECH_EXIT_STATE.clear(speech_group_hash(recalled_group))
@@ -3889,25 +3964,22 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             except Exception:
                 REPLY_TRACE_STORE.errors += 1
             for intent in _reply_queue_by_group.get((recalled_group, "direct"), ()):
-                snapshot = intent.get("_reply_context_snapshot")
-                if type(snapshot) is reply_actions.ContextSnapshot:
-                    intent["_reply_context_snapshot"] = snapshot.without(recalled_id)
-                    intent["_reply_action_targets"] = intent["_reply_context_snapshot"].targets
-                    if message_id_from_event(intent.get("event") or {}) == recalled_id:
-                        intent["_trigger_recalled"] = True
-            messages = recent_messages_for_group(recalled_group)
-            for item in list(messages):
-                if any(str(item.get(k) or "") == recalled_id for k in ("message_id", "id", "message_seq", "real_id")):
-                    messages.remove(item)
-            _sync_legacy_recent_messages(recalled_group)
-            if MEME_STICKERS_ENABLED:
-                try:
-                    async with _meme_write_lock:
-                        await asyncio.to_thread(meme_store(recalled_group).revoke_message, recalled_id)
-                except (OSError, ValueError, meme_stickers.sqlite3.Error):
-                    log({'type': 'meme_revoke_failed'})
+                for member in reply_queue.members(intent):
+                    reply_resolution.scrub_quote(member.get('event') or {}, recalled_id)
+                    snapshot = member.get('_reply_context_snapshot')
+                    if isinstance(snapshot, reply_actions.ContextSnapshot):
+                        member['_reply_context_snapshot'] = snapshot.without(recalled_id)
+                        member['_reply_action_targets'] = member['_reply_context_snapshot'].targets
+                reply_queue.remove_member(intent, recalled_id)
+            context_runtime.forget_message(_rt, recalled_group, recalled_id)
+            try:
+                async with _meme_write_lock:
+                    await asyncio.to_thread(meme_store(recalled_group).revoke_message, recalled_id)
+            except (OSError, ValueError, meme_stickers.sqlite3.Error):
+                log({'type': 'meme_revoke_failed'})
             if CHAT_ARCHIVE_CONFIG.enabled:
-                await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id)
+                if await asyncio.to_thread(CHAT_ARCHIVE_SERVICE.revoke_shared, recalled_group, recalled_id) == 'error':
+                    log({'type': 'archive_revoke_failed', 'group_id': recalled_group})
             if CONTEXT_PERSIST_ENABLED:
                 await save_context_cache_async()
     interaction_id = runtime_interaction_id(event)
@@ -3947,6 +4019,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "missing_group_id"}
+    if not _screen_recalled_event(group_id, event):
+        return {'ok': True, 'ignored': 'message_recalled'}
     archive_status = archive_inbound_event(event)
     # Clear at arrival, before commands, queue waits or model work. Older
     # in-flight controls cannot reinstate a withdrawal after this wake-up.
@@ -3985,6 +4059,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     quote_status = await reply_resolution.hydrate_quotes(
         event, cached=recent_message_by_id, fetch=quote_fetcher_for_group(group_id),
     )
+    if not _screen_recalled_event(group_id, event):
+        return {'ok': True, 'ignored': 'message_recalled'}
     if quote_status != "skipped":
         log({"type": "quote_resolution", "status": quote_status})
     direct_trigger = should_trigger_direct_reply(event)

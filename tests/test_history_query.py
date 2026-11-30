@@ -216,13 +216,15 @@ def test_forward_query_and_author_must_match_same_node(tmp_path):
 
 def test_fetched_forward_metadata_and_local_find(tmp_path):
     archive,_,tool=setup(tmp_path)
-    add(archive,segments=[{'type':'forward','data':{'id':'remote'}}])
+    add(archive, mid=88)
+    add(archive,segments=[{'type':'reply','data':{'id':'88'}}, {'type':'at','data':{'qq':'67'}},
+                          {'type':'forward','data':{'id':'remote'}}])
     expanded=[{'type':'forward','data':{'id':'remote','content':[
         {'type':'node','data':{'user_id':44,'nickname':'原作者','content':'旧讨论。'*5000+'最终北门'}}]}}]
     from qq_hermes_bridge import message_content
     text,complete=message_content.render_inline(expanded,max_chars=200000)
     assert archive.enrich_shared(101,'1',text,complete,message=expanded)=='stored'
-    ref=run(tool,forward_speaker='44',query='北门')['results'][0]['message']
+    ref=run(tool,forward_speaker='44',reply_to='88',mention='67',query='北门')['results'][0]['message']
     result=run(tool,'query_history',message=ref,find='最终北门')
     assert result['offset']>12000 and '最终北门' in result['result']['text']
     assert result['result']['forward_authors'][0]['name']=='原作者'
@@ -266,6 +268,33 @@ def test_recall_invalidates_read_context_and_replies_even_in_warm_session(tmp_pa
     overlay=archive.config.root/'101'/'shared-recalled.jsonl'
     overlay.write_text('broken\n')
     assert '暂不可读' in tool.execute({'action':'search_history'})
+
+
+def test_partial_recall_overlay_resumes_before_daily_rows(tmp_path, monkeypatch):
+    archive, _, tool = setup(tmp_path)
+    add(archive, mid=1)
+    index = history_query.HistoryIndex(archive.config, 101)
+    index.update()
+    for mid in ('1', '2'):
+        assert archive.revoke_shared(101, mid) == 'stored'
+    add(archive, mid=2)
+    inserted = []
+    insert = index._insert
+
+    def exhaust_budget(connection, path, raw, position):
+        inserted.append(path.name)
+        insert(connection, path, raw, position)
+        index.bytes_read = 64 * 1024 * 1024
+
+    monkeypatch.setattr(index, '_insert', exhaust_budget)
+    assert index.connect_synced() is None
+    assert inserted == ['shared-recalled.jsonl']
+    connection = index.connect_synced()
+    try:
+        assert index.partial and inserted == ['shared-recalled.jsonl'] * 2
+        assert not connection.execute(history_query.HistoryTools._select()).fetchall()
+    finally:
+        connection.close()
 
 
 def test_partial_last_line_resumes_after_completed_append(tmp_path):

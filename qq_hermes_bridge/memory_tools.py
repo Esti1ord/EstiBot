@@ -134,7 +134,7 @@ class MemoryTools:
             return "图片记忆未启用。"
         if since > until:
             return "图片检索时间范围为空，请检查日期或小时数。"
-        sources, raw_details, partial = self._archive_sources()
+        sources, raw_details, partial = self._archive_sources(since, until)
         eligible = {turn.turn_key: turn for turn in sources}
         rows = self.image_store.candidates(eligible=eligible, now=self.now)
         rows = [row for row in rows if any(since <= eligible[key].observed_at <= until for key in row[0])]
@@ -154,7 +154,7 @@ class MemoryTools:
                     path = group_dir / rel
                     if path.exists():
                         self.source_observer(path)
-        return self.image_store.search(
+        result = self.image_store.search(
             query,
             eligible=eligible,
             rows=rows,
@@ -163,7 +163,7 @@ class MemoryTools:
             topic=topic,
             speaker=speaker,
             order=order,
-            partial=partial or len(sources) >= 50000,
+            partial=partial,
             aliases=self._speakers,
             matches=matches,
             since=since,
@@ -171,7 +171,27 @@ class MemoryTools:
             now=self.now,
         )
 
-    def _archive_sources(self) -> tuple[list[ImageSource], dict[str, tuple[dict[str, str], tuple[str, ...]]], bool]:
+        return result + (" 检索覆盖不完整。" if partial and not rows else "")
+
+    def _missing_batch_sources(self, selected_keys, verified_keys):
+        """A cross-window observation is readable only after verifying all its source turns."""
+        if not selected_keys:
+            return set()
+        connection = self.image_store._open(create=False)
+        if connection is None:
+            return set()
+        missing = set()
+        with closing(connection):
+            rows = connection.execute("SELECT sources FROM observations WHERE created>=? "
+                                      "AND json_array_length(sources)>1 ORDER BY created DESC,key DESC LIMIT ?",
+                                      (self.now-self.image_store.days*86400, self.image_store.max_entries))
+            for (encoded,) in rows:
+                keys = set(json.loads(encoded))
+                if keys & selected_keys:
+                    missing.update(keys - verified_keys)
+        return missing
+
+    def _archive_sources(self, since, until) -> tuple[list[ImageSource], dict[str, tuple[dict[str, str], tuple[str, ...]]], bool]:
         if (
             self.archive_config is None
             or not self.archive_config.enabled
@@ -189,17 +209,14 @@ class MemoryTools:
             with closing(connection):
                 excluded_keys = self.excluded()
                 partial = index.partial
-                sql = history_query.HistoryTools._select() + " AND m.mid!='' AND m.ts<=? ORDER BY m.ts, m.ref LIMIT 50001"
-                for row in connection.execute(sql, (self.now,)):
-                    if len(sources) >= 50000:
-                        partial = True
-                        break
-                    turn_key = self.keyer(self.group_id, "turn", row["mid"])
+                margin = image_memory_search.CONTEXT_SECONDS
+
+                def add_row(row, turn_key):
                     if not turn_key or turn_key in excluded_keys:
-                        continue
+                        return
                     body_text = history_query.HistoryTools._text(row)
                     if contains_authentication_secret(row["name"] + " " + body_text):
-                        continue
+                        return
                     speaker_key = self.keyer(self.group_id, "speaker", row["uid"]) if row["uid"] else ""
                     sources.append(ImageSource(turn_key=turn_key, observed_at=float(row["ts"]), speaker_key=speaker_key))
                     shared_obj = json.loads(row["shared"]) if row["shared"] else {}
@@ -213,4 +230,32 @@ class MemoryTools:
                         item_text = body_text
                     files = tuple(row[k] for k in ("file", "details_file", "shared_file") if row[k])
                     raw_details[turn_key] = ({"display_name": row["name"], "text": item_text}, files)
+
+                select = history_query.HistoryTools._select()
+                lower, upper = since-margin, min(self.now, until+margin)
+                sql = select + " AND m.mid!='' AND m.ts>=? AND m.ts<=? ORDER BY m.ts DESC, m.ref DESC LIMIT 50001"
+                for position, row in enumerate(connection.execute(sql, (lower, upper))):
+                    if position >= 50000:
+                        partial = True
+                        break
+                    add_row(row, self.keyer(self.group_id, 'turn', row['mid']))
+                sources.reverse()
+                if lower > 0 or upper < self.now:
+                    selected = {source.turn_key for source in sources if since <= source.observed_at <= until}
+                    missing = self._missing_batch_sources(selected, raw_details.keys())
+                    if missing:
+                        ids = "SELECT mid, ref FROM messages WHERE mid!='' AND ts<=? AND ts NOT BETWEEN ? AND ? ORDER BY ts DESC,ref DESC LIMIT 50001"
+                        for position, (mid, ref) in enumerate(connection.execute(ids, (self.now, lower, upper))):
+                            if position >= 50000:
+                                partial = True
+                                break
+                            key = self.keyer(self.group_id, 'turn', mid)
+                            if key in missing:
+                                row = connection.execute(select + ' AND m.ref=?', (ref,)).fetchone()
+                                if row is not None:
+                                    add_row(row, key)
+                                missing.remove(key)
+                                if not missing:
+                                    break
+                        sources.sort(key=lambda source: (source.observed_at, source.turn_key))
         return sources, raw_details, partial

@@ -6,6 +6,8 @@ import time
 from collections import deque
 from typing import Any
 
+from .onebot import reply_segment_message_id
+
 
 QueueKey = tuple[int, str]
 NO_MEDIA_CONTEXT = "（当前消息没有图片识别结果）"
@@ -89,7 +91,7 @@ def is_safe_direct_coalesce_intent(intent: dict[str, Any] | None) -> bool:
         return False
     if _kind_for_intent(intent) != "direct":
         return False
-    if intent.get("_reply_started") or intent.get("_direct_reply_started"):
+    if intent.get("_trigger_recalled") or intent.get("_reply_started") or intent.get("_direct_reply_started"):
         return False
     if intent.get("command") or intent.get("is_command") or intent.get("command_action"):
         return False
@@ -109,21 +111,40 @@ def is_safe_direct_coalesce_intent(intent: dict[str, Any] | None) -> bool:
     return _message_is_ordinary_text(_intent_event(intent).get("message"))
 
 
-def _coalesced_items_for_intent(intent: dict[str, Any]) -> list[dict[str, str]]:
-    items = intent.get(_COALESCED_ITEMS_KEY)
-    if isinstance(items, list) and items:
-        normalized = [item for item in items if isinstance(item, dict)]
-        if normalized:
-            intent[_COALESCED_ITEMS_KEY] = normalized
-            return normalized
-    first_text = str(intent.get("user_text") or "")
-    first_mid = str(_intent_event(intent).get("message_id") or "").strip()
-    entry: dict[str, str] = {"user_text": first_text}
-    if first_mid:
-        entry["message_id"] = first_mid
-    normalized = [entry]
-    intent[_COALESCED_ITEMS_KEY] = normalized
-    return normalized
+_MEMBER_FIELDS = ('event', 'user_text', 'trigger', 'base_context_text', 'message_identity', '_reply_action_targets', '_reply_context_snapshot',
+                  '_perf_interaction_id', '_perf_event_received_at')
+
+
+def _member(intent):
+    return {**{key: intent[key] for key in _MEMBER_FIELDS if key in intent},
+            'message_id': reply_segment_message_id(_intent_event(intent))}
+
+
+def members(intent):
+    return intent.get(_COALESCED_ITEMS_KEY, [intent])
+
+
+def refresh(intent):
+    if _COALESCED_ITEMS_KEY not in intent:
+        return
+    items = members(intent)
+    intent['_coalesced_count'] = len(items)
+    for key in _MEMBER_FIELDS:
+        if items and key in items[-1]:
+            intent[key] = items[-1][key]
+        else:
+            intent.pop(key, None)
+    if not items:
+        intent['_trigger_recalled'] = True
+
+
+def remove_member(intent, mid):
+    if _COALESCED_ITEMS_KEY in intent:
+        items = members(intent)
+        items[:] = [member for member in items if member['message_id'] != mid]
+        refresh(intent)
+    elif reply_segment_message_id(_intent_event(intent)) == mid:
+        intent['_trigger_recalled'] = True
 
 
 def coalesced_count(intent: dict[str, Any] | None) -> int:
@@ -134,8 +155,7 @@ def coalesced_count(intent: dict[str, Any] | None) -> int:
     except (TypeError, ValueError):
         stored = 0
     items = intent.get(_COALESCED_ITEMS_KEY)
-    item_count = len(items) if isinstance(items, list) else 0
-    return max(1, stored, item_count)
+    return len(items) if isinstance(items, list) else max(1, stored)
 
 
 def coalesced_user_text_for_prompt(intent: dict[str, Any] | None, *, default: str = "") -> str:
@@ -208,32 +228,20 @@ def _same_direct_coalesce_bucket(group_id: int, existing: dict[str, Any], incomi
     sender_id = _intent_sender_id(existing)
     if not sender_id or sender_id != _intent_sender_id(incoming):
         return False
-    return _direct_route_for_intent(existing) == _direct_route_for_intent(incoming)
+    return (_direct_route_for_intent(existing) == _direct_route_for_intent(incoming)
+            and _intent_event(existing).get('message_thread_id') == _intent_event(incoming).get('message_thread_id'))
 
 
 def _coalesce_into(existing: dict[str, Any], incoming: dict[str, Any], *, window_ms: int | float, now: float) -> None:
-    items = _coalesced_items_for_intent(existing)
-    incoming_entry: dict[str, str] = {"user_text": str(incoming.get("user_text") or "")}
-    incoming_mid = str(_intent_event(incoming).get("message_id") or "").strip()
-    if incoming_mid:
-        incoming_entry["message_id"] = incoming_mid
-    items.append(incoming_entry)
-
-    # Reply to the most recent QQ message while preserving all text for the prompt.
-    if isinstance(incoming.get("event"), dict):
-        existing["event"] = incoming["event"]
-    existing["user_text"] = str(incoming.get("user_text", existing.get("user_text")) or "")
-    existing["trigger"] = incoming.get("trigger", existing.get("trigger"))
+    items = existing.setdefault(_COALESCED_ITEMS_KEY, [_member(existing)])
+    items.append(_member(incoming))
+    refresh(existing)
     if "media_context" in incoming:
         existing["media_context"] = incoming.get("media_context")
-    for key in ("_perf_interaction_id", "_perf_event_received_at", "_perf_kind", "_reply_action_targets", "_reply_context_snapshot"):
-        if incoming.get(key) not in (None, ""):
-            existing[key] = incoming[key]
     try:
         window = int(float(window_ms or 0))
     except (TypeError, ValueError):
         window = 0
-    existing["_coalesced_count"] = len(items)
     existing["_coalesced_window_ms"] = max(0, window)
     existing["_coalesced_last_at"] = _intent_timestamp(incoming, now)
 

@@ -6,6 +6,7 @@ import base64
 from dataclasses import dataclass, field
 from contextvars import ContextVar
 import io
+import json
 import re
 import unicodedata
 from urllib.parse import urlsplit
@@ -121,6 +122,27 @@ class Audio:
         return [{"type": "record", "data": {"file": "base64://" + base64.b64encode(self.data).decode("ascii")}}]
 
 
+async def _sing_failure_status(response: httpx.Response) -> str:
+    body = bytearray()
+    async for chunk in response.aiter_bytes():
+        if len(body) + len(chunk) > 4096:
+            return "busy"
+        body.extend(chunk)
+    try:
+        result = json.loads(body)
+    except ValueError:
+        return "busy"
+    if isinstance(result, dict):
+        detail = result.get("detail")
+        fields = [result.get("status"), result.get("reason"), detail]
+        if isinstance(detail, dict):
+            fields.extend((detail.get("status"), detail.get("reason")))
+    else:
+        fields = [result]
+    return "unavailable" if any(isinstance(field, str) and field.strip().casefold() == "unavailable"
+                                for field in fields) else "busy"
+
+
 def validate_wav(data: bytes) -> Audio:
     if not data or len(data) > MAX_AUDIO_BYTES:
         return Audio("size")
@@ -176,6 +198,8 @@ class Client:
                                              transport=self.transport, follow_redirects=False) as client:
                     async with client.stream("POST", self.settings.url + path, json=payload) as response:
                         if response.status_code != 200:
+                            if path == '/sing' and response.status_code == 503:
+                                return Audio(await _sing_failure_status(response))
                             if path == '/sing' and response.status_code == 404:
                                 await response.aread()
                                 try:

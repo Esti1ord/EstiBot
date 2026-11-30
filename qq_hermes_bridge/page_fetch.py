@@ -8,6 +8,7 @@ import math
 import re
 import socket
 import time
+from contextlib import nullcontext
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpx
 import httpcore
 
+from .text_utils import contains_authentication_secret
 
 
 _ALLOWED_CONTENT_TYPES = frozenset({"text/html", "application/xhtml+xml"})
@@ -29,6 +31,29 @@ _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 
 DEFAULT_MAX_PAGE_BYTES = 5_000_000
 MAX_PAGE_BYTES = 10_000_000
+MAX_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+def bounded_search_response(method, endpoint, *, client=None, transport=None, headers, **kwargs):
+    session = nullcontext(client) if client is not None else httpx.Client(trust_env=False, transport=transport)
+    with session as client:
+        headers = {**headers, 'Accept-Encoding': 'identity'}
+        if hasattr(client, 'stream'):
+            request = client.stream(method, endpoint, headers=headers, **kwargs)
+        else:
+            request = nullcontext(getattr(client, method.lower())(endpoint, headers=headers, **kwargs))
+        with request as response:
+            if not 200 <= response.status_code < 300:
+                return httpx.Response(response.status_code)
+            if response.headers.get('content-encoding', 'identity').lower() != 'identity':
+                raise httpx.DecodingError('unsupported search response encoding')
+            chunks = (response.content,) if response.is_stream_consumed else response.iter_raw()
+            body = bytearray()
+            for chunk in chunks:
+                if len(body) + len(chunk) > MAX_SEARCH_RESPONSE_BYTES:
+                    raise httpx.DecodingError('search response too large')
+                body.extend(chunk)
+            return httpx.Response(response.status_code, content=bytes(body))
 
 
 @dataclass(frozen=True)
@@ -52,6 +77,7 @@ class PageFetchResult:
     links: tuple[str, ...] = field(default=(), repr=False)
     offset: int = 0
     match_found: bool | None = None
+    final_url: str = field(default="", repr=False)
 
 
 class _TextExtractor(HTMLParser):
@@ -245,7 +271,7 @@ def _normalized_public_url(value: object) -> tuple[str, str, int] | None:
 
 
 def public_url(value: object) -> str:
-    if type(value) is not str:
+    if type(value) is not str or contains_authentication_secret(value):
         return ""
     normalized = _normalized_public_url(value)
     return normalized[0] if normalized else ""
@@ -369,12 +395,12 @@ class _BorrowedTransport(httpx.BaseTransport):
         return None
 
 
-def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept, max_redirects: int = 3):
+def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept, max_redirects: int = 3, reject_secrets=False):
     headers = {"Accept": accept, "Accept-Encoding": "identity", "User-Agent": "qq-hermes-search-fetch/1"}
     for hop in range(max_redirects + 1):
         if time.monotonic() >= deadline:
             raise TimeoutError
-        normalized = _normalized_public_url(url)
+        normalized = None if reject_secrets and contains_authentication_secret(url) else _normalized_public_url(url)
         if not normalized:
             raise ValueError("unsafe_address" if hop else "invalid_url")
         safe_url, host, port = normalized
@@ -432,7 +458,7 @@ class SafePageFetcher:
     def _get(self, url, deadline, *, plain=False):
         raw = _bounded_public_get(url, transport=self._transport, resolver=self._resolver, deadline=deadline,
                                   max_bytes=min(self.config.max_bytes, 131072 if plain else 262144),
-                                  accept="text/plain" if plain else "application/json")
+                                  accept="text/plain" if plain else "application/json", reject_secrets=True)
         if plain and b"\0" in raw:
             raise ValueError("binary")
         return raw.decode("utf-8") if plain else json.loads(raw)
@@ -487,7 +513,7 @@ class SafePageFetcher:
                 return None
         return '\n'.join(f'{label}：{value}' for label, value in fields if value not in (None, '')), published
 
-    def _page(self, text, offset, find, *, published='', html='', truncated=False, links=()):
+    def _page(self, text, offset, find, *, final_url, published='', html='', truncated=False, links=()):
         match_found = None
         if find:
             at = text.find(find, offset)
@@ -498,7 +524,7 @@ class SafePageFetcher:
         if not excerpt:
             return PageFetchResult(ok=False, error_type="empty_content")
         end = offset + len(excerpt)
-        return PageFetchResult(ok=True, excerpt=excerpt, offset=offset, match_found=match_found,
+        return PageFetchResult(ok=True, excerpt=excerpt, offset=offset, match_found=match_found, final_url=final_url,
                                next_offset=end if end < len(text) else None, total_chars=len(text), links=links,
                                truncated=truncated, published_at=published or (extract_published_date(html, excerpt) if html else ''))
 
@@ -526,7 +552,7 @@ class SafePageFetcher:
                 },
             ) as client:
                 for hop in range(self.config.max_redirects + 1):
-                    normalized = _normalized_public_url(current)
+                    normalized = None if contains_authentication_secret(current) else _normalized_public_url(current)
                     if normalized is None:
                         return PageFetchResult(ok=False, error_type="invalid_url")
                     safe_url, host, port = normalized
@@ -542,7 +568,7 @@ class SafePageFetcher:
                     if not math.isfinite(remaining) or remaining <= 0:
                         return PageFetchResult(ok=False, error_type="timeout")
                     if structured:
-                        return self._page(structured[0], offset, find, published=structured[1])
+                        return self._page(structured[0], offset, find, published=structured[1], final_url=safe_url)
                     try:
                         with client.stream("GET", safe_url, timeout=max(0.001, remaining)) as response:
                             if response.status_code in {301, 302, 303, 307, 308}:
@@ -590,9 +616,9 @@ class SafePageFetcher:
                                 return PageFetchResult(ok=False, error_type="invalid_encoding")
                             if readable:
                                 body_text, parser_truncated, raw_links = _extract_readable_page(html)
-                                links = tuple(dict.fromkeys(normalized[0] for link in raw_links
-                                    if (normalized := _normalized_public_url(urljoin(safe_url, link)))))[:16]
-                                return self._page(body_text, offset, find, html=html, links=links, truncated=truncated or parser_truncated)
+                                links = tuple(dict.fromkeys(normalized for link in raw_links
+                                    if (normalized := public_url(urljoin(safe_url, link)))))[:16]
+                                return self._page(body_text, offset, find, final_url=safe_url, html=html, links=links, truncated=truncated or parser_truncated)
                             excerpt = extract_relevant_text(html, query, max_chars=self.config.max_excerpt_chars)
                             if not excerpt:
                                 return PageFetchResult(ok=False, error_type="empty_content")
@@ -601,6 +627,7 @@ class SafePageFetcher:
                                 excerpt = note + excerpt[:max(0, self.config.max_excerpt_chars - len(note))]
                             return PageFetchResult(
                                 ok=True,
+                                final_url=safe_url,
                                 excerpt=excerpt,
                                 published_at=extract_published_date(html, excerpt),
                                 truncated=truncated, offset=offset,

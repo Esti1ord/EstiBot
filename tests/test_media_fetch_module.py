@@ -5,6 +5,51 @@ from qq_hermes_bridge import media, media_fetch
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize('host', ['127.0.0.1', '10.0.0.2', '169.254.169.254', '[::1]'])
+async def test_external_private_literal_is_rejected_even_with_mock_transport(host):
+    ref = media.MediaRef(index=0, type='image', url=f'http://{host}:8070/image.png')
+    result = await media_fetch.fetch_onebot_image(ref, onebot_http_url=f'http://{host}:8071',
+        timeout=1, max_bytes=1024, allowed_content_types={'image/png'},
+        transport=httpx.MockTransport(lambda request: pytest.fail('unsafe request was sent')))
+    assert result.error == 'unsafe_address'
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(('url', 'address', 'expected'), [
+    ('https://images.example.test:8443/image.png', '10.0.0.4', 'unsafe_address'),
+    ('https://images.example.test:8443/image.png', '8.8.8.8', ''),
+    ('http://127.0.0.1:8070/image.png', None, ''),
+])
+async def test_live_transport_validates_and_pins_dns_except_for_onebot(monkeypatch, url, address, expected):
+    dns_calls, requests = [], []
+
+    def resolve(host, port, **kwargs):
+        dns_calls.append((host, port))
+        return [(None, None, None, None, (address, port))]
+
+    async def send(self, request):
+        requests.append(request)
+        return httpx.Response(200, headers={'content-type': 'image/png'}, content=b'image')
+
+    monkeypatch.setattr(media_fetch.socket, 'getaddrinfo', resolve)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', send)
+    result = await media_fetch.fetch_onebot_image(media.MediaRef(index=0, type='image', url=url),
+        onebot_http_url='http://127.0.0.1:8070', access_token='onebot-token', timeout=1,
+        max_bytes=1024, allowed_content_types={'image/png'})
+    assert result.error == expected
+    assert dns_calls == ([('images.example.test', 8443)] if address else [])
+    if expected:
+        assert not requests
+    elif address:
+        assert requests[0].url.host == address
+        assert requests[0].headers['host'] == 'images.example.test:8443'
+        assert requests[0].extensions['sni_hostname'] == 'images.example.test'
+        assert 'authorization' not in requests[0].headers
+    else:
+        assert requests[0].headers['authorization'] == 'Bearer onebot-token'
+
+
+@pytest.mark.anyio
 async def test_fetch_onebot_image_downloads_url_with_same_origin_auth_header():
     requests = []
     ref = media.MediaRef(index=0, type="image", file_id="abc.image", url="http://onebot.local/media/abc.png")

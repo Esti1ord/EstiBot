@@ -124,6 +124,9 @@ async def generate_direct_agent_reply(rt: Any,
                        else "尚未识别")
         summary = rt.message_content.expression_text(segment) if segment.get("type") == "mface" else ""
         return summary + f"[转发内图片，open_images 编号 {index+1}；{description}]"
+    def shared_available(mid: str) -> bool:
+        return rt.recent_message_by_id(group_id, mid) is not None
+
     async def keep_shared_read(record, text: str, complete: bool, expanded: dict) -> None:
         mid = record.archive_id or record.parent_id
         if not mid:
@@ -136,7 +139,7 @@ async def generate_direct_agent_reply(rt: Any,
                 rt.CONTEXT_MAX_CHARS_PER_MESSAGE)
             if rt.CONTEXT_PERSIST_ENABLED:
                 await rt.save_context_cache_async()
-        if rt.CHAT_ARCHIVE_CONFIG.enabled:
+        if rt.CHAT_ARCHIVE_CONFIG.enabled and all(shared_available(mid) for mid in record.required_ids):
             await rt.asyncio.to_thread(rt.CHAT_ARCHIVE_SERVICE.enrich_shared, group_id, mid, text, complete,
                                    message=expanded.get("message") if expanded else None)
     card_urls = list(rt.message_content.extract_public_urls(event.get("message")))
@@ -163,7 +166,7 @@ async def generate_direct_agent_reply(rt: Any,
     shared_owner = rt.shared_messages.SharedMessages(shared_records, group_id=group_id,
         fetch_forward=rt.fetch_forward_message, fetch_message=rt.quote_fetcher_for_group(group_id), image_text=shared_image_text,
         mention_text=shared_mention_text, author_text=shared_author_text, on_read=keep_shared_read,
-        available=lambda mid: rt.recent_message_by_id(group_id, mid) is not None)
+        available=shared_available)
     await shared_owner.prepare_inline()
     action_entry = not queued_intent.get("_speech_opportunity") or bool(queued_intent.get("_atmosphere_entry"))
     voice_active = rt.speak_tool_active(event) and action_entry
@@ -424,8 +427,12 @@ async def generate_direct_agent_reply(rt: Any,
                 attempt_result = turn_result
             finally:
                 if gate is not None and lease is not None:
-                    gate.finish(lease, failed=None if attempt_result is None else rt.model_congestion.congested(
-                        attempt_result.reason, attempt_result.diagnostics.get("http_status")))
+                    failed = None
+                    if attempt_result is not None and attempt_result.reason not in {
+                            "attempt_budget", "missing_api_key", "http_config_missing"}:
+                        failed = rt.model_congestion.congested(
+                            attempt_result.reason, attempt_result.diagnostics.get("http_status"))
+                    gate.finish(lease, failed=failed)
                 if ticket is not None:
                     spent_tokens += ledger.settle(ticket, attempt_result)
                 if attempt_result is None:
@@ -617,10 +624,13 @@ async def generate_direct_agent_reply(rt: Any,
                       else rt.answer_agent.DEFAULT_CONTEXT_BUDGET)
     if rt.subagent_active(event):
         ledger = rt.answer_budget.Budget(answer_deadline)
+        read_shared_ids: set[str] = set()
+
         def worker_available():
             return (rt.subagent_active(event) and rt.group_id_from_event(event, default=None) == group_id
                 and rt._reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
+                and all(shared_available(mid) for mid in read_shared_ids)
                 and (controller_state is None or controller_state.available()))
 
         def worker_permitted(name):
@@ -629,8 +639,7 @@ async def generate_direct_agent_reply(rt: Any,
             if name in {"web_search", "read_url", "read_evidence"}:
                 return rt.WEB_SEARCH_CONFIG.enabled
             if name == "read_shared_message":
-                return bool(shared_records) and all(not record.parent_id or rt.recent_message_by_id(group_id, record.parent_id) is not None
-                    for record in shared_records)
+                return bool(shared_records)
             if name == "search_images":
                 return bool(rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id))
             return rt.direct_memory_tools_enabled(group_id)
@@ -638,12 +647,16 @@ async def generate_direct_agent_reply(rt: Any,
         def worker_memory():
             return rt.build_memory_tools_for_group(group_id)
 
+        async def keep_worker_shared_read(record, text: str, complete: bool, expanded: dict) -> None:
+            read_shared_ids.update(record.required_ids)
+            await keep_shared_read(record, text, complete, expanded)
+
         def worker_shared():
             # Text-only: do not mutate the parent's image directory or account roster.
             return rt.shared_messages.SharedMessages(shared_records, group_id=group_id,
                 fetch_forward=rt.fetch_forward_message, fetch_message=rt.quote_fetcher_for_group(group_id),
-                on_read=keep_shared_read,
-                available=lambda mid: worker_available() and rt.recent_message_by_id(group_id, mid) is not None)
+                on_read=keep_worker_shared_read,
+                available=lambda mid: worker_available() and shared_available(mid))
 
         def worker_factory(task, names):
             leases = []
@@ -806,6 +819,14 @@ async def generate_direct_agent_reply(rt: Any,
         ledger = rt.answer_budget.Budget(answer_deadline)
     controller_system = (rt.transcript_prompt.concise_controller_system(messages[0]["content"])
                          if controller_state is not None and messages and messages[0]["role"] == "system" else "")
+    if initial_snapshot is not None and controller_state is not None:
+        used_chars = sum(len(rt.json.dumps(message, ensure_ascii=False)) for message in messages)
+        initial_delta = live_arrivals(min(8000, max(0, context_budget - 4000 - used_chars)))
+        if initial_delta.strip():
+            messages.insert(len(messages) - 1, {"role": "user", "content": rt.json.dumps({
+                "ref": "a0", "kind": "message_delta", "coverage": "new_visible_messages_only",
+                "content": initial_delta}, ensure_ascii=False)})
+            controller_state.observations.add("a0")
     result = await rt.answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         draw_in_progress=lambda: rt.DRAW_FLIGHT.in_progress(group_id, event.get("user_id"), understanding_epoch),
         accept=accept, repair=lambda _: rt.model_output.naturalness_retry_instruction(last_reason),
@@ -938,7 +959,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
     }
     trace_current_stage = "context"
     search_result: dict[str, Any] = {}
-    if model_actions and queued_intent.get("_trigger_recalled"):
+    if queued_intent.get("_trigger_recalled"):
         result = {"ok": True, "replied": False, "ignored": "direct_message_recalled", "trigger": trigger}
         rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
         return result
@@ -1324,8 +1345,14 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         if use_answer_agent and not inherited_search_subject:
             search_user_text = full_search_question
         search_result: dict[str, Any] = {}
+        subject_message_ids = tuple(dict.fromkeys(mid for mid in (
+            rt.message_id_from_event(event),
+            *(str(item.get("message_id") or "").strip()
+              for item in queued_intent.get("_coalesced_items") or () if isinstance(item, dict)),
+        ) if mid))
         if not inherited_search_subject and not model_actions:
-            rt.WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
+            rt.WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text,
+                message_ids=subject_message_ids)
         search_ms = 0
         perf["trace_retrieval_status"] = "skipped"
         trace_current_stage = "planning"
@@ -1371,7 +1398,8 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
                 and type(generated.get("delivery")) is not rt.reply_actions.Delivery):
             generated = rt._failed_direct_generation(group_id, "direct_delivery_missing")
         if model_actions and generated.get("reply") and not generated.get("generation_failed") and not inherited_search_subject:
-            rt.WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
+            rt.WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text,
+                message_ids=subject_message_ids)
         generation_ms = rt.runtime_elapsed_ms(generation_start)
         perf["trace_generation_status"] = "ok"
     except Exception as exc:
@@ -1393,6 +1421,8 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
     if isinstance(outputs, rt.action_tools.Outputs) and outputs.speak_queued and not generated.get("reply") and (
             text_turn is None or (not text_turn.has_output and not text_turn.uncertain)):
         result = rt.reply_processing.direct_reply_success_result(trigger=trigger, queue_remaining=rt.reply_queue_size(group_id))
+        if not outputs.has_output:
+            result["queued"] = True
         perf["generation_ms"] = generation_ms
         perf["e2e_ms"] = rt.interaction_e2e_ms(interaction_id, event_received_at)
         rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,

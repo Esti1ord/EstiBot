@@ -134,6 +134,54 @@ def test_read_runs_off_loop(monkeypatch):
     assert '暂无成功记录' in asyncio.run(bridge.build_stat_command_reply(101, {}))
 
 
+@pytest.mark.parametrize(('command', 'change'), [('stat', 'read'), ('stat', 'recall'),
+                                               ('jrrp', 'recall'), ('jrrp', 'blocked')])
+def test_immediate_command_rechecks_source_at_send(monkeypatch, command, change):
+    bridge = configure(monkeypatch)
+    event = make_event(text=command, group_id=101)
+    epochs = {101: 10}
+    permitted = [True]
+    sent = []
+    monkeypatch.setattr(bridge, '_reply_trace_epochs', epochs)
+    monkeypatch.setattr(bridge, 'sender_access_permitted', lambda event: permitted[0])
+
+    async def build(group, event):
+        if change == 'read':
+            epochs[group] += 1
+        return 'status card'
+
+    real_send = bridge.send_group_msg_rate_limited
+
+    async def rate_limited(*args, **kwargs):
+        entered.set()
+        return await real_send(*args, **kwargs)
+
+    async def send(group, message):
+        sent.append(message)
+        return {'status': 'ok'}
+
+    monkeypatch.setattr(bridge, 'build_stat_command_reply', build)
+    monkeypatch.setattr(bridge, 'send_group_msg_rate_limited', rate_limited)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    entered = asyncio.Event()
+
+    async def run():
+        async with bridge.send_lock_for_group(101):
+            pending = asyncio.create_task(bridge.execute_command_action(101, event,
+                {'command': command, 'trigger': command, 'log_type': command, 'reply': 'daily luck'}))
+            await asyncio.wait_for(entered.wait(), timeout=1)
+            if change == 'recall':
+                epochs[101] += 1
+            if change == 'blocked':
+                permitted[0] = False
+        result = await pending
+        assert result['ignored'] == ('blocked_user' if change == 'blocked' else 'command_source_changed')
+        assert not result['replied']
+
+    asyncio.run(run())
+    assert not sent
+
+
 def call_record(index, phase='primary', ok=True, purpose='direct_reply_agent', second=None):
     second = index if second is None else second
     return json.dumps({'ts': f'2026-01-01 00:{second // 60:02d}:{second % 60:02d}',

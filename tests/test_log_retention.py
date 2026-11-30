@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 import threading
-from datetime import date
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -35,6 +35,35 @@ def test_mixed_history_split_exact_boundary_and_idempotency(tmp_path):
     assert (tmp_path / "bridge.log.2026-11-16.gz").exists()
     assert "memory must survive" in state.read_text()
     assert database.read_bytes() == b"accounting must survive"
+
+
+def test_migration_compresses_without_blocking_append_and_preserves_existing_archive(tmp_path, monkeypatch):
+    today = datetime.now().date()
+    previous = (today - timedelta(days=1)).isoformat()
+    active = tmp_path / "bridge.log"
+    active.write_text(row(previous, "legacy") + row(today.isoformat(), "current"))
+    archive = tmp_path / f"bridge.log.{previous}.gz"
+    archive.write_bytes(gzip.compress(row(previous, "archived earlier").encode()))
+    gzip_file = lr.gzip.GzipFile
+    appended = threading.Event()
+
+    def gzip_while_writing(**kwargs):
+        def write():
+            lr.append_line(active, row(today.isoformat(), "concurrent").strip())
+            appended.set()
+
+        writer = threading.Thread(target=write, daemon=True)
+        writer.start()
+        assert appended.wait(2), "migration compression held the writer lock"
+        writer.join()
+        return gzip_file(**kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(lr.gzip, "GzipFile", gzip_while_writing)
+        assert lr.maintain(tmp_path, today=today, migrate=True)["archived"] == 1
+    assert gzip.decompress(archive.read_bytes()).decode() == row(previous, "archived earlier") + row(previous, "legacy")
+    assert active.read_text() == row(today.isoformat(), "current") + row(today.isoformat(), "concurrent")
+    assert not archive.with_suffix("").exists()
 
 
 def test_trace_filter_preserves_layout_and_legacy_log_expiry(tmp_path):
@@ -99,7 +128,6 @@ def test_trace_write_and_clear_share_retention_lock(tmp_path):
 
 
 def test_daily_rename_and_compression_do_not_block_writers(tmp_path, monkeypatch):
-    from datetime import datetime, timedelta
     today = datetime.now().date()
     yesterday = today - timedelta(days=1)
     source = tmp_path / "bridge.log"

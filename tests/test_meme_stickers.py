@@ -256,7 +256,7 @@ def test_atomic_batch_validation_and_lookup_stage_gate(monkeypatch, tmp_path):
         (turn(calls=[('send_meme', {'meme_id': 'm01', 'text': '旧参数'})]), 'text_protocol'),
         (turn(calls=[('send_text', {'text': '正常先说'}), ('send_meme', {'meme_id': 'm99'})]), 'meme_invalid_id'),
         (turn(calls=[('send_text', {'text': '正常先说'}), ('send_meme', {'meme_id': 'm01', 'reply_to': 'missing'})]), 'text_invalid_target'),
-        (turn('【对话结束】', calls=[('send_meme', {'meme_id': 'm01'})]), 'text_invalid_body'),
+        (turn('【对话结束】', calls=[('send_meme', {'meme_id': 'm01'})]), 'text_output_guard'),
     ]:
         bridge, result, sent, seen, _, _ = scenario(monkeypatch, [bad_turn, turn('修复后的纯文字')], stage='context', setup=setup)
         assert result['replied'] and len(sent) == 1 and sent[0][0]['data']['text'] == '修复后的纯文字'

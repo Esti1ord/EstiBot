@@ -6,14 +6,18 @@ bridge can fall back to the existing ``[图片]`` behavior.
 """
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 import hashlib
+import ipaddress
+import socket
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
 
 from .media import MediaRef
+from .page_fetch import _addresses_are_public, _normalized_public_url
 
 
 @dataclass(frozen=True)
@@ -64,17 +68,34 @@ def media_ref_log_summary(ref: MediaRef, *, include_url: bool = False) -> dict[s
 
 def _same_origin(left: str, right: str) -> bool:
     try:
-        a = urlparse(left)
-        b = urlparse(right)
-    except Exception:
+        target, configured = httpx.URL(left), httpx.URL(right)
+    except (httpx.InvalidURL, ValueError):
         return False
-    return bool(a.scheme and b.scheme and a.scheme == b.scheme and a.netloc == b.netloc)
+    return (bool(target.host) and not target.userinfo
+            and (target.scheme, target.host, target.port) == (configured.scheme, configured.host, configured.port))
 
 
 def _auth_headers_for_url(url: str, *, onebot_http_url: str, access_token: str) -> dict[str, str]:
     if access_token and onebot_http_url and _same_origin(url, onebot_http_url):
         return {"Authorization": f"Bearer {access_token}"}
     return {}
+
+
+class _PinnedImageTransport(httpx.AsyncHTTPTransport):
+    def __init__(self, host: str, addresses: tuple[str, ...]):
+        super().__init__(trust_env=False)
+        self.host = host
+        self.addresses = addresses
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        for index, address in enumerate(self.addresses):
+            pinned = httpx.Request(request.method, request.url.copy_with(host=address), headers=request.headers,
+                                   stream=request.stream, extensions={**request.extensions, "sni_hostname": self.host})
+            try:
+                return await super().handle_async_request(pinned)
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if index == len(self.addresses) - 1:
+                    raise
 
 
 def _normalized_content_type(value: str) -> str:
@@ -127,7 +148,10 @@ async def fetch_onebot_image(
     if not url:
         return MediaFetchResult(ref=ref, status="skipped", error="missing_url")
 
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return _failure(ref, "unsafe_address", url=url)
     if parsed.scheme not in _ALLOWED_SCHEMES:
         return _failure(ref, "unsupported_url_scheme", url=url)
     if not parsed.netloc:
@@ -139,6 +163,19 @@ async def fetch_onebot_image(
     headers = _auth_headers_for_url(url, onebot_http_url=onebot_http_url, access_token=access_token)
 
     try:
+        if not _same_origin(url, onebot_http_url):
+            target = _normalized_public_url(url)
+            if target is None:
+                return _failure(ref, "unsafe_address", url=url)
+            url, host, port = target
+            if transport is None:
+                async with asyncio.timeout(timeout):
+                    addresses, error = await asyncio.to_thread(_addresses_are_public, host, port, socket.getaddrinfo)
+                if not addresses:
+                    return _failure(ref, error, url=url)
+                if any(ipaddress.ip_address(address).is_multicast for address in addresses):
+                    return _failure(ref, "unsafe_address", url=url)
+                transport = _PinnedImageTransport(host, addresses)
         async with httpx.AsyncClient(
             timeout=timeout,
             trust_env=False,
@@ -180,7 +217,7 @@ async def fetch_onebot_image(
                     source_host=safe_url_host(url),
                     status_code=response.status_code,
                 )
-    except httpx.TimeoutException:
+    except (TimeoutError, httpx.TimeoutException):
         return _failure(ref, "timeout", url=url)
     except httpx.HTTPError as exc:
         return _failure(ref, type(exc).__name__, url=url)

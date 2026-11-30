@@ -3,8 +3,9 @@ import asyncio
 import json
 
 import pytest
+import httpx
 
-from qq_hermes_bridge import native_chat, text_sending
+from qq_hermes_bridge import model_client, native_chat, text_sending
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_three_model_fallback import configure, GROUP
@@ -14,6 +15,21 @@ def payload(content, *, calls=None):
     return {'choices': [{'finish_reason': 'stop', 'message': {
         'content': content, **({'tool_calls': calls} if calls else {})}}],
         'usage': {'completion_tokens': 31}}
+
+
+@pytest.mark.parametrize('finish,reason', [([], 'invalid_response'), ({}, 'invalid_response'),
+                                         (None, 'invalid_response'), ('content_filter', 'content_filter')])
+def test_terminal_failures_discard_partial_text(monkeypatch, finish, reason):
+    response = payload('未完成的正文')
+    response['choices'][0]['finish_reason'] = finish
+    native = native_chat.parse_turn(response)
+    assert not native.ok and native.reason == reason and not native.message
+    assert native_chat.response_state(response) == 'invalid'
+    monkeypatch.setenv('TEST_CHAT_KEY', 'test')
+    result = model_client.run_openai_compatible_chat_completion(base_url='https://example.test/v1',
+        model='test', api_key_env='TEST_CHAT_KEY', timeout=2,
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json=response)))
+    assert not result['ok'] and result['reason'] == reason and not result['text']
 
 
 @pytest.mark.parametrize('raw', [

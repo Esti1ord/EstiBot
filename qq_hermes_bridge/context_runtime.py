@@ -383,6 +383,27 @@ def compact_context_messages(rt: Any, group_id: int, old_messages: list[dict[str
     summary = rt.summarize_context_messages(group_id, old_messages) if rt.CONTEXT_SUMMARIZE_ENABLED else "；".join(str(m.get("text") or "") for m in old_messages)
     rt._apply_context_summary(group_id, old_messages, summary, start=start, async_mode=async_mode)
 
+def forget_message(rt, group_id, recalled_id):
+    def retained(records):
+        for item in records:
+            if any(str(item.get(key) or '') == recalled_id for key in ('message_id', 'id', 'msg_id', 'message_seq', 'real_id')):
+                continue
+            rt.reply_resolution.scrub_quote(item, recalled_id)
+            yield item
+
+    recent = rt.recent_messages_for_group(group_id)
+    remaining = list(retained(recent))
+    recent.clear()
+    recent.extend(remaining)
+    rt._sync_legacy_recent_messages(group_id)
+    rt.context_summaries_for_group(group_id).clear()
+    pending = rt._context_compaction_pending_by_group.get(group_id)
+    if pending:
+        batches = [list(retained(batch)) for batch in pending]
+        pending.clear()
+        pending.extend(batch for batch in batches if batch)
+
+
 async def run_context_compaction_worker(rt: Any, group_id: int) -> None:
     try:
         while True:
@@ -390,9 +411,12 @@ async def run_context_compaction_worker(rt: Any, group_id: int) -> None:
             if not pending:
                 return
             old_messages = pending.popleft()
+            epoch = rt._reply_trace_epochs.get(group_id, 0)
             start = rt.runtime_now()
             try:
                 summary = await rt.asyncio.to_thread(rt.summarize_context_messages, group_id, old_messages) if rt.CONTEXT_SUMMARIZE_ENABLED else "；".join(str(m.get("text") or "") for m in old_messages)
+                if epoch != rt._reply_trace_epochs.get(group_id, 0):
+                    continue
                 rt._apply_context_summary(group_id, old_messages, summary, start=start, async_mode=True, persist_now=False)
                 if rt.CONTEXT_PERSIST_ENABLED:
                     await rt.save_context_cache_async()

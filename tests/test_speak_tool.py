@@ -178,6 +178,30 @@ def test_tool_uses_existing_tts_send_translation_and_archive_owner(monkeypatch, 
         assert not any(m.get('text') == SPOKEN for m in bridge.recent_messages_for_group(GROUP))
 
 
+@pytest.mark.parametrize('has_output', [False, True])
+def test_speak_admission_reports_queued_only_without_a_delivery(monkeypatch, has_output):
+    bridge, event = setup(monkeypatch)
+
+    def submit(event, args, *, epoch):
+        if has_output:
+            event['_text_output_receipt'].message_id = '901'
+        return '{"status":"queued"}'
+
+    async def complete(*args, **kwargs):
+        return turn(calls=[('speak', ARGS)])
+
+    async def send(*args):
+        pytest.fail('speak admission must not send a separate text reply')
+
+    monkeypatch.setattr(bridge, 'submit_speak_tool', submit)
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        'event': event, 'user_text': '用声音跟我打个招呼吧', 'trigger': 'at'}))
+    assert result['ok']
+    assert result.get('queued', False) is not has_output
+
+
 @pytest.mark.parametrize('name,args', [('speak', ARGS), ('draw', {'description': '猫'})])
 @pytest.mark.parametrize('required,early', [(False, False), (False, True), (True, True)])
 def test_send_tools_preserve_controller_plan_and_participation(name, args, required, early):

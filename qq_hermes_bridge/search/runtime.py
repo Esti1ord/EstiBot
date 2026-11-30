@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 from dataclasses import replace
 import time
 from typing import Callable
@@ -91,6 +92,8 @@ class SearchRuntime:
         self._stack = v2_stack
         self._subject_memory = subject_memory or policy.SearchSubjectMemory(ttl_seconds=300.0)
         self._observer = observer
+        self._subject_sources = {}
+        self._subject_lock = threading.Lock()
 
     @property
     def subject_memory(self) -> policy.SearchSubjectMemory:
@@ -99,8 +102,25 @@ class SearchRuntime:
     def resolve_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True) -> tuple[str, bool]:
         return self._subject_memory.resolve(group_key, user_key, text, model_owned=model_owned)
 
-    def remember_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True) -> bool:
-        return self._subject_memory.remember(group_key, user_key, text, model_owned=model_owned)
+    def remember_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = True, message_ids=()) -> bool:
+        with self._subject_lock:
+            memory = self._subject_memory
+            saved = memory.remember(group_key, user_key, text, model_owned=model_owned)
+            with memory._lock:
+                for stale in self._subject_sources.keys() - memory._items.keys():
+                    del self._subject_sources[stale]
+                if saved:
+                    self._subject_sources[group_key, user_key] = frozenset(map(str, message_ids))
+            return saved
+
+    def invalidate_subject(self, group_id, message_id: str | None = None):
+        memory = self._subject_memory
+        with self._subject_lock, memory._lock:
+            for key in tuple(memory._items):
+                sources = self._subject_sources.get(key)
+                if key[0] == group_id and (message_id is None or not sources or str(message_id) in sources):
+                    del memory._items[key]
+                    self._subject_sources.pop(key, None)
 
     async def search_tool(self, turn: SearchTurn, query: str, timeout: float) -> SearchOutcome:
         """Keep the model's query; try lower-priority routes only on failure/empty."""
@@ -176,7 +196,7 @@ class SearchRuntime:
                               + ("当前已读取正文未找到指定关键词，可以换词或继续阅读。" if result.match_found is False else ""))
                     excerpt = notice + "\n" + result.excerpt
                     response = SearchResponse(True, (Evidence(
-                        "网页正文摘录", url, result.excerpt, published_at=result.published_at,
+                        "网页正文摘录", result.final_url or url, result.excerpt, published_at=result.published_at,
                         page_verification=PageVerification("verified", excerpt, result.published_at),
                     ), *(Evidence("页面中的公开链接（尚未读取）", link, "") for link in result.links)))
                 else:

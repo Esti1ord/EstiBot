@@ -1,6 +1,7 @@
 """Live source acquisition, relevance verification and cover mixing for the voice worker."""
 from __future__ import annotations
 
+from concurrent.futures import Future
 from contextlib import redirect_stderr, redirect_stdout
 import hashlib
 import html
@@ -37,6 +38,8 @@ assert len(_T2S_SRC) == len(_T2S_DST)
 _T2S_TABLE = str.maketrans(_T2S_SRC, _T2S_DST)
 
 _MAX_SOURCE = 18 * 1024 * 1024
+_SOURCE_WORK = threading.Lock()
+_SOURCE_CONTEXT = threading.local()
 _MIN_TRACK_SECONDS = 50.0
 _MAX_TRACK_SECONDS = 420.0
 _UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -380,11 +383,18 @@ def _long_enough(data: bytes, *, expected_seconds: float | None = None) -> bool:
     return True
 
 
+def _source_timeout(limit: float) -> float:
+    remaining = getattr(_SOURCE_CONTEXT, 'deadline', math.inf) - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError('voice:timeout')
+    return min(limit, remaining)
+
+
 def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
     opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler())
     opener.addheaders = [('Referer', 'https://music.163.com/'), ('User-Agent', _UA)]
     form = parse.urlencode(dict(s=parsed['raw'], type=1, limit=10)).encode()
-    with opener.open('https://music.163.com/api/search/get/web', form, timeout=5) as response:
+    with opener.open('https://music.163.com/api/search/get/web', form, timeout=_source_timeout(5)) as response:
         songs = (json.loads(response.read(512 * 1024)).get('result') or {}).get('songs') or []
     ranked = []
     for song in songs[:10]:
@@ -404,9 +414,9 @@ def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
 def _netease_fetch_item(song: dict) -> tuple[bytes, str] | None:
     sid = int(song['id'])
     opener = song['_opener']
-    deadline = time.monotonic() + 12.0
+    deadline = time.monotonic() + _source_timeout(12)
     buf = bytearray()
-    with opener.open(f'https://music.163.com/song/media/outer/url?id={sid}.mp3', timeout=6) as response:
+    with opener.open(f'https://music.163.com/song/media/outer/url?id={sid}.mp3', timeout=_source_timeout(6)) as response:
         ctype = response.headers.get('Content-Type', '')
         size = int(response.headers.get('Content-Length') or 0)
         if 'text/' in ctype or size > _MAX_SOURCE:
@@ -434,7 +444,7 @@ def _bili_opener() -> request.OpenerDirector:
             jar = http.cookiejar.CookieJar()
             opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler(), request.HTTPCookieProcessor(jar))
             opener.addheaders = [('User-Agent', _UA), ('Referer', 'https://search.bilibili.com/')]
-            with opener.open('https://www.bilibili.com/', timeout=5) as resp:
+            with opener.open('https://www.bilibili.com/', timeout=_source_timeout(5)) as resp:
                 resp.read(4096)
             _BILI_JAR, _BILI_READY_AT = jar, now
         opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler(), request.HTTPCookieProcessor(_BILI_JAR))
@@ -449,7 +459,7 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
     keywords = [f"{parsed['raw']} 无损 纯享", f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
     for keyword in keywords:
         qs = parse.urlencode({'search_type': 'video', 'keyword': keyword, 'page': 1})
-        with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=5) as resp:
+        with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=_source_timeout(5)) as resp:
             payload = json.loads(resp.read(768 * 1024))
         items = (payload.get('data') or {}).get('result') or []
         for item in items[:16]:
@@ -480,6 +490,7 @@ def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 
     from yt_dlp import YoutubeDL
 
     def check_size(progress):
+        _source_timeout(timeout)
         if progress.get('downloaded_bytes', 0) > _MAX_SOURCE:
             raise ValueError('voice:size')
         if (progress.get('elapsed') or 0) > timeout * 2.2:
@@ -488,7 +499,7 @@ def _ytdlp_download_url(url: str, track_key: str, *, proxy: str, timeout: int = 
     logger = logging.Logger('song-download', logging.CRITICAL + 1)
     with tempfile.TemporaryDirectory() as directory:
         options = dict(
-            proxy=proxy, socket_timeout=timeout, quiet=True, no_warnings=True,
+            proxy=proxy, socket_timeout=_source_timeout(timeout), quiet=True, no_warnings=True,
             noplaylist=True, playlist_items='1', logger=logger, ignoreerrors=False,
             retries=2, fragment_retries=2, extractor_retries=1, noprogress=True,
             fixup='never', cachedir=False, format='bestaudio[filesize<18M]/bestaudio',
@@ -510,7 +521,7 @@ def _soundcloud_candidates(parsed: dict, proxy: str):
     from yt_dlp import YoutubeDL
 
     logger = logging.Logger('song-sc-search', logging.CRITICAL + 1)
-    options = dict(proxy=proxy, socket_timeout=8, quiet=True, no_warnings=True, noplaylist=True,
+    options = dict(proxy=proxy, socket_timeout=_source_timeout(8), quiet=True, no_warnings=True, noplaylist=True,
                    extract_flat='in_playlist', logger=logger, ignoreerrors=True, retries=0, cachedir=False)
     with YoutubeDL(options) as downloader:
         info = downloader.extract_info(f"scsearch6:{parsed['raw']}", download=False) or {}
@@ -537,87 +548,110 @@ def _soundcloud_candidates(parsed: dict, proxy: str):
             raw_id = str(entry.get('id') or '')
             track_id = raw_id if re.fullmatch(r'[0-9]{1,20}', raw_id) else _key(raw_url)[:12]
             fetched = _ytdlp_download_url(raw_url, f'sc:{track_id}', proxy=proxy, timeout=9)
-            if fetched:
-                yield fetched
         except Exception:
-            continue
+            fetched = None
+        yield fetched
 
 
-def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2):
+def _source_call(deadline, operation, *args, **kwargs):
+    result = Future()
+
+    def run():
+        _SOURCE_CONTEXT.deadline = deadline
+        try:
+            value = operation(*args, **kwargs)
+        except BaseException as error:
+            _SOURCE_WORK.release()
+            result.set_exception(error)
+        else:
+            _SOURCE_WORK.release()
+            result.set_result(value)
+
+    with open(os.devnull, 'w', encoding='utf-8') as sink:
+        if deadline <= time.monotonic() or not _SOURCE_WORK.acquire(blocking=False):
+            raise TimeoutError('voice:timeout')
+        with redirect_stdout(sink), redirect_stderr(sink):
+            try:
+                threading.Thread(target=run, daemon=True).start()
+            except BaseException:
+                _SOURCE_WORK.release()
+                raise
+            return result.result(timeout=max(0, deadline - time.monotonic()))
+
+
+def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2,
+                         deadline_s: float = 30.0, max_attempts: int = 4):
     parsed = _parse_query(query)
     if not parsed['core_title'] and not parsed['tokens']:
         raise ValueError('voice:not_found')
-    yielded = 0
+    deadline = time.monotonic() + max(0.0, min(30.0, deadline_s))
+    attempts = max(0, min(4, max_attempts))
     seen_tracks: set[str] = set()
     deferred: list[tuple[int, str, dict]] = []
 
-    with open(os.devnull, 'w', encoding='utf-8') as sink, redirect_stdout(sink), redirect_stderr(sink):
-        try:
-            for sc, item in _bili_search(parsed):
-                if sc >= 95:
-                    try:
-                        url = f"https://www.bilibili.com/video/{item['bvid']}"
-                        fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
-                        if fetched and fetched[1] not in seen_tracks:
-                            seen_tracks.add(fetched[1])
-                            yield fetched
-                            yielded += 1
-                            if yielded >= max_candidates:
-                                return
-                    except Exception:
-                        continue
-                else:
-                    deferred.append((sc, 'bili', item))
-        except Exception:
-            pass
+    def available():
+        return attempts > 0 and len(seen_tracks) < max_candidates and time.monotonic() < deadline
 
+    def fetch(operation, *args, **kwargs):
+        nonlocal attempts
+        attempts -= 1
         try:
-            for sc, song in _netease_search(parsed):
-                if sc >= 95:
-                    try:
-                        fetched = _netease_fetch_item(song)
-                        if fetched and fetched[1] not in seen_tracks:
-                            seen_tracks.add(fetched[1])
-                            yield fetched
-                            yielded += 1
-                            if yielded >= max_candidates:
-                                return
-                    except Exception:
-                        continue
-                else:
-                    deferred.append((sc, 'netease', song))
+            result = _source_call(deadline, operation, *args, **kwargs)
         except Exception:
-            pass
+            return None
+        if result and result[1] not in seen_tracks and time.monotonic() < deadline:
+            seen_tracks.add(result[1])
+            return result
+        return None
 
-        deferred.sort(key=lambda row: row[0], reverse=True)
-        for _, kind, item in deferred:
+    def fetch_item(kind, item):
+        if kind == 'netease':
+            return fetch(_netease_fetch_item, item)
+        bvid = item['bvid']
+        return fetch(_ytdlp_download_url, f'https://www.bilibili.com/video/{bvid}',
+                     f'bili:{bvid}', proxy='', timeout=8)
+
+    for kind, search in (('bili', _bili_search), ('netease', _netease_search)):
+        if not available():
+            break
+        try:
+            ranked = _source_call(deadline, search, parsed)
+        except Exception:
+            continue
+        for score, item in ranked:
+            if not available():
+                break
+            if score < 95:
+                deferred.append((score, kind, item))
+            elif fetched := fetch_item(kind, item):
+                yield fetched
+
+    for _, kind, item in sorted(deferred, key=lambda row: row[0], reverse=True):
+        if not available():
+            break
+        if fetched := fetch_item(kind, item):
+            yield fetched
+
+    if available():
+        candidates = iter(_soundcloud_candidates(parsed, proxy))
+        exhausted = object()
+
+        def next_candidate():
+            return next(candidates, exhausted)
+
+        while available():
+            attempts -= 1
             try:
-                if kind == 'netease':
-                    fetched = _netease_fetch_item(item)
-                else:
-                    url = f"https://www.bilibili.com/video/{item['bvid']}"
-                    fetched = _ytdlp_download_url(url, f"bili:{item['bvid']}", proxy='', timeout=8)
-                if fetched and fetched[1] not in seen_tracks:
-                    seen_tracks.add(fetched[1])
-                    yield fetched
-                    yielded += 1
-                    if yielded >= max_candidates:
-                        return
+                result = _source_call(deadline, next_candidate)
             except Exception:
-                continue
+                break
+            if result is exhausted:
+                break
+            if result and result[1] not in seen_tracks and time.monotonic() < deadline:
+                seen_tracks.add(result[1])
+                yield result
 
-        try:
-            for fetched in _soundcloud_candidates(parsed, proxy):
-                if fetched[1] not in seen_tracks:
-                    seen_tracks.add(fetched[1])
-                    yield fetched
-                    yielded += 1
-                    if yielded >= max_candidates:
-                        return
-        except Exception:
-            pass
-
-    if not yielded:
+    if not seen_tracks:
         raise ValueError('voice:not_found')
 
 

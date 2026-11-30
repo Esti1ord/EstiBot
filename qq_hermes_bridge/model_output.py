@@ -166,7 +166,7 @@ _TEASING_RE = re.compile(
     re.IGNORECASE,
 )
 _VISIBLE_OUTPUT_CONTRACT_RE = re.compile(
-    r"(?:我(?:将|会|选择)|当前(?:应当|需要))?(?:保持|选择)沉默|"
+    r"(?:我(?:将|会|选择)|当前(?:应当|需要))(?:保持|选择)沉默|^(?:保持|选择)沉默[。！!]?\Z|"
     r"只输出(?:空字符串|\s*<silent>\s*)|(?:输出|返回)\s*<silent>",
     re.IGNORECASE,
 )

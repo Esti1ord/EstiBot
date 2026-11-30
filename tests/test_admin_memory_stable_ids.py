@@ -1,6 +1,31 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 from qq_hermes_bridge import admin_memory
+
+
+def test_admin_and_model_mutations_preserve_each_other(tmp_path):
+    def save(index):
+        if index % 2:
+            admin_memory.add_manual_entry(123, entry_type='memory', text=f'note {index}', weight=1, group_config_dir=tmp_path)
+        else:
+            assert json.loads(admin_memory.save_group_note(123, f'note {index}', group_config_dir=tmp_path))['status'] == 'saved'
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(save, range(30)))
+    entries = admin_memory.list_memory_entries(123, group_config_dir=tmp_path)['entries']
+    assert {entry['preview'] for entry in entries} == {f'note {index}' for index in range(30)}
+
+
+@pytest.mark.parametrize('content', [b'{broken', b'[]', b'{"manual_entries":{}}', b'\xff'])
+def test_corrupt_store_is_not_overwritten(tmp_path, content):
+    path = tmp_path / '123' / 'manual_memory.json'
+    path.parent.mkdir()
+    path.write_bytes(content)
+    result = json.loads(admin_memory.save_group_note(123, 'new note', group_config_dir=tmp_path))
+    assert result == {'status': 'error', 'reason': 'storage_failed'}
+    assert path.read_bytes() == content
 
 
 def test_group_notes_deduplicate_without_rewriting(tmp_path):

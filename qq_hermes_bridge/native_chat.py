@@ -41,6 +41,9 @@ def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
     if type(choices) is not list or not choices or type(choices[0]) is not dict:
         return Turn(False, reason="invalid_response")
     first = choices[0]
+    failure = model_client.terminal_failure(first)
+    if failure == "invalid_response":
+        return Turn(False, reason=failure)
     raw = first.get("message")
     if type(raw) is not dict:
         return Turn(False, reason="invalid_response")
@@ -87,6 +90,8 @@ def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
                    "completion_tokens": count,
                    "usage_reported": type(usage) is dict and type(usage.get("completion_tokens")) is int and usage["completion_tokens"] >= 0}
     diagnostics.update(model_usage.normalize_usage(payload))
+    if failure:
+        return Turn(False, reason=failure, output_tokens=count, diagnostics=diagnostics)
     if content.strip() and not copied:
         reviewed = reply_output.review_reply_format(content)
         if not reviewed.text and 'tool_call_tail' in reviewed.issues:

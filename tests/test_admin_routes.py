@@ -33,6 +33,18 @@ class FakeTask:
         return self._done
 
 
+@pytest.mark.parametrize("header", ["X-Forwarded-For", "Forwarded", "X-Real-IP"])
+def test_proxied_loopback_admin_requires_valid_token(monkeypatch, header):
+    bridge = load_bridge_module()
+    headers = {header: ""}
+    monkeypatch.setattr(bridge, "BRIDGE_INBOUND_TOKEN", "")
+    assert not bridge.admin_request_is_allowed(FakeRequest(headers=headers))
+    monkeypatch.setattr(bridge, "BRIDGE_INBOUND_TOKEN", "invented")
+    assert not bridge.admin_request_is_allowed(FakeRequest(headers=headers))
+    assert not bridge.admin_request_is_allowed(FakeRequest(headers={**headers, "Authorization": "Bearer wrong"}))
+    assert bridge.admin_request_is_allowed(FakeRequest(headers={**headers, "Authorization": "Bearer invented"}))
+
+
 def test_admin_model_usage_has_existing_access_control_and_validates_window(monkeypatch):
     bridge = load_bridge_module()
     expected = {"calls": 3, "cache_hit_ratio": .8}
@@ -613,6 +625,26 @@ def configure_memory_admin_bridge(bridge, tmp_path, group_id=975688631):
     bridge.TARGET_GROUP_ID = group_id
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.GROUP_CONFIG_DIR = tmp_path
+
+
+def test_admin_memory_endpoints_reject_disabled_groups(monkeypatch, tmp_path):
+    bridge = load_bridge_module()
+    group_id = bridge.telegram_adapter.tg_chat_to_group_id(-123)
+    configure_memory_admin_bridge(bridge, tmp_path, group_id)
+    monkeypatch.setattr(bridge, "TELEGRAM_ENABLED", False)
+    monkeypatch.setattr(bridge.TELEGRAM_RUNTIME, "enabled", False)
+    request = FakeRequest()
+    for operation in (
+        bridge.admin_memory_list(request),
+        bridge.admin_memory_add(request, bridge.AdminMemoryAddRequest(group_id=group_id, entry_type="memory", text="note")),
+        bridge.admin_memory_delete(request, bridge.AdminMemoryDeleteRequest(group_id=group_id, entry_id="manual:note")),
+        bridge.admin_memory_strengthen(request, bridge.AdminMemoryStrengthenRequest(group_id=group_id, entry_id="manual:note")),
+    ):
+        with pytest.raises(HTTPException) as denied:
+            asyncio.run(operation)
+        assert denied.value.status_code == 403
+        assert denied.value.detail == "group_not_allowed"
+    assert not list(tmp_path.iterdir())
 
 
 def test_admin_memory_add_disable_delete_and_strengthen(tmp_path):

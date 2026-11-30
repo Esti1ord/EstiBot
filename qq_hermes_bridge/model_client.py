@@ -37,6 +37,13 @@ def safe_prompt_text(text: str | None) -> str:
     return str(text or "").replace("\x00", "")
 
 
+def terminal_failure(choice: dict) -> str:
+    finish = choice.get("finish_reason", "")
+    if not isinstance(finish, str):
+        return "invalid_response"
+    return "content_filter" if finish == "content_filter" else ""
+
+
 def apply_text_thinking_override(body: dict[str, Any], *, base_url: str = "") -> None:
     """Disable thinking using the configured endpoint's supported wire format."""
     glm_effort = os.getenv('GLM_REASONING_EFFORT', '').strip().lower()
@@ -234,8 +241,10 @@ class OpenAICompatibleTextClient:
             payload = response.json()
         except ValueError:
             return {"ok": False, "text": "", "reason": "invalid_json"}
-        text = openai_compat.extract_chat_text(payload)
-        result = {"ok": bool(text), "text": text, "reason": "" if text else "malformed_response"}
+        choices = payload.get("choices") if isinstance(payload, dict) else None
+        failure = terminal_failure(choices[0]) if isinstance(choices, list) and choices and isinstance(choices[0], dict) else "malformed_response"
+        text = "" if failure else openai_compat.extract_chat_text(payload)
+        result = {"ok": bool(text), "text": text, "reason": failure or ("" if text else "malformed_response")}
         usage = model_usage.normalize_usage(payload)
         if usage:
             result["usage"] = usage

@@ -14,6 +14,21 @@ Observer = Callable[[str, dict[str, object]], None]
 Operation = Callable[[], Awaitable[T]]
 
 
+async def _run_admitted(operation: Operation[T], *slots: asyncio.Semaphore) -> T:
+    async def run() -> T:
+        return await operation()
+
+    def finished(task: asyncio.Task[T]) -> None:
+        for slot in slots:
+            slot.release()
+        if not task.cancelled():
+            task.exception()
+
+    task = asyncio.create_task(run())
+    task.add_done_callback(finished)
+    return await asyncio.shield(task)
+
+
 @dataclass(frozen=True)
 class OCRSchedulerConfig:
     fetch_limit: int = 4
@@ -144,10 +159,8 @@ class OCRScheduler:
             self._observe("fetch", normalized_route, "stale", queue_wait_ms)
             return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
         self._observe("fetch", normalized_route, "admitted", queue_wait_ms)
-        try:
-            return OCRStageResult(status="admitted", value=await operation(), queue_wait_ms=queue_wait_ms)
-        finally:
-            self._fetch_slots.release()
+        value = await _run_admitted(operation, self._fetch_slots)
+        return OCRStageResult(status="admitted", value=value, queue_wait_ms=queue_wait_ms)
 
     async def run_preprocess(
         self,
@@ -169,7 +182,6 @@ class OCRScheduler:
                 queue_wait_ms = self._elapsed_ms(started)
                 self._observe("preprocess", normalized_route, "stale", queue_wait_ms)
                 return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
-        preprocess_acquired = False
         try:
             preprocess_acquired = await self._acquire(
                 self._preprocess_slots,
@@ -177,17 +189,20 @@ class OCRScheduler:
                 enqueued_at,
                 queue_started_at=started,
             )
-            queue_wait_ms = self._elapsed_ms(started)
-            if not preprocess_acquired:
-                self._observe("preprocess", normalized_route, "stale", queue_wait_ms)
-                return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
-            self._observe("preprocess", normalized_route, "admitted", queue_wait_ms)
-            return OCRStageResult(status="admitted", value=await operation(), queue_wait_ms=queue_wait_ms)
-        finally:
-            if preprocess_acquired:
-                self._preprocess_slots.release()
+        except BaseException:
             if background_acquired:
                 self._background_preprocess_slots.release()
+            raise
+        queue_wait_ms = self._elapsed_ms(started)
+        if not preprocess_acquired:
+            if background_acquired:
+                self._background_preprocess_slots.release()
+            self._observe("preprocess", normalized_route, "stale", queue_wait_ms)
+            return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
+        self._observe("preprocess", normalized_route, "admitted", queue_wait_ms)
+        slots = (self._preprocess_slots, self._background_preprocess_slots) if background_acquired else (self._preprocess_slots,)
+        value = await _run_admitted(operation, *slots)
+        return OCRStageResult(status="admitted", value=value, queue_wait_ms=queue_wait_ms)
 
     async def run_provider(
         self,
@@ -209,7 +224,6 @@ class OCRScheduler:
                 queue_wait_ms = self._elapsed_ms(started)
                 self._observe("provider", normalized_route, "stale", queue_wait_ms)
                 return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
-        provider_acquired = False
         try:
             provider_acquired = await self._acquire(
                 self._provider_slots,
@@ -217,17 +231,20 @@ class OCRScheduler:
                 enqueued_at,
                 queue_started_at=started,
             )
-            queue_wait_ms = self._elapsed_ms(started)
-            if not provider_acquired:
-                self._observe("provider", normalized_route, "stale", queue_wait_ms)
-                return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
-            self._observe("provider", normalized_route, "admitted", queue_wait_ms)
-            return OCRStageResult(status="admitted", value=await operation(), queue_wait_ms=queue_wait_ms)
-        finally:
-            if provider_acquired:
-                self._provider_slots.release()
+        except BaseException:
             if background_acquired:
                 self._background_provider_slots.release()
+            raise
+        queue_wait_ms = self._elapsed_ms(started)
+        if not provider_acquired:
+            if background_acquired:
+                self._background_provider_slots.release()
+            self._observe("provider", normalized_route, "stale", queue_wait_ms)
+            return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
+        self._observe("provider", normalized_route, "admitted", queue_wait_ms)
+        slots = (self._provider_slots, self._background_provider_slots) if background_acquired else (self._provider_slots,)
+        value = await _run_admitted(operation, *slots)
+        return OCRStageResult(status="admitted", value=value, queue_wait_ms=queue_wait_ms)
 
     async def _acquire(
         self,
@@ -246,7 +263,8 @@ class OCRScheduler:
         if remaining is None or remaining <= 0:
             return False
         try:
-            await asyncio.wait_for(semaphore.acquire(), timeout=remaining)
+            async with asyncio.timeout(remaining):
+                await semaphore.acquire()
         except TimeoutError:
             return False
         return True

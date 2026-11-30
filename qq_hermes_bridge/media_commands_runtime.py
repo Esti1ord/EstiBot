@@ -333,6 +333,8 @@ async def execute_draw_request(rt: Any, job: draw_command.Request) -> None:
         except rt.image_generation.GenerationError as error:
             await rt.draw_request_failed(job, str(error), stage=error.stage)
             return
+        if not rt.draw_request_available(job):
+            return
         if job.quota is not None:
             job.quota_day = job.quota.day
             try:
@@ -817,6 +819,7 @@ async def build_stat_command_reply(rt: Any, group_id: int, event: dict[str, Any]
         proactive_threshold=rt.atmosphere_threshold(group_id))
 
 async def execute_command_action(rt: Any, group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
+    epoch = rt._reply_trace_epochs.get(group_id, 0)
     if command_action.get("command") in {"daily", "sticker"}:
         return await rt.submit_fun_command(event)
     if command_action.get("command") == "draw":
@@ -828,16 +831,14 @@ async def execute_command_action(rt: Any, group_id: int | None, event: dict[str,
     reply = (await rt.build_stat_command_reply(group_id, event) if command_action.get("command") == "stat"
              else command_action["reply"])
     rt.trace_reply_event(event, "command", command=command_action.get("command"), reply=reply)
-    result = await rt.send_immediate_reply(
-        group_id,
-        reply,
-        event,
-        command_action["trigger"],
-        command_action["log_type"],
-        remember_context=bool(command_action.get("remember_context")),
-        **command_action.get("extra", {}),
-    )
     command = str(command_action.get("command") or command_action.get("trigger") or "")
+    extra = dict(command_action.get("extra", {}))
+    if command in {"stat", "jrrp"}:
+        extra["_command_epoch"] = epoch
+    result = await rt.send_immediate_reply(
+        group_id, reply, event, command_action["trigger"], command_action["log_type"],
+        remember_context=bool(command_action.get("remember_context")), **extra,
+    )
     rt.increment_runtime_counter("commands_total")
     if result.get("ok"):
         rt.increment_runtime_counter("command_success")

@@ -23,8 +23,8 @@ def setup(tmp_path, dispatch, *, now=None):
     return scheduler, records
 
 
-@pytest.mark.parametrize('hour,minute,expected', [(9,29,False),(9,30,True),(9,31,False),
-    (10,30,True),(11,30,True),(12,30,True),(20,30,True),(23,30,True),(23,31,False),(0,30,False)])
+@pytest.mark.parametrize('hour,minute,expected', [(9,29,False),(9,30,True),(9,31,True),(9,35,False),
+    (10,30,True),(11,30,True),(12,30,True),(20,30,True),(23,30,True),(23,31,True),(0,30,False)])
 def test_full_day_slots_and_timezone(tmp_path, hour, minute, expected):
     scheduler,_ = setup(tmp_path,None)
     job, = ss.load_jobs(scheduler.config)
@@ -83,8 +83,8 @@ def test_failed_or_uncertain_occurrence_is_not_resent(tmp_path,outcome):
     assert calls==[1] and scheduler.inflight==0
 
 
-def test_no_catchup_and_live_disable_or_edit(tmp_path):
-    current=[datetime(2026,11,23,9,31,tzinfo=ZONE)]
+def test_no_catchup_after_grace_and_live_disable_or_edit(tmp_path):
+    current=[datetime(2026,11,23,9,35,tzinfo=ZONE)]
     calls=[]
     async def dispatch(job,slot,valid):
         assert valid()
@@ -204,6 +204,32 @@ def test_slow_first_group_does_not_drop_second_due_group(tmp_path):
     assert calls==[101,202]
 
 
+def test_operator_tick_recovers_missed_slots_once(tmp_path):
+    current = [datetime(2026, 11, 23, 9, 0, 45, tzinfo=ZONE)]
+    calls = []
+
+    async def dispatch(job, slot, valid):
+        assert valid()
+        calls.append(slot.minute)
+        if slot.minute == 0:
+            current[0] += timedelta(seconds=75)
+        return 'sent'
+
+    scheduler, _ = setup(tmp_path, dispatch, now=lambda: current[0])
+    data = json.loads(scheduler.config.read_text())
+    data['jobs'][0]['times'] = ['08:55', '09:00', '09:01', '09:02']
+    scheduler.config.write_text(json.dumps(data))
+
+    async def run():
+        await scheduler.tick()
+        assert calls == [0]
+        await scheduler.tick()
+        await scheduler.tick()
+
+    asyncio.run(run())
+    assert calls == [0, 1, 2]
+
+
 def test_cold_group_checks_only_last_annotation():
     previous = {'annotation': '操作员配置的定时提醒'}
     assert not ss.should_skip_cold_group([])
@@ -282,18 +308,42 @@ def test_configured_secret_rejected(tmp_path, monkeypatch):
     assert not scheduler.list_reminders(101)
 
 
-def test_invalid_operator_schedule_does_not_block_reminders(tmp_path):
+@pytest.mark.parametrize('invalid_timezone', [False, True])
+def test_invalid_operator_schedule_does_not_block_reminders(tmp_path, invalid_timezone):
     calls, records = [], []
     async def send(reminder, slot, valid):
         calls.append(reminder.id)
         return 'sent'
     scheduler = user_scheduler(tmp_path, send)
     scheduler.record = records.append
-    scheduler.config.write_text('{')
+    scheduler.config.write_text(json.dumps({'jobs': [{'id': 'bad-zone', 'group_id': 101,
+        'times': ['09:35'], 'instruction': 'test', 'timezone': 'Invalid/Operator_Zone'}]}) if invalid_timezone else '{')
     reminder = create(scheduler)['reminder']
     asyncio.run(scheduler.tick(scheduler.now() + timedelta(minutes=5)))
     assert calls == [reminder['id']]
     assert {'type': 'scheduled_speech', 'status': 'invalid_schedule'} in records
+
+
+def test_reminder_availability_rechecks_creator_permission(tmp_path):
+    permitted = {(101, 42), (202, 42)}
+    delivered = []
+
+    async def send(reminder, slot, available):
+        assert available()
+        if reminder.group_id == 101:
+            permitted.remove((101, 42))
+        if not available():
+            return 'skipped'
+        delivered.append(reminder.group_id)
+        return 'sent'
+
+    existing = user_scheduler(tmp_path)
+    scheduler = ss.Scheduler(existing.config, existing.ledger.path, now=existing.now, remind_send=send,
+                             user_permitted=lambda group, creator: (group, creator) in permitted)
+    assert create(scheduler, 101)['status'] == 'created'
+    assert create(scheduler, 202)['status'] == 'created'
+    asyncio.run(scheduler.tick(scheduler.now() + timedelta(minutes=5)))
+    assert delivered == [202]
 
 
 @pytest.mark.parametrize('status', ['sent', 'skipped', 'delivery_unknown'])

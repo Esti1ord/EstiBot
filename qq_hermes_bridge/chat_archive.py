@@ -30,6 +30,8 @@ MAX_SHARED_BYTES = 1_300_000
 MAX_DETAIL_CHARS = 1_000_000
 MAX_DETAIL_BYTES = 8_000_000
 _PATH_TYPE = type(Path())
+_GROUP_LOCKS = {}
+_GROUP_LOCKS_GUARD = threading.Lock()
 _SEGMENT_TYPE_RE = re.compile(r"^[A-Za-z0-9_:-]{1,24}$")
 _CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _CQ_RE = re.compile(r"\[CQ:([A-Za-z0-9_:-]{1,24})(?:,[^\]]*)?\]")
@@ -89,6 +91,11 @@ class AppendState:
     size: int
     device: int
     inode: int
+
+
+def group_archive_lock(directory: Path):
+    with _GROUP_LOCKS_GUARD:
+        return _GROUP_LOCKS.setdefault(directory.absolute(), threading.Lock())
 
 
 def config_from_values(enabled: object, archive_format: object, root: object, max_text_chars: object) -> ArchiveConfig:
@@ -1005,7 +1012,7 @@ class ChatArchive:
                 self.store_shared(record, text, complete)
         return status
 
-    def store_details(self, record: ArchiveRecord, message: object, *, canonical_text: bool = False) -> ArchiveStatus:
+    def store_details(self, record: ArchiveRecord, message: object, *, canonical_text: bool = False, preserve_outer: bool = False) -> ArchiveStatus:
         if not self.config.enabled or "jsonl" not in self.config.formats:
             return "disabled"
         try:
@@ -1013,15 +1020,21 @@ class ChatArchive:
             if canonical_text:
                 # Keep mention/segment metadata without masking the annotated row.
                 value["text"] = ""
-            raw = (json.dumps(value, ensure_ascii=False, separators=(",", ":"))+"\n").encode()
-            if len(raw) > MAX_DETAIL_BYTES:
-                self.detail_errors += 1
-                return "invalid"
             directory = self.config.root / str(record.group_id) / record.month
-            with self._lock:
+            with self._lock, group_archive_lock(directory.parent):
                 for path in (self.config.root, directory.parent, directory):
                     _validate_parent(path)
-                _append_one(directory / (record.day + ".details"), raw)
+                path = directory / (record.day + ".details")
+                if preserve_outer:
+                    for prior in _private_rows(path, budget=[MAX_READ_SCAN_BYTES], line_bytes=MAX_DETAIL_BYTES):
+                        if prior.get('parent') == value['parent']:
+                            value['reply_to'] = prior['reply_to'] or value['reply_to']
+                            value['mentions'] = list(dict.fromkeys(prior['mentions'] + value['mentions']))
+                raw = (json.dumps(value, ensure_ascii=False, separators=(",", ":"))+"\n").encode()
+                if len(raw) > MAX_DETAIL_BYTES:
+                    self.detail_errors += 1
+                    return "invalid"
+                _append_one(path, raw)
             return "stored"
         except Exception:
             self.detail_errors += 1
@@ -1047,10 +1060,10 @@ class ChatArchive:
         signature = hashlib.sha256(raw).hexdigest()
         key = parent.group_id, parent.message_id
         try:
-            with self._lock:
+            directory = self.config.root / str(parent.group_id) / parent.month
+            with self._lock, group_archive_lock(directory.parent):
                 if self._shared_written.get(key) == signature:
                     return "skipped"
-                directory = self.config.root / str(parent.group_id) / parent.month
                 for path in (self.config.root, directory.parent, directory):
                     _validate_parent(path)
                 _append_one(directory / (parent.day + ".shared"), raw)
@@ -1083,7 +1096,7 @@ class ChatArchive:
                 if parent is not None:
                     status = self.store_shared(parent, text, complete)
                     if status in {"stored", "skipped"} and message is not None:
-                        self.store_details(parent, message)
+                        self.store_details(parent, message, preserve_outer=True)
                     return status
             return "skipped"
         except Exception:
@@ -1096,7 +1109,7 @@ class ChatArchive:
             return "invalid"
         try:
             directory = self.config.root / str(group_id)
-            with self._lock:
+            with self._lock, group_archive_lock(directory):
                 _validate_parent(directory)
                 _append_one(directory / "shared-recalled.jsonl", (json.dumps({"message_id": message_id})+"\n").encode())
             return "stored"
@@ -1181,7 +1194,7 @@ class ChatArchive:
                 outputs.append((f"{record.day}.txt", render_txt(record)))
             if not outputs:
                 return "invalid"
-            with self._lock:
+            with self._lock, group_archive_lock(root / str(record.group_id)):
                 _ensure_private_dir(root, root.parent)
                 group_dir = root / str(record.group_id)
                 _ensure_private_dir(group_dir, root)

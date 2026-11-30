@@ -21,6 +21,21 @@ def store(tmp_path, **kwargs):
                              secrets=("synthetic-secret-credential",))
 
 
+def test_trace_redacts_nested_keys_and_values_before_truncating(tmp_path):
+    traces = store(tmp_path)
+    key_prefix = "field " + "." * 56
+    value_prefix = "." * 99990
+    assert traces.write(1, IDENT, "received", {
+        "nested": {key_prefix + "synthetic-secret-credential": "密码：hiddenPass123"},
+        "code": "验证码=936127 口令:otherHiddenCode",
+        "long": value_prefix + "密码：boundarySecret",
+    })
+    data = traces.read(1, IDENT)["events"][0]["data"]
+    assert data["nested"] == {key_prefix + "[REDACTED]": "[REDACTED]"}
+    assert data["code"] == "[REDACTED] [REDACTED]"
+    assert data["long"] == value_prefix + "[REDACTED]"
+
+
 def test_storage_redacts_secrets_reasoning_and_groups(tmp_path):
     traces = store(tmp_path)
     assert traces.write(1, IDENT, "received", {"text": "hello synthetic-secret-credential",
@@ -125,6 +140,7 @@ def test_empty_recovery_respects_token_budget():
     (turn(calls=[("finish_turn", silent())]), "direct_model_silent"), (empty(), "failed")])
 def test_full_runtime_trace_and_recovery_fallback(monkeypatch, tmp_path, last, expected):
     bridge = configure_native(monkeypatch)
+    monkeypatch.setenv("NATIVE_TEST_KEY", "invented")
     traces = store(tmp_path)
     monkeypatch.setattr(bridge, "REPLY_TRACE_STORE", traces)
     config = {"model": "first", "provider": "custom", "base_url": "https://api.deepseek.com/v1", "api_key_env": "NATIVE_TEST_KEY"}
@@ -296,6 +312,7 @@ def test_provider_error_is_available_only_to_redacted_local_trace(monkeypatch, t
 
 def test_last_round_empty_still_uses_fallback(monkeypatch):
     bridge = configure_native(monkeypatch)
+    monkeypatch.setenv("NATIVE_TEST_KEY", "invented")
     monkeypatch.setattr(bridge, "DIRECT_AGENT_MAX_ROUNDS", 2)
     config = {"model": "first", "provider": "custom", "base_url": "https://api.deepseek.com/v1", "api_key_env": "NATIVE_TEST_KEY"}
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: config)

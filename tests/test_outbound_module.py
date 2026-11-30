@@ -15,6 +15,34 @@ def test_send_group_msg_succeeded_rejects_errors_bad_status_and_retcode():
     assert not outbound.send_group_msg_succeeded(None)
 
 
+@pytest.mark.parametrize("data", [
+    {}, {"status_code": 200}, {"status_code": 502, "text": "Bad Gateway"},
+    {"status_code": "200", "status": "ok"}, {"status_code": 200.0, "status": "ok"},
+    {"status_code": None, "retcode": 0}, {"status_code": 300, "data": {}},
+])
+def test_send_success_requires_valid_http_status_and_protocol_evidence(data):
+    assert not outbound.send_group_msg_succeeded(data)
+
+
+@pytest.mark.parametrize("data", [
+    {"status": "ok"}, {"retcode": 0}, {"status_code": 299, "data": {"message_id": 1}},
+])
+def test_send_success_accepts_each_kind_of_protocol_evidence(data):
+    assert outbound.send_group_msg_succeeded(data)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("status_code", [400, 502, 503, 504])
+@pytest.mark.parametrize("body", [{"data": {}}, {"status": "failed", "retcode": 100}])
+async def test_send_preserves_http_failure_even_with_a_json_body(status_code, body):
+    result = await outbound.send_group_msg(
+        123, "hello", onebot_http_url="http://onebot.local",
+        transport=httpx.MockTransport(lambda request: httpx.Response(status_code, json=body)),
+    )
+    assert result == {**body, "status_code": status_code}
+    assert not outbound.send_group_msg_succeeded(result)
+    assert outbound.definitely_rejected(result) == (status_code == 400 and "retcode" in body)
+
 
 
 def test_cq_reply_helpers_escape_parameters_and_wrap_message():

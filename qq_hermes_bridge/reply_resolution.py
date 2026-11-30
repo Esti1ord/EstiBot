@@ -9,6 +9,25 @@ from typing import Any, Awaitable, Callable
 from . import message_content, onebot
 
 
+def scrub_quote(record: dict, recalled_id: str) -> None:
+    matched = str(record.get('reply_to') or '') == recalled_id
+    message = record.get('message')
+    parts = message_content.segments(message)
+    for segment in parts:
+        if segment.get('type') != 'reply':
+            continue
+        data = segment.get('data')
+        if isinstance(data, dict) and onebot.reply_segment_message_id(data) == recalled_id:
+            segment['data'] = {'id': recalled_id}
+            if isinstance(message, str):
+                record['message'] = parts
+            matched = True
+    if matched:
+        record.pop('raw_message', None)
+        record.pop('quote_preview', None)
+        record.pop('shared_message', None)
+
+
 async def hydrate_quotes(
     event: dict[str, Any], *,
     cached: Callable[[int, str], dict[str, Any] | None],
@@ -40,10 +59,14 @@ async def hydrate_quotes(
                     sender = str(item.get("user_id") or "")
                     name = str(item.get("name") or sender or "引用对象")
                     shared = message_content.normalize_snapshot(item.get("shared_message"), group)
-                elif data.get("text") or data.get("message") or data.get("content"):
+                elif ((data.get("text") or data.get("message") or data.get("content"))
+                      and str(data.get('qq') or data.get('user_id') or '').strip()):
                     continue
                 else:
                     result = await fetch(mid)
+                    if isinstance(result, dict) and 'scope_mismatch' in (result.get('status'), result.get('error')):
+                        scrub_quote(event, mid)
+                        return 'scope_mismatch'
                     if not isinstance(result, dict) or result.get("status") != "ok" or result.get("retcode") not in (0, "0"):
                         return "unavailable"
                     message = result.get("data")
@@ -53,8 +76,10 @@ async def hydrate_quotes(
                     if (str(message.get("group_id") or "") != str(group)
                             or message.get("message_type") == "private"
                             or str(message.get("message_id") or "") != mid):
+                        scrub_quote(event, mid)
                         return "scope_mismatch"
-                    text = onebot.message_to_text(message.get("message"), bot_qq=str(event.get("self_id") or ""))
+                    body = message.get('message') or data.get('text') or data.get('message') or data.get('content') or ''
+                    text = onebot.message_to_text(body, bot_qq=str(event.get("self_id") or ""))
                     sender_data = message.get("sender") or {}
                     sender = str(message.get("user_id") or sender_data.get("user_id") or "")
                     name = onebot.sender_name(message)

@@ -501,6 +501,59 @@ def test_context_recall_during_first_bubble(monkeypatch):
     assert len(seen) == 1 and bodies(sent) == ['第一条']
 
 
+@pytest.mark.parametrize('with_lookup', [False, True])
+def test_partial_batch_reports_delivered_bubble_before_finishing(monkeypatch, with_lookup):
+    calls = [('send_text', {'messages': [{'text': '第一条'}, {'text': '第二条'}]})]
+    if with_lookup:
+        calls.append(('calculate', {'expression': '7*8'}))
+    _, result, sent, seen, traces, _ = scenario(monkeypatch, [turn(calls=calls), finish()],
+        stage='context', transport=lambda number: {'status': 'ok', 'data': {'message_id': 601}}
+        if number == 1 else {'status': 'failed', 'retcode': 100})
+    assert result['text_messages_sent'] == 1 and bodies(sent) == ['第一条', '第二条']
+    receipt = json.loads(next(msg['content'] for msg in seen[1][0] if msg.get('tool_call_id') == 'call_0'))
+    assert receipt['status'] == 'partial_sent' and receipt['failed']['status'] == 'not_sent'
+    assert receipt['sent_count'] == 1 and receipt['remaining_messages'] == 2
+    assert [item['text'] for item in receipt['sent']] == ['第一条']
+    assert not any(stage == 'tool_start' and data.get('tool') == 'calculate' for stage, data in traces)
+
+
+def test_unknown_second_bubble_stops_and_preserves_tool_receipt(monkeypatch):
+    def transport(number):
+        if number == 2:
+            raise OSError('lost acknowledgement')
+        return {'status': 'ok', 'data': {'message_id': 601}}
+    batch = turn(calls=[('send_text', {'messages': [{'text': '第一条'}, {'text': '第二条'}]})])
+    _, result, sent, seen, traces, _ = scenario(monkeypatch, [batch], stage='context', transport=transport)
+    assert result['delivery_unknown'] and len(seen) == 1 and len(sent) == 2
+    receipt = next(json.loads(data['result']) for stage, data in traces if stage == 'tool_result')
+    assert receipt['status'] == 'delivery_unknown'
+
+
+def test_lookup_preface_reserves_last_slot_for_answer(monkeypatch):
+    batch = turn(calls=[('send_text', {'messages': [{'text': '甲'}, {'text': '乙'}], 'end_turn': False})])
+    lookup = turn('我算一下。', calls=[('calculate', {'expression': '7*8'})])
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [batch, lookup, turn('56。')], stage='context')
+    assert bodies(sent) == ['甲', '乙', '56。']
+    assert any(msg['role'] == 'tool' and '56' in msg['content'] for msg in seen[-1][0])
+
+
+@pytest.mark.parametrize('texts,reason', [(['重复', '重 复'], 'text_duplicate'),
+    (['我将保持沉默'], 'text_output_guard'), (['   '], 'text_invalid_body'),
+    ([123], 'text_invalid_body'), (['字' * 10001], 'text_invalid_body')])
+def test_rejected_bubble_reports_specific_repair(monkeypatch, texts, reason):
+    batch = turn(calls=[('send_text', {'messages': [{'text': text} for text in texts]})])
+    def setup(bridge):
+        monkeypatch.setattr(bridge.model_output, 'naturalness_retry_instruction', lambda reason: '调用方的修复指引。')
+    _, _, sent, seen, _, _ = scenario(monkeypatch, [batch, turn('改好了。')], stage='context', setup=setup)
+    assert bodies(sent) == ['改好了。']
+    receipt = json.loads(next(msg['content'] for msg in seen[1][0] if msg['role'] == 'tool'))
+    assert receipt['reason'] == reason
+    if reason == 'text_duplicate':
+        assert 'finish_reply' in receipt['instruction']
+    if reason == 'text_output_guard':
+        assert '调用方的修复指引。' in receipt['instruction']
+
+
 @pytest.mark.parametrize('lookup_first', [False, True])
 def test_context_ack_and_lookup_share_round(monkeypatch, lookup_first):
     from dataclasses import replace

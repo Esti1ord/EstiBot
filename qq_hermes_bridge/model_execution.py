@@ -382,8 +382,11 @@ def run_text_http_result(rt: Any,
         })
         return result
     finally:
+        unattempted = isinstance(result, dict) and result.get("reason") in {"missing_api_key", "http_config_missing"}
+        if unattempted and remaining_attempts is not None:
+            rt._direct_provider_attempts_remaining.set(remaining_attempts)
         if gate is not None and lease is not None:
-            gate.finish(lease, failed=None if result is None else rt.model_congestion.congested(
+            gate.finish(lease, failed=None if result is None or unattempted else rt.model_congestion.congested(
                 result.get("reason", ""), result.get("status_code")))
 
 def model_fallback_available(rt: Any, 
@@ -414,6 +417,7 @@ def direct_primary_timeout_seconds(rt: Any, config: dict[str, str], group_id: in
 
 def _model_failure_allows_fallback(rt: Any, status: object, reason: str = "", *, direct: bool = False) -> bool:
     return (not rt.MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
+            or reason in {"missing_api_key", "http_config_missing"}
             or (direct and reason in {"network_error", "primary_congested"})
             or (direct and rt.DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
                 and (reason == "timeout" or (type(status) is int and status == 408))))

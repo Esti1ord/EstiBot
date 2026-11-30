@@ -95,6 +95,26 @@ def test_fetch_revalidates_all_dns_answers_on_redirect_before_second_request():
     assert requests == ["https://public.example/page"]
 
 
+def test_secret_in_direct_or_redirect_url_is_never_requested():
+    secret_url = 'https://public.example/page?api_key=syntheticvalue'
+    calls = []
+    subject = fetcher(lambda request: calls.append(str(request.url)) or httpx.Response(302, headers={'location':secret_url}))
+    assert not page_fetch.public_url(secret_url)
+    for url in (secret_url, 'https://public.example/start'):
+        assert subject.fetch(url, '', deadline=time.monotonic()+2).error_type == 'invalid_url'
+    assert calls == ['https://public.example/start']
+
+
+def test_final_url_tracks_last_redirect_in_both_read_modes():
+    def handler(request):
+        if request.url.path == '/start':
+            return httpx.Response(302, headers={'location':'/article'})
+        return httpx.Response(200, headers={'content-type':'text/html'}, text='<p>Some article text.</p>')
+    for readable in (True, False):
+        result = fetcher(handler).fetch('https://public.example/start', '', deadline=time.monotonic()+2, readable=readable)
+        assert result.ok and result.final_url == 'https://public.example/article'
+
+
 def test_disabled_fetcher_performs_no_dns_or_http_work():
     subject = page_fetch.SafePageFetcher(
         page_fetch.PageFetchConfig(enabled=False),

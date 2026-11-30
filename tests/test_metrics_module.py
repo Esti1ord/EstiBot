@@ -23,6 +23,17 @@ def setup_function():
     metrics.configure(enabled=True, include_group_id_label=False)
 
 
+@pytest.mark.parametrize("stat", ["send_group_msg", "send_group_msg_rate_limited"])
+def test_send_error_metrics_use_only_known_onebot_statuses(stat):
+    for status in ("ok", "async", "failed", "http_error", "upstream_private_value"):
+        metrics.observe_runtime_stat(stat, {"ok": False, "onebot_status": status})
+    metrics.observe_runtime_stat(stat, {"ok": False, "status_code": 502})
+    rendered = metrics.generate_latest()
+    assert "upstream_private_value" not in rendered
+    for status, count in [("ok", 1), ("async", 1), ("failed", 1), ("http_error", 2), ("unknown", 1)]:
+        assert f'qq_hermes_errors_total{{component="onebot",error_type="{status}"}} {count}' in rendered
+
+
 def test_metrics_export_prometheus_text_and_omit_group_id_by_default():
     metrics.observe_runtime_stat("route_decision", {"route": "direct", "group_id": 975688631, "queued": True})
     metrics.observe_runtime_stat("direct_reply_result", {"ok": True, "replied": True, "e2e_ms": 2500, "group_id": 975688631})

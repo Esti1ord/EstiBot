@@ -718,6 +718,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             finish_calls = [c for c in conv_calls if c["function"]["name"] == "finish_reply"]
             other_calls = [c for c in tool_calls if c["function"]["name"] not in text_sending.NAMES]
             outcome = None
+            repair_instruction = ""
             call_outcomes: dict[str, dict] = {}
             end_turn_requested = bool(meme_calls)
             try:
@@ -769,7 +770,6 @@ async def run(messages: list[dict], *, tools: list[dict],
                                 or not valid_arguments(conversation_controller.parse_arguments(read['function']['arguments']), specs[read_name])):
                             raise ValueError("text_protocol")
                     if (turn.truncated or "send_text" not in advertised
-                            or not valid_arguments(s_args, advertised["send_text"])
                             or not tool_choice_allowed or calls + len(reads_after_send) > 24
                             or (budget is not None and not budget.take_tool(1 + len(reads_after_send)))):
                         raise ValueError("text_protocol")
@@ -795,7 +795,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                             end_turn_requested = end_turn_requested or bool(c_args.get("end_turn", direct_text))
                         elif set(c_args) - {"meme_id", "reply_to"}:
                             raise ValueError("text_protocol")
-                        if not valid_arguments(c_args, advertised[c_name]):
+                        if c_name != "send_text" and not valid_arguments(c_args, advertised[c_name]):
                             if c_name == "send_meme":
                                 raise ValueError("meme_invalid_id" if not (isinstance(c_args.get("meme_id"), str) and 1 <= len(c_args["meme_id"]) <= 16) else "text_invalid_target")
                             raise ValueError("text_protocol")
@@ -813,7 +813,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                     raw_items.append(("text", lead_bubble, None))
                 for c_obj, c_name, c_args in parsed_calls:
                     if c_name == "send_text":
-                        for b in text_sending.extract_bubbles(c_args, plan_optional=direct_text):
+                        bubbles = text_sending.extract_bubbles(c_args, plan_optional=direct_text)
+                        if not valid_arguments(c_args, advertised[c_name]):
+                            raise ValueError("text_protocol")
+                        for b in bubbles:
                             raw_items.append(("text", b, c_obj["id"]))
                     else:
                         raw_items.append(("meme", dict(c_args), c_obj["id"]))
@@ -833,8 +836,11 @@ async def run(messages: list[dict], *, tools: list[dict],
                         if selected is None or selected.action != "speak":
                             raise ValueError("text_invalid_target")
                         key = "".join(body_text.split())
-                        if not accept(body_text) or direct_text and (key in seen_text or text_turn.duplicate(body_text)):
-                            raise ValueError("text_invalid_body")
+                        if key in seen_text or text_turn.duplicate(body_text):
+                            raise ValueError("text_duplicate")
+                        if not accept(body_text):
+                            repair_instruction = repair(body_text)
+                            raise ValueError("text_output_guard")
                         seen_text.add(key)
                         prepared_batch.append(("text", Answer(body_text, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=selected), call_id))
                     else:
@@ -880,13 +886,18 @@ async def run(messages: list[dict], *, tools: list[dict],
                         outcome = step_out
                         if step_out.get("status") != "sent":
                             if call_id is not None:
-                                call_outcomes[call_id] = step_out
+                                items = per_call.get(call_id)
+                                if items and step_out.get("status") == "not_sent":
+                                    outcome = text_turn.receipt("partial_sent", sent=items, failed=step_out,
+                                        instruction="部分气泡已实际发出，切勿重发已送达内容；请针对未发出的剩余内容决定是否调整重发或调用 finish_reply 结束。")
+                                call_outcomes[call_id] = outcome
                             break
                         receipts.append(step_out)
                         if call_id is not None:
                             per_call.setdefault(call_id, []).append(step_out)
                     for cid, items in per_call.items():
-                        call_outcomes[cid] = {**items[-1], "sent": items} if len(items) > 1 else items[0]
+                        if cid not in call_outcomes:
+                            call_outcomes[cid] = {**items[-1], "sent": items} if len(items) > 1 else items[0]
                     if len(prepared_batch) > 1 and outcome and outcome.get("status") == "sent":
                         outcome = {**outcome, "sent": receipts}
                     if budget is not None:
@@ -894,6 +905,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             except (ValueError, TypeError, KeyError) as error:
                 calls = max(calls, 1)
                 outcome = text_sending.rejected_send(error,
+                    repair_instruction=repair_instruction,
                     planned=controller is not None and controller.plan is not None,
                     plan_optional=controller is not None and controller.plan_optional)
                 if (controller is not None and not controller.repair_once()) or (controller is None and empty_repair_used):
@@ -914,9 +926,10 @@ async def run(messages: list[dict], *, tools: list[dict],
             if outcome and outcome.get("status") == "delivery_unknown":
                 return Answer(reason="text_delivery_unknown", rounds=rounds, tool_calls=calls,
                               output_tokens=used, completed=True)
-            if outcome and outcome.get("status") == "sent":
+            if outcome and outcome.get("status") in {"sent", "partial_sent"}:
                 # Prior delivered messages are immutable; a later plan/read only changes the next one.
-                if text_turn.closed or meme_calls or not continue_reads and (end_turn_requested or text_turn.sent_count >= text_turn.limit):
+                if (text_turn.closed or meme_calls or text_turn.sent_count >= text_turn.limit
+                        or not continue_reads and end_turn_requested and outcome["status"] == "sent"):
                     text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
                 best_partial = ""
@@ -998,7 +1011,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                         continue
                     break
                 if (not sending and controller.plan_optional and participation_decided
-                        and not reads_after_send and body.strip() and text_turn is not None and accept(body)):
+                        and not reads_after_send and body.strip() and text_turn is not None
+                        and text_turn.sent_count + 1 < text_turn.limit and accept(body)):
                     # Native assistant content accompanying a lookup is visible
                     # speech, not a plan. Reuse the normal scoped send path.
                     outgoing = Answer(body, rounds=rounds, tool_calls=calls, output_tokens=used,

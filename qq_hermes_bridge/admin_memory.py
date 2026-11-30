@@ -6,12 +6,14 @@ serialized admin data short and content-safe, and avoids exposing runtime chat.
 from __future__ import annotations
 
 from datetime import datetime
+from functools import wraps
 import hashlib
 import json
 import math
 import os
 import re
 import time
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +21,8 @@ from . import admin_view
 from .text_utils import contains_authentication_secret
 
 MANUAL_MEMORY_FILENAME = "manual_memory.json"
+_STORE_LOCKS = {}
+_STORE_LOCKS_GUARD = threading.Lock()
 ENTRY_TYPES = {"prompt_guidance", "memory"}
 ENTRY_TYPE_ALIASES = {
     "guidance": "prompt_guidance",
@@ -244,21 +248,29 @@ def _store_path(group_id: int, *, group_config_dir: Path) -> Path:
     return group_config_dir / str(group_id) / MANUAL_MEMORY_FILENAME
 
 
+def _store_mutation(function):
+    @wraps(function)
+    def locked(group_id, *args, group_config_dir, **kwargs):
+        path = _store_path(group_id, group_config_dir=group_config_dir).resolve(strict=False)
+        with _STORE_LOCKS_GUARD:
+            lock = _STORE_LOCKS.setdefault(path, threading.Lock())
+        with lock:
+            return function(group_id, *args, group_config_dir=group_config_dir, **kwargs)
+    return locked
+
+
 def _load(group_id: int, *, group_config_dir: Path) -> dict[str, Any]:
     path = _store_path(group_id, group_config_dir=group_config_dir)
-    if not path.exists():
-        return {"version": 1, "manual_entries": []}
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    except FileNotFoundError:
         return {"version": 1, "manual_entries": []}
-    if not isinstance(loaded, dict):
-        return {"version": 1, "manual_entries": []}
-    entries = loaded.get("manual_entries")
-    return {
-        "version": 1,
-        "manual_entries": [dict(item) for item in entries if isinstance(item, dict)] if isinstance(entries, list) else [],
-    }
+    except (ValueError, OSError) as exc:
+        raise OSError("could not read manual memory store") from exc
+    entries = loaded.get("manual_entries") if isinstance(loaded, dict) else None
+    if not isinstance(entries, list) or not all(isinstance(item, dict) for item in entries):
+        raise OSError("invalid manual memory store")
+    return {"version": 1, "manual_entries": entries}
 
 
 def _save(group_id: int, data: dict[str, Any], *, group_config_dir: Path, now: float | None = None) -> None:
@@ -347,6 +359,7 @@ def _find_entry(data: dict[str, Any], entry_id: str) -> tuple[int, dict[str, Any
     raise AdminMemoryNotFound("entry not found")
 
 
+@_store_mutation
 def add_manual_entry(
     group_id: int,
     *,
@@ -386,6 +399,7 @@ def _append_manual_entry(group_id, data, clean_text, normalized_type, weight, gr
     return {"ok": True, "action": "added", "entry": serialized, "summary": summarize_entries(_all_entries(group_id, saved))}
 
 
+@_store_mutation
 def delete_or_disable_entry(
     group_id: int,
     *,
@@ -431,6 +445,7 @@ def _apply_entry_mode(group_id, data, index, item, entry_id, normalized_mode, gr
     }
 
 
+@_store_mutation
 def strengthen_entry(
     group_id: int,
     *,
@@ -510,6 +525,7 @@ def render_group_notes_for_prompt(
     return "\n".join(lines)
 
 
+@_store_mutation
 def save_group_note(
     group_id: int,
     note: object,
@@ -550,6 +566,7 @@ def save_group_note(
     )
 
 
+@_store_mutation
 def delete_group_note(
     group_id: int,
     note_id: object,

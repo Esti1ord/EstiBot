@@ -115,7 +115,15 @@ def _extract(name, raw):
             raise ValueError('invalid_pdf')
         from pypdf import PdfReader
         reader = PdfReader(BytesIO(raw), strict=False)
-        text = '\n'.join(page.extract_text() or '' for page in reader.pages[:30]).replace('\0', '')
+        parts = []
+        remaining = MAX_EXTRACTED_CHARS
+        for page in reader.pages[:30]:
+            part = (page.extract_text() or '').replace('\0', '')[:remaining + 1024]
+            parts.append(part)
+            remaining -= len(part) + 1
+            if remaining <= 0:
+                break
+        text = '\n'.join(parts)
         text = text.encode('utf-8', errors='replace').decode('utf-8')
     else:
         if b'\0' in raw:

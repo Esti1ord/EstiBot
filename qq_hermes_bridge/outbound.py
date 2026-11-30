@@ -90,16 +90,24 @@ async def send_group_msg(
     action, payload = group_send_request(group_id, message)
     async with httpx.AsyncClient(timeout=30, trust_env=False, transport=transport) as client:
         r = await client.post(f"{onebot_http_url}/{action}", json=payload, headers=headers)
-        text = r.text
         try:
-            return r.json()
-        except Exception:
-            return {"status_code": r.status_code, "text": text}
+            data = r.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            return {"status_code": r.status_code, "text": r.text}
+        if r.status_code >= 400:
+            data["status_code"] = r.status_code
+        return data
 
 
 def send_group_msg_succeeded(data: dict[str, Any]) -> bool:
     if not isinstance(data, dict):
         return False
+    if "status_code" in data:
+        code = data["status_code"]
+        if type(code) is not int or not 200 <= code <= 299:
+            return False
     if data.get("error"):
         return False
     status = str(data.get("status") or "").lower()
@@ -108,7 +116,7 @@ def send_group_msg_succeeded(data: dict[str, Any]) -> bool:
     retcode = data.get("retcode")
     if retcode not in (None, 0, "0"):
         return False
-    return True
+    return data.get("ok") is True or status == "ok" or retcode in (0, "0") or isinstance(data.get("data"), dict)
 
 
 def message_key_text(message: str | list[dict]) -> str:
@@ -141,6 +149,9 @@ def message_length(message: str | list[dict]) -> int:
 def definitely_rejected(data: object) -> bool:
     """An explicit OneBot refusal is different from uncertain transport delivery."""
     if type(data) is not dict or data.get("error"):
+        return False
+    status_code = data.get("status_code")
+    if type(status_code) is int and status_code >= 500:
         return False
     code = data.get("retcode")
     return data.get("status") == "failed" or (type(code) in {str, int} and code not in ("", 0, "0"))

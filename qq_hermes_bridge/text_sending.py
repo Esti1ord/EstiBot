@@ -63,6 +63,8 @@ _REPAIR_NOTES = {
     'text_finish_before_send': '尚未确认任何消息发送成功，不能 finish_reply；请先完成实际回复。',
     'text_invalid_target': 'addressee 通常省略沿用计划；改对象时填本轮人物键。reply_to 填消息键字符串，mentions 填人物键列表。',
     'text_invalid_body': 'text 填可发送的非空正文，不夹带内部标签或发送控制代码。',
+    'text_duplicate': '不要重复已发送的文字或同一批中的气泡；需要的内容都已发出时调用 finish_reply。',
+    'text_output_guard': '请调整未发送的正文。',
     'meme_invalid_id': 'meme_id 须填本群当前可用表情包目录中的有效编号；不确定时直接文字回复。',
     'meme_with_lookup': '查询或计算工具尚未执行完毕前不提前发送表情包；请先单独完成查询，在最终回复轮再将正文与表情包一并发送。',
     'text_context_budget': '本轮上下文空间不足以执行 send_text，直接输出最终正文。',
@@ -70,7 +72,7 @@ _REPAIR_NOTES = {
 }
 
 
-def rejected_send(error: Exception, *, planned: bool, plan_optional: bool = False) -> dict:
+def rejected_send(error: Exception, *, planned: bool, plan_optional: bool = False, repair_instruction: str = '') -> dict:
     """Fixed error feedback must not invalidate an already accepted plan."""
     code = error.args[0] if type(error) is ValueError and len(error.args) == 1 else None
     code = code if type(code) is str and code in _REPAIR_NOTES else 'text_protocol'
@@ -78,7 +80,7 @@ def rejected_send(error: Exception, *, planned: bool, plan_optional: bool = Fals
              if planned else '尚无已接受的计划，先按当前阶段完成计划。')
     if plan_optional:
         stage = '沿用当前发送对象，修正发送参数后重试；已确认参与时也可直接输出正文。'
-    return {'status': 'not_sent', 'reason': code, 'instruction': stage + _REPAIR_NOTES[code]}
+    return {'status': 'not_sent', 'reason': code, 'instruction': stage + (repair_instruction or _REPAIR_NOTES[code])}
 
 
 def extract_bubbles(args: dict, *, plan_optional: bool) -> list[dict]:
@@ -90,7 +92,8 @@ def extract_bubbles(args: dict, *, plan_optional: bool) -> list[dict]:
     defaults = delivery_fields(args)
     result = []
     for bubble in bubbles:
-        if type(bubble) is not dict or type(bubble.get('text')) is not str or not 1 <= len(bubble['text']) <= 10000:
+        if (type(bubble) is not dict or type(bubble.get('text')) is not str
+                or not bubble['text'].strip() or len(bubble['text']) > 10000):
             raise ValueError('text_invalid_body')
         result.append({'text': bubble['text'], **defaults, **delivery_fields(bubble)})
     return result

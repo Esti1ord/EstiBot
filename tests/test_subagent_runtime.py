@@ -103,6 +103,67 @@ def test_recall_and_disable_never_send_derived_result(monkeypatch,failure):
     assert not result.get('replied') and not sent
 
 
+@pytest.mark.parametrize('evict_read_record', [False, True])
+def test_only_read_shared_records_bind_worker_lifetime(monkeypatch, evict_read_record):
+    bridge = setup(monkeypatch)
+    event = make_at_event(message_id=51)
+    for mid, title in [(48, '较旧未读分享'), (49, '本轮读取分享')]:
+        bridge.remember_message({**event, 'message_id': mid, 'message': [
+            {'type': 'share', 'data': {'title': title, 'url': 'https://example.com'}}]})
+    sent, purposes = [], []
+    responses = iter([
+        turn(calls=[('delegate_task', {'task': '读取分享', 'context_refs': ['current'], 'tools': ['read_shared_message']})]),
+        turn(calls=[('read_shared_message', {'record': 1})]),
+        finish(['t1:e2']), submit(plan(['o1'])), turn('分享已经核对。'),
+    ])
+
+    def evict(mid):
+        recent = bridge.recent_messages_for_group(GROUP)
+        recent.remove(bridge.recent_message_by_id(GROUP, mid))
+
+    async def complete(messages, schemas, **kwargs):
+        purposes.append(kwargs['config'].usage_purpose)
+        if len(purposes) == 1:
+            evict('48')
+        elif len(purposes) == 3:
+            assert any(message['role'] == 'tool' and '本轮读取分享' in message['content'] for message in messages)
+            if evict_read_record:
+                evict('49')
+        return next(responses)
+
+    async def send(*args):
+        sent.append(args)
+        return {'status': 'ok', 'data': {'message_id': 61}}
+
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    result = run(bridge)
+    assert purposes.count('subagent') == 2
+    assert bool(result.get('replied')) is not evict_read_record
+    assert len(sent) == (0 if evict_read_record else 1)
+
+
+@pytest.mark.parametrize('reason', ['attempt_budget', 'missing_api_key', 'http_config_missing'])
+def test_unattempted_model_result_does_not_clear_primary_probe(monkeypatch, reason):
+    bridge = setup(monkeypatch)
+    clock = [1.0]
+    gate = bridge.model_congestion.Gate(enabled=True, failures=1, cooldown=1, clock=lambda: clock[0])
+    lease, _ = gate.acquire()
+    gate.finish(lease, failed=True)
+    clock[0] += 2
+    monkeypatch.setattr(bridge, 'primary_chat_gate', lambda *args: gate)
+
+    async def complete(*args, **kwargs):
+        return native_chat.Turn(False, reason=reason)
+
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    event = make_at_event(message_id=51)
+    prompt = bridge.build_prompt(event, '分析给定方案')
+    asyncio.run(bridge.generate_direct_agent_reply(prompt, GROUP, event, {}, '分析给定方案'))
+    lease, _ = gate.acquire()
+    assert lease.probe and gate.status()['consecutive_failures'] == 1
+
+
 def test_worker_failure_still_allows_real_at_answer(monkeypatch):
     bridge=setup(monkeypatch)
     responses=iter([delegation(),native_chat.Turn(False,reason='timeout'),submit(plan(['o1'])),turn('先按你给的条件比较就行。')])

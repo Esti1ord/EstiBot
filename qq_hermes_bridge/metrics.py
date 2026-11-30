@@ -109,6 +109,7 @@ _NATURALNESS_REASONS = frozenset({
 _NATURALNESS_ACTIONS = frozenset({"accept", "retry", "suppress", "unknown"})
 _NATURALNESS_STAGES = frozenset({"first", "retry", "proactive", "unknown"})
 _NATURALNESS_REPAIR_BUCKETS = frozenset({"none", "low", "moderate", "high", "unknown"})
+_ONEBOT_STATUSES = frozenset({"ok", "async", "failed", "http_error", "unknown"})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -632,7 +633,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="onebot",
-                error_type=safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed",
+                error_type=_onebot_error_type(safe_fields),
             )
         return
 
@@ -781,7 +782,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             "Errors observed by bridge component.",
             1,
             component="onebot",
-            error_type=safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed",
+            error_type=_onebot_error_type(safe_fields),
         )
         return
 
@@ -900,6 +901,13 @@ def _observe_reply_stage(reply_type: str, status: str, component: str, duration_
         status=status,
         component=component,
     )
+
+
+def _onebot_error_type(fields: dict[str, Any]) -> str:
+    code = fields.get("status_code")
+    if type(code) is int and 400 <= code <= 599:
+        return "http_error"
+    return _enum_label(fields.get("onebot_status"), _ONEBOT_STATUSES)
 
 
 def _send_status(fields: dict[str, Any]) -> str:

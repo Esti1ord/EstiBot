@@ -3,7 +3,8 @@
 import asyncio
 import base64
 from collections import OrderedDict
-from contextlib import suppress
+from contextlib import contextmanager, suppress
+from contextvars import ContextVar
 import io
 import json
 import logging
@@ -19,6 +20,18 @@ from . import media, media_fetch, message_content, outbound
 TG_GROUP_NAMESPACE = 800_000_000_000_000
 TG_PRIVATE_NAMESPACE = 850_000_000_000_000
 TG_GROUP_MAX = 900_000_000_000_000
+_outbound_topic = ContextVar('telegram_outbound_topic', default=(None, None))
+
+
+@contextmanager
+def event_topic(event):
+    token = _outbound_topic.set((event.get('group_id'), event.get('message_thread_id')))
+    try:
+        yield
+    finally:
+        _outbound_topic.reset(token)
+
+
 _SERVICE_MESSAGE_KEYS = frozenset({
     'new_chat_members', 'left_chat_member', 'new_chat_title', 'new_chat_photo',
     'delete_chat_photo', 'group_chat_created', 'supergroup_chat_created',
@@ -343,6 +356,9 @@ class TelegramRuntime:
 
     async def send_group_msg(self, group_id: int, message: str | list[dict]) -> dict[str, Any]:
         params = {'chat_id': group_id_to_tg_chat_id(group_id)}
+        topic_group, thread = _outbound_topic.get()
+        if group_id == topic_group and type(thread) is int:
+            params['message_thread_id'] = thread
         if outbound.is_forward_reply(message):
             message = message[0]['data']['content']
         parts = message_content.segments(message) if isinstance(message, list) or '[CQ:' in message else [_text(message)]

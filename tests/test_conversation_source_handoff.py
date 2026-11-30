@@ -185,6 +185,80 @@ def test_actual_runtime_wires_selected_source_to_second_round(monkeypatch, natur
     assert result[0]['ok'] and result[0]['reply'] == '这句话可以这样理解。'
 
 
+@pytest.mark.parametrize('with_arrival,use_send_tool', [(False, False), (True, False), (True, True)])
+def test_queued_controller_turn_sees_initial_arrivals_before_current_message(monkeypatch, with_arrival, use_send_tool):
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'CONVERSATION_CANDIDATE_STAGE', 'context')
+    monkeypatch.setattr(bridge, 'TEXT_SEND_TOOL_ENABLED', True)
+    event = make_at_event(message_id=51)
+    question = 'Esti怎么看'
+    targets = bridge.reply_action_targets_for_event(event, question)
+    snapshot = bridge.reply_actions.ContextSnapshot.capture(targets, [], '')
+    if with_arrival:
+        bridge.remember_bot_reply(GROUP, '上一轮已送达的正文', event['self_id'])
+        bridge.recent_messages_for_group(GROUP)[-1]['message_id'] = '60'
+    seen = []
+    actual_run = bridge.answer_agent.run
+
+    async def run_answer(messages, **kwargs):
+        assert ('a0' in kwargs['controller'].observations) == with_arrival
+        assert question in messages[-1]['content']
+        return await actual_run(messages, **kwargs)
+
+    async def complete(messages, tools, **kwargs):
+        seen.append(list(messages))
+        if use_send_tool:
+            return turn(calls=[('send_text', {'messages': [{'text': '接着说一句。'}]})])
+        return turn('接着说一句。')
+
+    async def send(*args):
+        return {'status': 'ok', 'data': {'message_id': 61}}
+
+    monkeypatch.setattr(bridge.answer_agent, 'run', run_answer)
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        'event': event, 'user_text': question, 'trigger': 'at', '_reply_context_snapshot': snapshot}))
+    assert result['replied'] and len(seen) == 1
+    deltas = [(index, json.loads(message['content'])) for index, message in enumerate(seen[0])
+              if message['role'] == 'user' and '"kind": "message_delta"' in message['content']]
+    if with_arrival:
+        [(index, delta)] = deltas
+        assert delta['ref'] == 'a0' and delta['coverage'] == 'new_visible_messages_only'
+        assert '上一轮已送达的正文' in delta['content']
+        assert index < next(index for index, message in enumerate(seen[0])
+                            if message['role'] == 'user' and question in message['content'])
+    else:
+        assert not deltas
+
+
+@pytest.mark.parametrize('model_actions', [False, True])
+def test_direct_search_subject_records_trigger_and_coalesced_ids(monkeypatch, model_actions):
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'DIRECT_REPLY_ACTIONS_ENABLED', model_actions)
+    monkeypatch.setattr(bridge, 'CONVERSATION_CONTROLLER_ENABLED', False)
+    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, 'resolve_subject', lambda *args: ('已知问题', False))
+    remembered = []
+    monkeypatch.setattr(bridge.WEB_SEARCH_RUNTIME, 'remember_subject',
+                        lambda *args, **kwargs: remembered.append(kwargs.get('message_ids')))
+
+    async def generate(prompt, group_id, event, intent, question, **kwargs):
+        targets = bridge.reply_action_targets_for_event(event, '已知问题')
+        intent['_reply_action_targets'] = targets
+        return {'ok': True, 'reply': '直接回答。', 'delivery': targets.default_delivery()}, {}
+
+    async def send(*args):
+        return {'status': 'ok', 'data': {'message_id': 61}}
+
+    monkeypatch.setattr(bridge, 'generate_direct_agent_reply', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        'event': make_at_event(message_id=51), 'user_text': '已知问题', 'trigger': 'at',
+        '_coalesced_items': [{'message_id': '51', 'user_text': '已知问题'},
+                             {'message_id': 52, 'user_text': '还有一条'}]}))
+    assert remembered == [('51', '52')]
+
+
 def test_revoked_prompt_cannot_be_rebound_to_a_new_epoch(monkeypatch):
     bridge = configure(monkeypatch)
     monkeypatch.setattr(bridge, 'CONVERSATION_CANDIDATE_STAGE', 'context')

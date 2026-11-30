@@ -104,6 +104,8 @@ class PublicResearch:
                 if type(source) is not int or not 1 <= source <= len(selected):
                     return not_executed("unknown_source", "请提供 url，或选择已有的公开 source 编号。")
                 url = selected[source - 1]["url"] if prior else selected[source - 1].url
+            if text_utils.contains_authentication_secret(url):
+                return not_executed("invalid_url", "网址包含凭据；本次未读取网页。")
             offset = args.get("offset", 0)
             if type(offset) is not int or offset < 0:
                 return not_executed("invalid_offset", "offset 应为非负正文位置；本次未读取网页。")

@@ -312,16 +312,20 @@ def text_len_bucket(length: int) -> str:
     return length_bucket(length)
 
 
+_KNOWN_SEGMENT_TYPES = frozenset({
+    "text", "image", "reply", "at", "face", "record", "video", "file", "forward", "node", "json", "xml",
+    "poke", "dice", "rps", "mface", "markdown", "share", "music", "location", "contact", "sticker",
+    "animation", "voice", "photo", "document", "audio",
+})
+
+
 def segment_type_counts(message: Any) -> dict[str, int]:
     if not isinstance(message, list):
         return {}
     counts: Counter[str] = Counter()
     for item in message:
-        if isinstance(item, dict):
-            typ = str(item.get("type") or "unknown")[:40]
-        else:
-            typ = "unknown"
-        counts[typ] += 1
+        typ = item.get("type") if isinstance(item, dict) else None
+        counts[typ if isinstance(typ, str) and typ in _KNOWN_SEGMENT_TYPES else "unknown"] += 1
     return dict(counts)
 
 

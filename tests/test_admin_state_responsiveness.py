@@ -5,7 +5,7 @@ import threading
 import pytest
 from fastapi import HTTPException
 
-from test_admin_routes import FakeRequest, load_bridge_module
+from test_admin_routes import FakeRequest, FakeTask, load_bridge_module
 
 
 def test_slow_admin_state_does_not_block_health_and_retains_capacity(monkeypatch):
@@ -19,7 +19,7 @@ def test_slow_admin_state_does_not_block_health_and_retains_capacity(monkeypatch
         release.wait(2)
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "build_admin_state", slow_state)
+    monkeypatch.setattr(bridge, "_admin_memory_summary_for_group", slow_state)
 
     async def scenario():
         request = asyncio.create_task(bridge.admin_state(FakeRequest(), 101))
@@ -55,7 +55,7 @@ def test_late_admin_failure_is_observed_after_timeout(monkeypatch):
         release.wait(2)
         raise RuntimeError("invented diagnostic failure")
 
-    monkeypatch.setattr(bridge, "build_admin_state", delayed_failure)
+    monkeypatch.setattr(bridge, "_admin_memory_summary_for_group", delayed_failure)
 
     async def scenario():
         loop = asyncio.get_running_loop()
@@ -77,5 +77,40 @@ def test_late_admin_failure_is_observed_after_timeout(monkeypatch):
         finally:
             release.set()
             loop.set_exception_handler(None)
+
+    asyncio.run(scenario())
+
+
+def test_admin_state_captures_live_workers_before_offloading_memory_summary(monkeypatch):
+    bridge = load_bridge_module()
+    owner = threading.get_ident()
+    entered, release = threading.Event(), threading.Event()
+
+    class LoopWorkers(dict):
+        def values(self):
+            assert threading.get_ident() == owner
+            return super().values()
+
+    workers = LoopWorkers({101: FakeTask(done=False)})
+    monkeypatch.setattr(bridge, "_reply_workers_by_group", workers)
+
+    def memory_summary(group_id):
+        assert threading.get_ident() != owner
+        entered.set()
+        assert release.wait(2)
+        return {"group_id": group_id}
+
+    monkeypatch.setattr(bridge, "_admin_memory_summary_for_group", memory_summary)
+
+    async def scenario():
+        request = asyncio.create_task(bridge.admin_state(FakeRequest(), 101))
+        try:
+            assert await asyncio.to_thread(entered.wait, 1)
+            workers.clear()
+        finally:
+            release.set()
+            state = await request
+        assert state["runtime"]["pending"]["active_worker_count"] == 1
+        assert state["memory_management"] == {"group_id": 101}
 
     asyncio.run(scenario())

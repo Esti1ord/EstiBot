@@ -77,20 +77,15 @@ def record_day(line: bytes, fallback: date) -> date:
     return fallback
 
 
-def _open_temp_output(stack: ExitStack, target: Path, *, compressed: bool = False) -> tuple[Path, object]:
+def _open_temp_output(stack: ExitStack, target: Path) -> tuple[Path, object]:
     regular(target)
     fd, name = tempfile.mkstemp(prefix=".retention-", dir=target.parent)
     temp = Path(name)
-    raw = stack.enter_context(os.fdopen(fd, "wb"))
-    if compressed and target.exists():
-        with target.open("rb") as previous:
-            shutil.copyfileobj(previous, raw)
-    stream = stack.enter_context(gzip.GzipFile(fileobj=raw, mode="wb")) if compressed else raw
-    return temp, stream
+    return temp, stack.enter_context(os.fdopen(fd, "wb"))
 
 
 def compact(path: Path, today: date, *, rotate: bool) -> dict:
-    """Caller holds directory lock. Streaming, secure temporary replacements."""
+    """Under the writer lock, filter records and stage uncompressed daily archives."""
     result = {"scanned": 0, "expired": 0, "archived": 0}
     if not regular(path):
         return result
@@ -99,9 +94,12 @@ def compact(path: Path, today: date, *, rotate: bool) -> dict:
     temporary: list[tuple[Path, Path]] = []
     try:
         with ExitStack() as stack:
-            def output(target: Path, compressed: bool = False):
-                temp, stream = _open_temp_output(stack, target, compressed=compressed)
+            def output(target: Path, *, append: bool = False):
+                temp, stream = _open_temp_output(stack, target)
                 temporary.append((temp, target))
+                if append and target.exists():
+                    with target.open("rb") as previous:
+                        shutil.copyfileobj(previous, stream)
                 return stream
 
             active = output(path)
@@ -114,8 +112,8 @@ def compact(path: Path, today: date, *, rotate: bool) -> dict:
                         result["expired"] += 1
                     elif rotate and fallback < today:
                         if fallback not in archives:
-                            target = path.with_name(f"{path.name}.{fallback.isoformat()}.gz")
-                            archives[fallback] = output(target, True)
+                            target = path.with_name(f"{path.name}.{fallback.isoformat()}")
+                            archives[fallback] = output(target, append=True)
                         archives[fallback].write(line)
                         result["archived"] += 1
                     else:
@@ -133,8 +131,11 @@ def _compress_rotated_file(path: Path) -> None:
     temp: Path | None = None
     try:
         with ExitStack() as stack:
-            temp, archive = _open_temp_output(stack, target, compressed=True)
-            with path.open("rb") as source:
+            temp, raw = _open_temp_output(stack, target)
+            if target.exists():
+                with target.open("rb") as previous:
+                    shutil.copyfileobj(previous, raw)
+            with gzip.GzipFile(fileobj=raw, mode="wb") as archive, path.open("rb") as source:
                 shutil.copyfileobj(source, archive)
         os.replace(temp, target)
         path.unlink()

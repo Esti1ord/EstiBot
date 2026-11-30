@@ -130,7 +130,7 @@ class HistoryIndex:
         revocations = self.directory / "shared-recalled.jsonl"
         if revocations.exists() or revocations.is_symlink():
             paths.append(revocations)
-        return sorted(paths, key=lambda p: (p.suffix != ".jsonl", p.as_posix()))
+        return sorted(paths, key=lambda p: (p != revocations, p.suffix != ".jsonl", p.as_posix()))
 
     def _insert(self, connection, path, raw, position):
         name = path.relative_to(self.directory).as_posix()
@@ -192,9 +192,17 @@ class HistoryIndex:
             name = path.relative_to(self.directory).as_posix()
             if time.monotonic() > deadline or self.bytes_read >= 64*1024*1024:
                 self.partial = True
+                if path.name == 'shared-recalled.jsonl':
+                    return False
                 break
             try:
-                metadata = chat_archive._safe_file(path)
+                with chat_archive.group_archive_lock(self.directory):
+                    metadata = chat_archive._safe_file(path)
+                if metadata is None:
+                    if path.name == 'shared-recalled.jsonl':
+                        raise OSError('revocation overlay disappeared')
+                    self._purge_file(connection, name)
+                    continue
                 old = connection.execute("SELECT * FROM files WHERE file=?", (name,)).fetchone()
                 if old and (old['device'], old['inode'], old['size'], old['mtime']) == (
                         metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns):
@@ -206,7 +214,7 @@ class HistoryIndex:
                         raise OSError("archive identity changed")
                     offset = old['offset'] if old else 0
                     append = bool(old and old['device'] == opened.st_dev and old['inode'] == opened.st_ino
-                                  and opened.st_size > old['size'] and offset <= opened.st_size)
+                                  and metadata.st_size > old['size'] and offset <= metadata.st_size)
                     if append and offset:
                         handle.seek(max(0, offset-64))
                         append = hashlib.sha256(handle.read(min(64, offset))).hexdigest() == old['tail']
@@ -216,12 +224,12 @@ class HistoryIndex:
                     handle.seek(offset)
                     line_limit = chat_archive.MAX_DETAIL_BYTES if path.suffix == '.details' else (
                         chat_archive.MAX_SHARED_BYTES if path.suffix == '.shared' else chat_archive.MAX_APPEND_BYTES)
-                    while handle.tell() < opened.st_size:
+                    while handle.tell() < metadata.st_size:
                         if time.monotonic() > deadline or self.bytes_read >= 64*1024*1024:
                             self.partial = True
                             break
                         start = handle.tell()
-                        raw = handle.readline(line_limit+1)
+                        raw = handle.readline(min(line_limit+1, metadata.st_size-start))
                         self.bytes_read += len(raw)
                         if not raw.endswith(b"\n") or len(raw) > line_limit:
                             handle.seek(start)
@@ -237,24 +245,30 @@ class HistoryIndex:
                     handle.seek(max(0, offset-64))
                     tail = hashlib.sha256(handle.read(min(64, offset))).hexdigest()
                     # Incomplete scans are resumed even if source metadata stays unchanged.
-                    size = opened.st_size if offset == opened.st_size else offset
                     connection.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?,?,?)", (
-                        name, opened.st_dev, opened.st_ino, size, opened.st_mtime_ns, offset, tail))
+                        name, opened.st_dev, opened.st_ino, offset, metadata.st_mtime_ns, offset, tail))
+                    if path.name == 'shared-recalled.jsonl' and offset < metadata.st_size:
+                        connection.commit()
+                        return False
             except (OSError, ValueError, TypeError, KeyError):
                 self._purge_file(connection, name)
                 self.partial = True
                 if path.name == 'shared-recalled.jsonl':
                     raise OSError("revocation overlay unavailable")
         connection.commit()
+        return True
 
     def connect_synced(self):
         if not self.config.enabled or 'jsonl' not in self.config.formats or not self.directory:
             raise ValueError("archive disabled")
         if not self.directory.exists():
+            self.partial, self.bytes_read = False, 0
             return None
         connection = self._open()
         try:
-            self.sync(connection)
+            if not self.sync(connection):
+                connection.close()
+                return None
             self.lexical_ready = False
             if self.lexical_available:
                 history_lexical.refresh(connection, select=HistoryTools._select(), text=HistoryTools._text)
@@ -273,7 +287,7 @@ class HistoryIndex:
         with _lock(self.path):
             connection = self.connect_synced()
             if connection is None:
-                return {'status':'empty','bytes_read':0}
+                return {'status':'partial' if self.partial else 'empty','bytes_read':self.bytes_read}
             with closing(connection):
                 count = connection.execute('SELECT COUNT(*) FROM messages').fetchone()[0]
                 return {'status':'partial' if self.partial else 'ok', 'indexed_messages':count,
@@ -359,10 +373,10 @@ class HistoryTools:
         partial, chars = False, 0
         with _lock(self.index.path):
             connection = self.index.connect_synced()
+            partial = self.index.partial
             if connection is not None:
                 with closing(connection):
                     excluded = self.excluded()
-                    partial = self.index.partial
                     deadline = time.monotonic() + 4
                     query = self._select() + " AND m.ts>=? AND m.ts<? AND m.direction='inbound' ORDER BY m.ts,m.ref LIMIT 20001"
                     for index, row in enumerate(connection.execute(query, (since, until))):
@@ -398,10 +412,10 @@ class HistoryTools:
         partial, observed = False, set()
         with _lock(self.index.path):
             connection = self.index.connect_synced()
+            partial = self.index.partial
             if connection is not None:
                 with closing(connection):
                     excluded = self.excluded()
-                    partial = self.index.partial
                     deadline = time.monotonic() + 4
                     query = self._select() + " AND m.ts>=? AND m.ts<? AND m.direction='inbound' ORDER BY m.ts,m.ref LIMIT 20001"
                     for index, row in enumerate(connection.execute(query, (since, until))):
@@ -456,6 +470,8 @@ class HistoryTools:
             with _lock(self.index.path):
                 connection = self.index.connect_synced()
                 if connection is None:
+                    if self.index.partial:
+                        return "本地历史暂不可读或索引未就绪；不能据此断言没有发生。"
                     return "本群暂无本地归档；未匹配不代表从未发生。"
                 with closing(connection):
                     excluded = self.excluded()

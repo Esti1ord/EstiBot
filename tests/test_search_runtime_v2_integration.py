@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
 from datetime import datetime
 import threading
@@ -9,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from qq_hermes_bridge import page_fetch, search_config
+from qq_hermes_bridge import answer_tools, page_fetch, search_config
 from qq_hermes_bridge.search.cache import compose_provider_route
 from qq_hermes_bridge.search.contracts import (
     Evidence,
@@ -206,6 +207,37 @@ def test_observer_gets_only_fixed_summaries_and_cannot_break_search():
     assert "2026 MSI" not in serialized
     assert "https://" not in serialized
     assert "tavily-internal-name" not in serialized
+
+
+def test_read_url_evidence_uses_verified_final_url():
+    article = 'https://example.com/article'
+    stack = SimpleNamespace(fetcher=SimpleNamespace(fetch=lambda *args, **kwargs:
+        page_fetch.PageFetchResult(True, excerpt='article contents', final_url=article)))
+    runtime = SearchRuntime(config=_config(), v2_stack=stack)
+    outcome = asyncio.run(runtime.read_url_tool(_turn(), 'https://example.com/short', 1))
+    assert outcome.response.results[0].url == article
+
+
+def test_read_url_rejects_secret_in_selected_search_source_before_dispatch():
+    research = answer_tools.PublicResearch('question', _turn(), search_runtime=None)
+    secret_url = 'https://example.com/page?api_key=syntheticvalue'
+    research.sources.append(Evidence('unread source', secret_url, ''))
+    for args in ({'source':1}, {'url':secret_url}):
+        result = asyncio.run(research.execute('read_url', args, 1))
+        assert json.loads(result)['error'] == 'invalid_url'
+        assert secret_url not in result and not research.attempted
+
+
+def test_subject_invalidation_is_source_and_group_scoped():
+    runtime = SearchRuntime(config=_config(), v2_stack=SearchV2Stack(False))
+    for group, user, ids in ((1, 1, ('10','11')), (1, 2, ('12',)), (2, 1, ('10',))):
+        assert runtime.remember_subject(group, user, 'Project Atlas news', message_ids=ids)
+    runtime.invalidate_subject(1, '10')
+    assert not runtime.resolve_subject(1, 1, '今天的呢')[1]
+    assert runtime.resolve_subject(1, 2, '今天的呢')[1]
+    runtime.invalidate_subject(1)
+    assert not runtime.resolve_subject(1, 2, '今天的呢')[1]
+    assert runtime.resolve_subject(2, 1, '今天的呢')[1]
 
 
 def test_read_url_failure_keeps_operation_and_safe_page_error():

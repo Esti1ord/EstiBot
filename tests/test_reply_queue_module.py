@@ -65,6 +65,15 @@ def test_direct_coalescing_disabled_by_default_keeps_separate_items():
     assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=3, max_pending_direct_replies=3) == 2
 
 
+def test_different_forum_topics_do_not_coalesce():
+    queues = {}
+    for topic in (11, 22):
+        intent = make_direct_intent()
+        intent['event']['message_thread_id'] = topic
+        enqueue_for_test(queues, intent, window_ms=1000, now=1)
+    assert len(queues[1, 'direct']) == 2
+
+
 def test_direct_coalescing_merges_same_group_sender_and_route_with_ordered_prompt_text():
     queues = {}
     first_intent = make_direct_intent(text="Esti 第一条", enqueued_at=10.0)

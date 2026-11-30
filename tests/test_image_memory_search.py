@@ -39,6 +39,26 @@ def test_joint_speaker_time_topic_and_visual_query(tmp_path):
     assert "型号 X42" not in tool.execute({**query, "topic": "相机"})
 
 
+def test_recent_image_survives_large_index(tmp_path, monkeypatch):
+    from qq_hermes_bridge import history_query
+    keyer, archive, tool = prepare(tmp_path)
+    add_image(keyer, archive, tool)
+    index = history_query.HistoryIndex(archive.config, 101)
+    monkeypatch.setattr(history_query.history_lexical, 'install', lambda connection: False)
+    connection = index.connect_synced()
+    try:
+        connection.execute('''WITH RECURSIVE old(num) AS (
+            VALUES(2) UNION ALL SELECT num+1 FROM old WHERE num<=50002)
+            INSERT INTO messages SELECT 'r'||num,'f'||num,'old',?,'','22','member',num,
+            'inbound','old text','[]',num FROM old''', (NOW-86400,))
+        connection.commit()
+    finally:
+        connection.close()
+    assert '型号 X42' in tool.execute({'action':'search_images', 'hours':1})
+    result = tool.execute({'action':'search_images'})
+    assert '型号 X42' in result and '覆盖不完整' in result
+
+
 def test_image_date_is_beijing_calendar_not_utc_or_storage_time(tmp_path):
     keyer, archive, tool = prepare(tmp_path)
     source_time = datetime(2026, 9, 21, 0, 5, tzinfo=image_memory_search.LOCAL_TIMEZONE).timestamp()
@@ -86,6 +106,7 @@ def test_missing_archive_still_returns_visual_but_never_guesses_nickname(tmp_pat
     # Without archive details, eligible visual observations remain readable when turn_key is known,
     # while missing archive config fails closed rather than guessing speaker names.
     detached = memory_tools.MemoryTools(None, 101, keyer=keyer, now=tool.now, image_store=tool.image_store)
+    assert "覆盖不完整" in detached.execute({"action": "search_images"})
     assert "型号 X42" not in detached.execute({"action": "search_images", "speaker": "虚构甲"})
     direct = tool.image_store.search(
         "2499",

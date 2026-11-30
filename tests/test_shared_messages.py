@@ -156,6 +156,40 @@ def test_group_binding_and_revocation_apply_to_cached_contents():
     assert run(subject)["error"] == "message_no_longer_available" and not subject.cache
 
 
+@pytest.mark.parametrize("revoked_id", ["7", "10"])
+def test_quoted_forward_revokes_prepared_and_cached_content(revoked_id):
+    snapshot = message_content.snapshot([seg("forward", content=[seg("node", nickname="甲", content="原文")])], 101)
+    quoted = event([seg("reply", id="10", shared_message=snapshot)])
+    records = shared_messages.records_for_event(quoted, [], 101)
+    assert records[0].required_ids == ("7", "10")
+    available = {"7", "10"}
+    subject = shared_messages.SharedMessages(records, group_id=101, fetch_forward=None, available=available.__contains__)
+    asyncio.run(subject.prepare_inline())
+    assert "原文" in subject.catalog()[0]["预览"]
+    assert run(subject)["status"] == "ok"
+    available.remove(revoked_id)
+    assert subject.catalog() == []
+    assert run(subject)["error"] == "message_no_longer_available"
+
+
+def test_quoted_forward_recalled_during_rpc_does_not_write_back():
+    snapshot = message_content.snapshot([seg("forward", id="received")], 101)
+    records = shared_messages.records_for_event(event([seg("reply", id="10", shared_message=snapshot)]), [], 101)
+    available = {"7", "10"}
+
+    async def fetch(*args):
+        available.remove("10")
+        return {"status": "ok", "retcode": 0, "data": {"messages": [seg("node", content="被撤回原文")]}}
+
+    async def on_read(*args):
+        pytest.fail("revoked forward must not be written back")
+
+    subject = shared_messages.SharedMessages(records, group_id=101, fetch_forward=fetch,
+                                             available=available.__contains__, on_read=on_read)
+    assert run(subject)["error"] == "message_no_longer_available"
+    assert not subject.catalog() and not subject.cache
+
+
 @pytest.mark.parametrize("change", [{}, {"group_id": 202}, {"message_type": "private"}, {"message_id": 999}])
 def test_legacy_placeholder_reads_known_message_and_validates_its_group(change):
     seen = []

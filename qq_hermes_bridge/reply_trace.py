@@ -56,7 +56,7 @@ class Store:
             if value.get("type") == "record":
                 return {"type": "record", "data": {"file": "[audio omitted]"}}
             return {
-                str(k)[:80]: self._clean(v, depth + 1)
+                text_utils.redact_secrets(str(k), extra_secrets=self.secrets)[:80]: self._clean(v, depth + 1)
                 for k, v in list(value.items())[:128]
                 if str(k).lower() not in HIDDEN_KEYS
             }

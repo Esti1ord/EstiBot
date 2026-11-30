@@ -84,7 +84,7 @@ def test_same_group_direct_replies_are_queued_and_drained_sequentially(monkeypat
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -125,7 +125,7 @@ def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -162,7 +162,7 @@ def test_same_user_sequential_direct_questions_are_not_cooldown_suppressed(monke
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -198,7 +198,7 @@ def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_me
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -241,7 +241,7 @@ def test_same_user_direct_burst_does_not_coalesce_reply_or_media_messages(monkey
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -275,7 +275,7 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 单独处理", user_id=3, message_id=501)
@@ -326,7 +326,7 @@ def test_direct_typed_search_output_is_naturalized_and_uses_one_real_trace(monke
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "build_prompt", lambda *_args, **_kwargs: "prompt")
     monkeypatch.setattr(bridge, "generate_direct_agent_reply", fake_agent_generate)
@@ -423,7 +423,7 @@ def test_compatible_generate_text_raw_typeerror_is_not_masked(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -457,7 +457,7 @@ def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeyp
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -513,7 +513,7 @@ def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drai
         sent.append((group_id, message))
         if group_id == 975805598:
             return {"status_code": 500, "error": "send_failed"}
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -548,7 +548,7 @@ def test_direct_reply_empty_model_output_sends_visible_failure_notice(monkeypatc
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 空输出问题", user_id=1, message_id=301)
@@ -579,7 +579,7 @@ def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -686,7 +686,7 @@ def test_repeated_failure_notice_model_echo_uses_bounded_visible_failure(monkeyp
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -855,7 +855,7 @@ def test_direct_reply_fallback_like_successful_output_is_not_suppressed(monkeypa
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti fallback 问题", user_id=1, message_id=302)
@@ -876,7 +876,7 @@ def test_direct_reply_same_as_recent_bot_wording_is_not_suppressed(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 刚才那句再说一下", user_id=1, message_id=303)
@@ -900,7 +900,7 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
@@ -932,7 +932,7 @@ def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkey
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
@@ -1072,6 +1072,33 @@ def test_send_group_msg_exception_log_does_not_include_url_token_or_message(monk
     assert "secret-onebot.example.test" not in rendered
     assert "PRIVATE OUTBOUND MESSAGE" not in rendered
     assert "private message" not in rendered
+    assert {'type': 'send_group_msg_error', 'error': 'unknown'} in logs
+
+
+def test_send_status_is_content_safe_in_logs_and_stats(monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, 'ONEBOT_REVERSE_WS_ENABLED', False)
+    records = []
+    async def send(*args, **kwargs):
+        return {'status': 'secret status', 'error': 'secret error', 'retcode': 'secret code'}
+    monkeypatch.setattr(bridge.outbound, 'send_group_msg', send)
+    monkeypatch.setattr(bridge, 'log', records.append)
+    monkeypatch.setattr(bridge, 'runtime_stat', lambda name, **fields: records.append(fields))
+    asyncio.run(bridge.send_group_msg(101, 'body'))
+    assert [item['onebot_status'] for item in records] == ['unknown', 'unknown']
+    assert 'secret' not in repr(records)
+
+
+def test_scheduled_delivery_requires_a_receipt_or_definite_rejection(monkeypatch):
+    bridge = load_bridge_module()
+    async def run():
+        for data, expected in (({'status': 'ok'}, 'delivery_unknown'), ({'error': 'lost'}, 'delivery_unknown'),
+                               ({'status': 'failed', 'retcode': 1}, 'failed')):
+            async def send(*args, **kwargs):
+                return data, False
+            monkeypatch.setattr(bridge, 'send_group_msg_rate_limited', send)
+            assert await bridge._send_scheduled_message(101, 'body', 'text', '', lambda: True) == expected
+    asyncio.run(run())
 
 
 
@@ -1092,7 +1119,7 @@ def test_direct_strong_model_profile_applies_to_reply_to_bot_and_media_only(monk
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
@@ -1151,7 +1178,7 @@ def test_direct_reply_emits_content_safe_performance_stats(monkeypatch):
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
-        return {"ok": True}
+        return {"status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 

@@ -25,6 +25,11 @@ class SharedRecord:
     payload: str = field(repr=False)
     lookup_message: bool = False
     archive_id: str = field(default="", repr=False)
+    required_ids: tuple[str, ...] = field(init=False, repr=False)
+
+    def __post_init__(self):
+        object.__setattr__(self, "required_ids", tuple(dict.fromkeys(
+            mid for mid in (self.parent_id, self.archive_id) if mid)))
 
 
 def records_for_event(event: dict, recent: list[dict], group_id: int) -> tuple[SharedRecord, ...]:
@@ -37,7 +42,7 @@ def records_for_event(event: dict, recent: list[dict], group_id: int) -> tuple[S
         if not snapshot:
             return
         payload = json.dumps(snapshot["message"], ensure_ascii=False)
-        key = (str(parent_id), payload)
+        key = (str(parent_id), archive_id, payload)
         if key in seen:
             return
         seen.add(key)
@@ -74,7 +79,7 @@ class SharedMessages:
     def __init__(self, records: tuple[SharedRecord, ...], *, group_id: int,
                  fetch_forward: Callable[[str, float], Awaitable[dict]],
                  fetch_message: Callable[[str], Awaitable[dict]] | None = None,
-                 available: Callable[[str], bool] = lambda _: True,
+                 available: Callable[[str], bool] | None = None,
                  image_text: Callable[[dict], str] | None = None,
                  mention_text: Callable[[dict], str] | None = None,
                  on_read: Callable[[SharedRecord, str, bool, dict], Awaitable[None]] | None = None,
@@ -90,16 +95,21 @@ class SharedMessages:
         self.cache: dict[int, tuple[str, bool, list[str], list[dict]]] = {}
         self.previews: dict[int, tuple[str, bool]] = {}
 
+    def _available(self, record: SharedRecord) -> bool:
+        return self.available is None or all(self.available(mid) for mid in record.required_ids)
+
     async def prepare_inline(self):
         """Expose already received content without another model round or RPC."""
         remaining = 16_000
         for i, record in enumerate(self.records, 1):
-            if record.lookup_message or remaining <= 0 or (record.parent_id and not self.available(record.parent_id)):
+            if record.lookup_message or remaining <= 0 or not self._available(record):
                 continue
             bound = min(PAGE_CHARS if i == 1 else 2000, remaining)
             walk = _Reader(None, deadline=time.monotonic()+1, image_text=self.image_text,
                            mention_text=self.mention_text, author_text=self.author_text, max_chars=bound)
             await walk.message(json.loads(record.payload), depth=0)
+            if not self._available(record):
+                continue
             body = "".join(walk.parts)
             complete = not walk.errors and not walk.truncated
             self.previews[i] = body, complete
@@ -110,6 +120,8 @@ class SharedMessages:
     def catalog(self) -> list[dict]:
         result = []
         for i, record in enumerate(self.records, 1):
+            if not self._available(record):
+                continue
             prepared = self.previews.get(i)
             preview = prepared[0] if prepared else "旧版格式占位；可读取原消息" if record.lookup_message else onebot.message_to_text(json.loads(record.payload))
             bound = len(preview) if prepared else 300
@@ -126,7 +138,7 @@ class SharedMessages:
             return json.dumps({"status": "not_executed", "error": "invalid_locator"})
         record = self.records[index-1]
         walk = None
-        if record.parent_id and not self.available(record.parent_id):
+        if not self._available(record):
             self.cache.pop(index, None)
             return json.dumps({"status": "unavailable", "error": "message_no_longer_available"})
         if index not in self.cache:
@@ -160,7 +172,7 @@ class SharedMessages:
         else:
             result = self.cache[index]
         # A recall/eviction during the RPC also revokes already expanded contents.
-        if record.parent_id and not self.available(record.parent_id):
+        if not self._available(record):
             self.cache.pop(index, None)
             return json.dumps({"status": "unavailable", "error": "message_no_longer_available"})
         if self.on_read and walk is not None:
@@ -172,7 +184,7 @@ class SharedMessages:
             except Exception:
                 pass
             self.previews[index] = result[0], result[1]
-        if record.parent_id and not self.available(record.parent_id):
+        if not self._available(record):
             self.cache.pop(index, None)
             return json.dumps({"status": "unavailable", "error": "message_no_longer_available"})
         body, complete, errors, spans = result

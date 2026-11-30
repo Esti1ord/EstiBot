@@ -6,6 +6,8 @@ from dataclasses import replace
 
 import httpx
 
+from ...page_fetch import bounded_search_response
+
 from ...search_config import DEFAULT_DEEPSEEK_SEARCH_ENDPOINT, SearchConfig, SearchProviderConfig
 from .. import policy
 from ..contracts import SearchRequest, SearchResponse
@@ -80,13 +82,14 @@ class DeepSeekProvider:
         timeout = min(self._config.timeout_seconds,
                       request.timeout_seconds if request.timeout_seconds is not None else self._config.timeout_seconds)
         try:
-            with httpx.Client(trust_env=False, transport=self._transport) as client:
-                response = client.post(
-                    self._route.endpoint,
-                    headers={"Authorization": f"Bearer {key}"},
-                    json={"query": request.query, "count": request.max_results, "need_content": False},
-                    timeout=timeout, follow_redirects=False,
-                )
+            response = bounded_search_response(
+                "POST",
+                self._route.endpoint,
+                transport=self._transport,
+                headers={"Authorization": f"Bearer {key}"},
+                json={"query": request.query, "count": request.max_results, "need_content": False},
+                timeout=timeout, follow_redirects=False,
+            )
         except httpx.TimeoutException:
             return self._failure("timeout")
         except httpx.HTTPError:
