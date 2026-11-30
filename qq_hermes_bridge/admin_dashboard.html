@@ -518,7 +518,7 @@
       text-transform: uppercase;
       color: var(--accent);
     }
-    .hero-headline { font-size: 21px; font-weight: 750; letter-spacing: -0.025em; line-height: 1.3; }
+    .hero-headline { font-size: 21px; font-weight: 750; letter-spacing: -0.025em; line-height: 1.3; overflow-wrap: anywhere; }
     .hero-sub { font-size: 12.5px; color: var(--muted); }
     .hero-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
 
@@ -1241,7 +1241,7 @@
           <div class="panel-head">
             <div>
               <h2>群聊概览</h2>
-              <p>已启用群聊的上下文缓存与当前任务队列状态（群名超 5 字自动省略）</p>
+              <p>已启用群聊的上下文缓存与当前任务队列状态</p>
             </div>
           </div>
           <div class="table-wrap">
@@ -1412,9 +1412,13 @@ function clock(v) { const d=v?new Date(v):new Date(); return Number.isNaN(d.getT
 function duration(v) { const s=Math.max(0,Math.floor(number(v))); return s<60?`${s} 秒`:s<3600?`${Math.floor(s/60)} 分 ${s%60} 秒`:s<86400?`${Math.floor(s/3600)} 小时 ${Math.floor(s%3600/60)} 分`:`${Math.floor(s/86400)} 天 ${Math.floor(s%86400/3600)} 小时`; }
 function localTime(v) { return v==null?'—':new Date(v*1000).toLocaleString('zh-CN',{hour12:false}); }
 function windowLabel() { return $('usage-hours').selectedOptions[0].textContent; }
-function shortGroupName(g) {
+function fullGroupName(g) {
   const raw = String(g?.group_name || '').trim();
-  if (!raw) return '未命名群聊';
+  return raw || '未命名群聊';
+}
+function shortGroupName(g) {
+  const raw = fullGroupName(g);
+  if (raw === '未命名群聊') return raw;
   const chars = Array.from(raw);
   return chars.length > 5 ? `${chars.slice(0, 5).join('')}…` : raw;
 }
@@ -1592,7 +1596,7 @@ function renderState(s) {
   /* Hero Copy & Chips */
   const curGroup = groups.find(g => Number(g.group_id) === selectedGroupId);
   $('hero-headline').textContent = online
-    ? `Esti 在线值守中 · 当前观察「${shortGroupName(curGroup)}」`
+    ? `Esti 在线值守中 · 当前观察「${fullGroupName(curGroup)}」`
     : '连接状态波动 · 请留意下方诊断提示';
   clear($('hero-chips'));
   const chips = [
@@ -1644,8 +1648,9 @@ function renderState(s) {
   clear($('group-rows'));
   groups.forEach(g=>{
     const row=el('tr'),a=(g.direct_inflight?1:0),q=number(g.queues?.total);
-    const nameCell=cell(row,shortGroupName(g));
-    nameCell.title=String(g.group_name||'未命名群聊');
+    const full=fullGroupName(g);
+    const nameCell=cell(row,full);
+    nameCell.title=full;
     cell(row,fmt(g.context?.recent_message_count),'num');
     cell(row,g.model?.model||'默认');
     cell(row,a?`生成 ${a} 条${q?` · 排队 ${q} 条`:''}`:q?`排队 ${q} 条`:'空闲');
