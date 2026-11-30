@@ -198,8 +198,6 @@ async def generate_direct_agent_reply(rt: Any,
                 meme_items = await rt.asyncio.to_thread(rt.meme_store(group_id).list_catalog)
             except (OSError, ValueError, rt.meme_stickers.sqlite3.Error):
                 rt.log({'type': 'meme_catalog_unavailable'})
-            if meme_items:
-                enabled_actions.add('send_meme')
         if rt.fun_group_enabled("wordcloud", group_id):
             enabled_actions.add("wordcloud")
         if rt.DRAW_ENABLED:
@@ -261,11 +259,9 @@ async def generate_direct_agent_reply(rt: Any,
                     or rt._reply_trace_epochs.get(group_id, 0) != understanding_epoch):
                 return '{"status":"unavailable"}'
             if name in rt.action_tools.NAMES:
-                if name == 'send_meme' and not any(item['meme_id'] == args.get('meme_id') for item in meme_items):
-                    return '{"status":"unavailable"}'
                 return await rt.execute_group_action_tool(event, name, args, targets=targets,
                     outputs=action_outputs, epoch=understanding_epoch,
-                    **({'accept_meme_text': accept} if name in {'send_meme', 'sing_song'} else {}))
+                    **({'accept_meme_text': accept} if name == 'sing_song' else {}))
             submit = rt.submit_draw_tool if name == "draw" else rt.submit_speak_tool
             if name == "draw" and rt.answer_agent.valid_arguments(args, rt.answer_agent.DRAW_TOOL) and "reference_images" in args:
                 if not await hydrate_images(args["reference_images"]) or queued_intent.get("_trigger_recalled"):
@@ -714,7 +710,17 @@ async def generate_direct_agent_reply(rt: Any,
         if ledger is None:
             ledger = rt.answer_budget.Budget(answer_deadline)
 
+    meme_id_set = frozenset(item['meme_id'] for item in meme_items)
+    meme_store_ref = rt.meme_store(group_id) if meme_id_set else None
+
+    async def prepare_meme_candidate(meme_id: str):
+        if not rt.MEME_STICKERS_ENABLED or meme_store_ref is None or meme_id not in meme_id_set:
+            return None
+        return await rt.asyncio.to_thread(meme_store_ref.load_for_send, meme_id)
+
     async def send_text_candidate(candidate, timeout):
+        if not rt.TEXT_SEND_TOOL_ENABLED:
+            return text_turn.receipt('not_sent', reason='unavailable')
         generated, evidence = await package_answer(candidate)
         receipt = await text_turn.send(generated, evidence, timeout)
         if receipt.get("status") == "sent":
@@ -722,6 +728,67 @@ async def generate_direct_agent_reply(rt: Any,
             if own_opt_out_until is not None:
                 text_turn.closed = True
         rt.runtime_stat("text_send", status=receipt["status"], count=text_turn.sent_count)
+        return receipt
+
+    async def send_meme_candidate(payload, timeout):
+        if not rt.MEME_STICKERS_ENABLED or meme_store_ref is None:
+            return {'status': 'not_sent', 'reason': 'unavailable'}
+        meme_id, reply_id, loaded = payload
+        raw, meta = loaded
+        label = f"[表情包：{meta['name']}]"
+        interaction_id = rt.runtime_interaction_id(event)
+
+        async def deliver_one():
+            segments = ([{'type': 'reply', 'data': {'id': reply_id}}] if reply_id else [])
+            segments.append({'type': 'image', 'data': {
+                'file': 'base64://' + rt.base64.b64encode(raw).decode('ascii'),
+                'sub_type': 1, 'summary': '[动画表情]',
+            }})
+            followup = bool(rt.CONVERSATION_CANDIDATE_STAGE == 'context' and text_turn.has_output and rt.MIN_SECONDS_BETWEEN_REPLIES > 0)
+            text_turn.dispatching = True
+            rt.trace_reply_event(event, "send_start", message=segments, failure_notice=False)
+            send_start = rt.runtime_now()
+            scope_token = rt._outbound_dedupe_scope.set(interaction_id)
+            try:
+                data, suppressed = await rt.send_group_msg_rate_limited(
+                    group_id, segments, once=True,
+                    scope=f"meme-{meme_id}:{interaction_id}",
+                    before_send=lambda: '' if (rt.MEME_STICKERS_ENABLED and text_turn.available() and not text_turn.closed) else 'text_source_changed',
+                    text_followup=followup,
+                )
+                if reply_id and not suppressed and rt.outbound.definitely_rejected(data):
+                    segments = segments[1:]
+                    data, suppressed = await rt.send_group_msg_rate_limited(
+                        group_id, segments, once=True,
+                        scope=f"meme-{meme_id}-plain:{interaction_id}",
+                        before_send=lambda: '' if (rt.MEME_STICKERS_ENABLED and text_turn.available() and not text_turn.closed) else 'text_source_changed',
+                        text_followup=followup,
+                    )
+            finally:
+                rt._outbound_dedupe_scope.reset(scope_token)
+            rt.trace_reply_event(event, "send_result", response=data, suppressed=suppressed,
+                                 duration_ms=rt.runtime_elapsed_ms(send_start))
+            receipt_id = rt.chat_archive.outbound_message_id(data)
+            if suppressed or not rt.send_group_msg_succeeded(data) or not receipt_id:
+                if not suppressed and not rt.outbound.definitely_rejected(data):
+                    return {'status': 'delivery_unknown'}
+                return {'status': 'not_sent', 'reason': (data or {}).get('suppressed_reason') or 'not_delivered'}
+            if text_turn.available():
+                rt.remember_bot_reply(group_id, label, event.get('self_id'))
+                rt.recent_messages_for_group(group_id)[-1]['message_id'] = receipt_id
+                if rt.CONTEXT_PERSIST_ENABLED:
+                    await rt.save_context_cache_async()
+                rt.mark_user_replied(group_id, event.get('user_id'))
+            rt._meme_last_sent_at[group_id] = rt.time.monotonic()
+            await rt.asyncio.to_thread(meme_store_ref.record_bot_use, meme_id)
+            return {'status': 'sent', 'message_id': receipt_id, 'meme_id': meme_id, 'label': label}
+
+        receipt = await text_turn.send_meme(deliver_one, timeout)
+        if receipt.get("status") == "sent":
+            arrival_reader.acknowledge_sent(receipt.get("message_id", ""))
+            if own_opt_out_until is not None:
+                text_turn.closed = True
+        rt.runtime_stat("meme_send", status=receipt["status"], count=len(text_turn.meme_receipts))
         return receipt
 
     if (ledger is None and rt.GLM_RESOLVED_REPLY_ENABLED and controller_state is not None
@@ -748,6 +815,8 @@ async def generate_direct_agent_reply(rt: Any,
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
         observe=observe_answer,
         **({"text_turn": text_turn, "send_text": send_text_candidate} if text_turn is not None else {}),
+        **({"meme_ids": meme_id_set, "prepare_meme": prepare_meme_candidate, "send_meme": send_meme_candidate}
+           if text_turn is not None and meme_id_set else {}),
         **({"action_outputs": action_outputs} if action_outputs is not None else {}),
         **({"budget": ledger} if ledger is not None else {}),
         **({"delegation": delegation} if delegation is not None else {}))
@@ -1024,7 +1093,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         if text_turn is not None:
             if text_turn.duplicate(reply):
                 return {"ok": True, "replied": False, "ignored": "duplicate_text"}
-            if rt.CONVERSATION_CANDIDATE_STAGE == 'context' and text_turn.sent_count and rt.MIN_SECONDS_BETWEEN_REPLIES > 0:
+            if rt.CONVERSATION_CANDIDATE_STAGE == 'context' and text_turn.has_output and rt.MIN_SECONDS_BETWEEN_REPLIES > 0:
                 send_options['text_followup'] = True
             text_turn.dispatching = True
         send_start = rt.runtime_now()
@@ -1194,16 +1263,22 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
                                       "text": reply}
         return result
 
-    if (rt.TEXT_SEND_TOOL_ENABLED and model_actions
-            and rt.DIRECT_ANSWER_AGENT_ENABLED and controller_source_guard and not opportunity
+    meme_turn_candidate = bool(rt.MEME_STICKERS_ENABLED and not rt.telegram_adapter.is_telegram_private(group_id))
+    initial_text_enabled = bool(rt.TEXT_SEND_TOOL_ENABLED)
+    if ((initial_text_enabled or meme_turn_candidate) and model_actions
+            and rt.DIRECT_ANSWER_AGENT_ENABLED and controller_source_guard
+            and (not opportunity or bool(queued_intent.get("_atmosphere_entry")))
             and not event.get("_speak_command")):
         text_turn = rt.text_sending.TextTurn(deliver_generated, available=lambda: (
-            rt.TEXT_SEND_TOOL_ENABLED
+            (rt.TEXT_SEND_TOOL_ENABLED if initial_text_enabled else rt.MEME_STICKERS_ENABLED)
             and rt.conversation_controller_active(event) and rt.direct_reply_actions_active(event)
             and rt.is_allowed_group(event) and rt.sender_access_permitted(event)
             and rt.group_id_from_event(event, default=None) == group_id
             and rt._reply_trace_epochs.get(group_id, 0) == opportunity_epoch
-            and not queued_intent.get("_trigger_recalled")), limit=3 if rt.CONVERSATION_CANDIDATE_STAGE == 'context' else 2)
+            and not queued_intent.get("_trigger_recalled")
+            and (not opportunity or rt.reply_opportunity_active(event, queued_intent))),
+            limit=3 if rt.CONVERSATION_CANDIDATE_STAGE == 'context' else 2,
+            allow_send_text=initial_text_enabled)
         queued_intent["_text_turn"] = text_turn
     try:
         if not model_actions:
@@ -1321,7 +1396,7 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         perf["generation_ms"] = generation_ms
         perf["e2e_ms"] = rt.interaction_e2e_ms(interaction_id, event_received_at)
         rt.record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
-            output_len=sum(len(r["text"]) for r in text_turn.receipts), duration_start=start, perf=perf)
+            output_len=sum(len(r["text"]) for r in text_turn.receipts + text_turn.meme_receipts), duration_start=start, perf=perf)
         return result
     if isinstance(outputs, rt.action_tools.Outputs) and outputs.has_output and (
             generated.get("generation_failed") or not generated.get("reply")

@@ -241,7 +241,10 @@ async def run(messages: list[dict], *, tools: list[dict],
               action_outputs: action_tools.Outputs | None = None,
               draw_in_progress: Callable[[], bool] | None = None,
               text_turn: text_sending.TextTurn | None = None,
-              send_text: Callable[[Answer, float], Awaitable[dict]] | None = None) -> Answer:
+              send_text: Callable[[Answer, float], Awaitable[dict]] | None = None,
+              meme_ids: frozenset[str] = frozenset(),
+              prepare_meme: Callable[[str], Awaitable[object]] | None = None,
+              send_meme: Callable[[object, float], Awaitable[dict]] | None = None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
     voice_enabled = voice_enabled and controller is None and targets is not None
     if controller is not None:
@@ -397,16 +400,22 @@ async def run(messages: list[dict], *, tools: list[dict],
     direct_text = bool(controller and controller.plan_optional)
     text_tools = text_sending.schemas(plan_optional=direct_text)
     if text_turn is not None and send_text is not None and controller is not None:
-        session[0]["content"] += "\n\n" + (text_sending.DIRECT_POLICY if controller.plan_optional else text_sending.POLICY)
+        if text_turn.allow_send_text:
+            session[0]["content"] += "\n\n" + (text_sending.DIRECT_POLICY if controller.plan_optional else text_sending.POLICY)
     else:
         text_turn = None
+    meme_enabled = bool(text_turn is not None and send_meme is not None and meme_ids)
     if action_outputs is not None:
         session[0]["content"] += "\n\n" + action_tools.POLICY
     text_rechecks = 0
     specs = {t["function"]["name"]: t for t in tools}
     # The API receives only the current phase's tool subset. Keep the enabled
     # names available through expression without maintaining a second registry.
-    capability_names = list(specs) + (["send_text"] if text_turn is not None else [])
+    capability_names = (
+        list(specs)
+        + (["send_text"] if text_turn is not None and text_turn.allow_send_text else [])
+        + (["send_meme"] if meme_enabled else [])
+    )
     if capability_names:
         session[0]["content"] += "\n\n本轮已启用功能（按当前阶段的工具列表调用，未调用的不算已执行）：" + "、".join(capability_names)
     draw_status = "not_called" if "draw" in specs else None
@@ -548,14 +557,18 @@ async def run(messages: list[dict], *, tools: list[dict],
             request_tools = [s for s in request_tools if s["function"]["name"] not in (SEND_TOOLS | MUTATING_TOOLS)]
         if text_turn is not None:
             # These controls complete speech; closing retrieval must not hide them.
-            if (controller.plan is not None or controller.plan_optional and participation_decided) and not text_turn.closed and text_turn.sent_count < text_turn.limit:
-                request_tools.extend(text_tools[:1])
-            if text_turn.has_output:
-                request_tools.extend(text_tools[1:])
-            round_notes.append({"role": "user", "content":
-                f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
-                "已发内容不要重复；说完可 finish_reply。"
-                + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
+            can_speak_now = controller.plan is not None or controller.plan_optional and participation_decided
+            if text_turn.allow_send_text:
+                if can_speak_now and not text_turn.closed and text_turn.sent_count < text_turn.limit:
+                    request_tools.extend(text_tools[:1])
+                if text_turn.has_output:
+                    request_tools.extend(text_tools[1:])
+                round_notes.append({"role": "user", "content":
+                    f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
+                    "已发内容不要重复；说完可 finish_reply。"
+                    + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
+            if meme_enabled and can_speak_now and not text_turn.closed and not text_turn.meme_sent:
+                request_tools.append(text_sending.SEND_MEME_SCHEMA)
         if action_outputs is not None and action_outputs.external:
             if action_outputs.has_output and not any(t["function"]["name"] == "finish_reply" for t in request_tools):
                 request_tools.extend(text_tools[1:])
@@ -672,11 +685,14 @@ async def run(messages: list[dict], *, tools: list[dict],
                 text_turn.closed = True
             return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
         send_calls = [call for call in tool_calls if call["function"]["name"] == "send_text"]
+        meme_calls = [call for call in tool_calls if call["function"]["name"] == "send_meme"]
         reads_after_send = []
         if draw_request and (participation_decided or reply_required) and (
-                not tool_calls or len(send_calls) == 1 and (direct_text or len(tool_calls) == 1)):
+                not tool_calls
+                or (len(send_calls) == 1 and (direct_text or len(tool_calls) == 1))
+                or (not send_calls and len(meme_calls) == len(tool_calls) == 1)):
             draft = message.get("content") or ""
-            if tool_calls:
+            if send_calls:
                 try:
                     args = json.loads(send_calls[0]["function"]["arguments"])
                     draft = "\n".join(bubble['text'] for bubble in text_sending.extract_bubbles(args, plan_optional=direct_text))
@@ -698,69 +714,143 @@ async def run(messages: list[dict], *, tools: list[dict],
                               rounds=rounds, tool_calls=calls, output_tokens=used,
                               delivery=delivery or targets.default_delivery())
         if (text_turn is not None or action_outputs is not None) and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
-            calls += 1
-            call = send_calls[0] if direct_text and len(send_calls) == 1 else tool_calls[0]
-            name = call["function"]["name"]
+            conv_calls = [c for c in tool_calls if c["function"]["name"] in text_sending.NAMES]
+            finish_calls = [c for c in conv_calls if c["function"]["name"] == "finish_reply"]
+            other_calls = [c for c in tool_calls if c["function"]["name"] not in text_sending.NAMES]
             outcome = None
-            selected = None
-            args = {}
+            call_outcomes: dict[str, dict] = {}
+            end_turn_requested = bool(meme_calls)
             try:
                 advertised = {t["function"]["name"]: t for t in request_tools}
                 # Background delivery can finish while the model is answering.
                 # Accept completion against the actual receipt at execution time.
-                if (name == "finish_reply" and ((text_turn is not None and text_turn.has_output)
+                if (finish_calls and ((text_turn is not None and text_turn.has_output)
                         or (action_outputs is not None and action_outputs.has_output))):
-                    advertised[name] = text_tools[1]
-                argument_limit = text_sending.MAX_BATCH_ARGUMENT_CHARS if direct_text and name == 'send_text' else text_sending.MAX_ARGUMENT_CHARS
-                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=argument_limit)
-                if name == "send_text":
-                    args = text_sending.normalize_arguments(args)
-                if len(tool_calls) > 1:
-                    if not (direct_text and len(send_calls) == 1 and allow_tools and (participation_decided or reply_required)
-                            and args.get("end_turn") is not True and deadline - time.monotonic() > 8):
+                    advertised["finish_reply"] = text_tools[1]
+                if finish_calls:
+                    calls += 1
+                    f_call = finish_calls[0]
+                    f_args = conversation_controller.parse_arguments(f_call["function"]["arguments"], max_chars=text_sending.MAX_ARGUMENT_CHARS)
+                    if (len(tool_calls) != 1 or turn.truncated
+                            or (message.get("content") or "").strip() and not (controller is not None and controller.plan_optional)
+                            or "finish_reply" not in advertised or not valid_arguments(f_args, advertised["finish_reply"])
+                            or not tool_choice_allowed or calls > 24
+                            or (budget is not None and not budget.take_tool(1))):
                         raise ValueError("text_protocol")
-                    reads_after_send = [other for other in tool_calls if other is not call]
-                    for read in reads_after_send:
-                        read_name = read['function']['name']
-                        if (read_name not in specs or read_name not in advertised or read_name in SEND_TOOLS | MUTATING_TOOLS
-                                or read_name in {'choose_delivery', 'skip_reply', 'finish_reply', 'send_text'}
-                                or not valid_arguments(conversation_controller.parse_arguments(read['function']['arguments']), specs[read_name])):
-                            raise ValueError("text_protocol")
-                if (turn.truncated
-                        or (message.get("content") or "").strip() and not (controller is not None and controller.plan_optional)
-                        or name not in advertised or not valid_arguments(args, advertised[name])
-                        or not tool_choice_allowed or calls + len(reads_after_send) > 24
-                        or (budget is not None and not budget.take_tool(1 + len(reads_after_send)))):
-                    raise ValueError("text_protocol")
-                if name == "finish_reply":
                     if not ((text_turn is not None and text_turn.has_output)
                             or (action_outputs is not None and action_outputs.has_output)):
                         raise ValueError("text_finish_before_send")
                     if text_turn is not None:
                         text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
+                if other_calls:
+                    calls += 1
+                    if meme_calls:
+                        all_reads = all(
+                            other['function']['name'] in specs
+                            and other['function']['name'] not in SEND_TOOLS | MUTATING_TOOLS
+                            and other['function']['name'] not in {'choose_delivery', 'skip_reply'}
+                            for other in other_calls
+                        )
+                        raise ValueError("meme_with_lookup" if all_reads else "text_protocol")
+                    if not (direct_text and len(send_calls) == 1 and allow_tools and (participation_decided or reply_required)
+                            and deadline - time.monotonic() > 8):
+                        raise ValueError("text_protocol")
+                    s_call = send_calls[0]
+                    s_args = text_sending.normalize_arguments(conversation_controller.parse_arguments(
+                        s_call["function"]["arguments"], max_chars=text_sending.MAX_BATCH_ARGUMENT_CHARS))
+                    if s_args.get("end_turn") is True:
+                        raise ValueError("text_protocol")
+                    reads_after_send = list(other_calls)
+                    for read in reads_after_send:
+                        read_name = read['function']['name']
+                        if (read_name not in specs or read_name not in advertised or read_name in SEND_TOOLS | MUTATING_TOOLS
+                                or read_name in {'choose_delivery', 'skip_reply'}
+                                or not valid_arguments(conversation_controller.parse_arguments(read['function']['arguments']), specs[read_name])):
+                            raise ValueError("text_protocol")
+                    if (turn.truncated or "send_text" not in advertised
+                            or not valid_arguments(s_args, advertised["send_text"])
+                            or not tool_choice_allowed or calls + len(reads_after_send) > 24
+                            or (budget is not None and not budget.take_tool(1 + len(reads_after_send)))):
+                        raise ValueError("text_protocol")
+                    parsed_calls = [(s_call, "send_text", s_args)]
+                    end_turn_requested = False
+                else:
+                    calls += len(conv_calls)
+                    if (turn.truncated
+                            or (message.get("content") or "").strip() and send_calls and not (controller is not None and controller.plan_optional)
+                            or len(meme_calls) > 1 or (not direct_text and len(send_calls) > 1)
+                            or not tool_choice_allowed or calls > 24
+                            or (budget is not None and not budget.take_tool(len(conv_calls)))):
+                        raise ValueError("text_protocol")
+                    parsed_calls = []
+                    for c_obj in conv_calls:
+                        c_name = c_obj["function"]["name"]
+                        if c_name not in advertised:
+                            raise ValueError("meme_invalid_id" if c_name == "send_meme" and not meme_enabled else "text_protocol")
+                        arg_lim = text_sending.MAX_BATCH_ARGUMENT_CHARS if direct_text and c_name == "send_text" else text_sending.MAX_ARGUMENT_CHARS
+                        c_args = conversation_controller.parse_arguments(c_obj["function"]["arguments"], max_chars=arg_lim)
+                        if c_name == "send_text":
+                            c_args = text_sending.normalize_arguments(c_args)
+                            end_turn_requested = end_turn_requested or bool(c_args.get("end_turn", direct_text))
+                        elif set(c_args) - {"meme_id", "reply_to"}:
+                            raise ValueError("text_protocol")
+                        if not valid_arguments(c_args, advertised[c_name]):
+                            if c_name == "send_meme":
+                                raise ValueError("meme_invalid_id" if not (isinstance(c_args.get("meme_id"), str) and 1 <= len(c_args["meme_id"]) <= 16) else "text_invalid_target")
+                            raise ValueError("text_protocol")
+                        parsed_calls.append((c_obj, c_name, c_args))
                 if (text_turn is None or controller is None or not controller.available()
                         or controller.plan is None and not (controller.plan_optional and participation_decided)):
                     raise ValueError("text_plan_required")
-                base = controller.plan.delivery if controller.plan else delivery or targets.default_delivery()
-                bubbles = text_sending.extract_bubbles(args, plan_optional=direct_text)
-                if len(bubbles) > text_turn.limit - text_turn.sent_count - bool(reads_after_send):
+                raw_items = []
+                body_prose = (message.get("content") or "").strip()
+                if meme_calls and not send_calls and body_prose and not reads_after_send:
+                    lead_bubble = {"text": body_prose}
+                    m_args_ref = parsed_calls[0][2]
+                    if "reply_to" in m_args_ref:
+                        lead_bubble["reply_to"] = m_args_ref.pop("reply_to")
+                    raw_items.append(("text", lead_bubble, None))
+                for c_obj, c_name, c_args in parsed_calls:
+                    if c_name == "send_text":
+                        for b in text_sending.extract_bubbles(c_args, plan_optional=direct_text):
+                            raw_items.append(("text", b, c_obj["id"]))
+                    else:
+                        raw_items.append(("meme", dict(c_args), c_obj["id"]))
+                n_text = sum(1 for kind, _, _ in raw_items if kind == "text")
+                if n_text > text_turn.limit - text_turn.sent_count - bool(reads_after_send):
                     raise ValueError("text_protocol")
-                outgoing_batch = []
+                base = controller.plan.delivery if controller.plan else delivery or targets.default_delivery()
+                prepared_batch = []
                 seen_text = set()
-                for bubble in bubbles:
-                    body_text = bubble.pop('text')
-                    if 'addressee' in bubble:
-                        bubble.setdefault('reply_to', '')
-                        bubble.setdefault('mentions', [])
-                    selected = targets.resolve_control(bubble, base)
-                    if selected is None or selected.action != 'speak':
-                        raise ValueError('text_invalid_target')
-                    key = ''.join(body_text.split())
-                    if not accept(body_text) or direct_text and (key in seen_text or text_turn.duplicate(body_text)):
-                        raise ValueError('text_invalid_body')
-                    seen_text.add(key)
-                    outgoing_batch.append(Answer(body_text, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=selected))
+                for kind, item_data, call_id in raw_items:
+                    if kind == "text":
+                        body_text = item_data.pop("text")
+                        if "addressee" in item_data:
+                            item_data.setdefault("reply_to", "")
+                            item_data.setdefault("mentions", [])
+                        selected = targets.resolve_control(item_data, base)
+                        if selected is None or selected.action != "speak":
+                            raise ValueError("text_invalid_target")
+                        key = "".join(body_text.split())
+                        if not accept(body_text) or direct_text and (key in seen_text or text_turn.duplicate(body_text)):
+                            raise ValueError("text_invalid_body")
+                        seen_text.add(key)
+                        prepared_batch.append(("text", Answer(body_text, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=selected), call_id))
+                    else:
+                        m_id = item_data["meme_id"]
+                        if not meme_enabled or text_turn.meme_sent or m_id not in meme_ids:
+                            raise ValueError("meme_invalid_id")
+                        reply_id = ""
+                        if "reply_to" in item_data:
+                            m_sel = targets.resolve_control({"reply_to": item_data["reply_to"]}, reply_actions.Delivery("speak"))
+                            if m_sel is None:
+                                raise ValueError("text_invalid_target")
+                            reply_id = m_sel.reply_id
+                        loaded = await prepare_meme(m_id) if prepare_meme is not None else m_id
+                        if not loaded:
+                            raise ValueError("meme_invalid_id")
+                        prepared_batch.append(("meme", (m_id, reply_id, loaded), call_id))
                 if arrivals is not None and text_rechecks < 1:
                     room = context_budget - 2000 - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
                     if room < 2000:
@@ -776,21 +866,33 @@ async def run(messages: list[dict], *, tools: list[dict],
                             "instruction": "本条尚未发送。结合新增记录修改或保留本轮回复，独立新问题不要代答。"}
                 if outcome is None:
                     receipts = []
-                    for outgoing in outgoing_batch:
+                    per_call: dict[str, list[dict]] = {}
+                    for kind, payload, call_id in prepared_batch:
                         if not controller.available() or not text_turn.available() or text_turn.closed:
                             return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-                        delivery = outgoing.delivery
-                        if controller.plan is not None:
-                            controller.plan = replace(controller.plan, delivery=delivery)
-                        outcome = await send_text(outgoing, max(.001, deadline - time.monotonic()))
-                        if outcome.get('status') != 'sent':
+                        if kind == "text":
+                            delivery = payload.delivery
+                            if controller.plan is not None:
+                                controller.plan = replace(controller.plan, delivery=delivery)
+                            step_out = await send_text(payload, max(.001, deadline - time.monotonic()))
+                        else:
+                            step_out = await send_meme(payload, max(.001, deadline - time.monotonic()))
+                        outcome = step_out
+                        if step_out.get("status") != "sent":
+                            if call_id is not None:
+                                call_outcomes[call_id] = step_out
                             break
-                        receipts.append(outcome)
-                    if len(outgoing_batch) > 1:
-                        outcome = {**outcome, 'sent': receipts}
+                        receipts.append(step_out)
+                        if call_id is not None:
+                            per_call.setdefault(call_id, []).append(step_out)
+                    for cid, items in per_call.items():
+                        call_outcomes[cid] = {**items[-1], "sent": items} if len(items) > 1 else items[0]
+                    if len(prepared_batch) > 1 and outcome and outcome.get("status") == "sent":
+                        outcome = {**outcome, "sent": receipts}
                     if budget is not None:
                         used = budget.used
             except (ValueError, TypeError, KeyError) as error:
+                calls = max(calls, 1)
                 outcome = text_sending.rejected_send(error,
                     planned=controller is not None and controller.plan is not None,
                     plan_optional=controller is not None and controller.plan_optional)
@@ -799,18 +901,22 @@ async def run(messages: list[dict], *, tools: list[dict],
                     break
                 if controller is None:
                     empty_repair_used = True
-            emit("tool_result", round=rounds, tool=name, result=json.dumps(outcome, ensure_ascii=False),
-                 duration_ms=0, returned=outcome.get("status") == "sent")
-            continue_reads = bool(reads_after_send and outcome.get('status') == 'sent')
-            for rejected in ([call] if continue_reads else tool_calls):
-                session.append({"role": "tool", "tool_call_id": rejected["id"],
-                    "content": prompt_service.neutralize_untrusted_prompt_text(json.dumps(outcome, ensure_ascii=False))})
-            if outcome.get("status") == "delivery_unknown":
+            for c_obj in conv_calls:
+                c_res = call_outcomes.get(c_obj["id"], outcome)
+                emit("tool_result", round=rounds, tool=c_obj["function"]["name"],
+                     result=json.dumps(c_res, ensure_ascii=False), duration_ms=0,
+                     returned=bool(c_res and c_res.get("status") == "sent"))
+            continue_reads = bool(reads_after_send and outcome and outcome.get("status") == "sent")
+            for target_call in (conv_calls if continue_reads else tool_calls):
+                c_res = call_outcomes.get(target_call["id"], outcome)
+                session.append({"role": "tool", "tool_call_id": target_call["id"],
+                    "content": prompt_service.neutralize_untrusted_prompt_text(json.dumps(c_res, ensure_ascii=False))})
+            if outcome and outcome.get("status") == "delivery_unknown":
                 return Answer(reason="text_delivery_unknown", rounds=rounds, tool_calls=calls,
                               output_tokens=used, completed=True)
-            if outcome.get("status") == "sent":
+            if outcome and outcome.get("status") == "sent":
                 # Prior delivered messages are immutable; a later plan/read only changes the next one.
-                if text_turn.closed or not continue_reads and (args.get("end_turn", direct_text) or text_turn.sent_count >= text_turn.limit):
+                if text_turn.closed or meme_calls or not continue_reads and (end_turn_requested or text_turn.sent_count >= text_turn.limit):
                     text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
                 best_partial = ""
@@ -1229,15 +1335,15 @@ async def run(messages: list[dict], *, tools: list[dict],
                             # Keep the shared turn deadline and final-answer reserve.
                             tool_timeout = min(62 if name == "sing_song" else 45 if name == "open_images" else 22, max(5, remaining - 8))
                             observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
-                            if name in {'send_meme', 'sing_song', 'speak'}:
+                            if name in {'sing_song', 'speak'}:
                                 parsed = json.loads(observation)
                                 if (name == 'speak' and parsed.get('status') == 'queued'
                                         and args.get('end_turn', True) is not False and action_outputs is not None):
                                     if text_turn is not None:
                                         text_turn.closed = True
                                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
-                                if (name in {'send_meme', 'sing_song'} and parsed.get('end_turn') is True and (parsed.get('status') == 'sent'
-                                        or name == 'sing_song' and parsed.get('status') == 'not_found')):
+                                if (name == 'sing_song' and parsed.get('end_turn') is True
+                                        and parsed.get('status') in {'sent', 'not_found'}):
                                     if text_turn is not None:
                                         text_turn.closed = True
                                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)

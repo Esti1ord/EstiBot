@@ -631,59 +631,6 @@ async def send_action_tool_result(rt: Any, event: dict, text: str, *, epoch: int
         return {"status": "sent", "message_id": receipt, "text": text}
     return {"status": "not_sent" if suppressed or rt.outbound.definitely_rejected(data) else "delivery_unknown"}
 
-async def send_meme(rt, event, group, args, targets, epoch, marker, accept_text):
-    if not rt.MEME_STICKERS_ENABLED or rt.telegram_adapter.is_telegram_private(group):
-        return {'status': 'unavailable'}
-    store = rt.meme_store(group)
-    meme_id = args['meme_id']
-    loaded = await rt.asyncio.to_thread(store.load_for_send, meme_id)
-    if not loaded:
-        return {'status': 'invalid_meme'}
-    raw, meta = loaded
-    reply = []
-    if 'reply_to' in args:
-        delivery = targets.resolve_control({'reply_to': args['reply_to']})
-        if delivery is None:
-            return {'status': 'invalid_target'}
-        if delivery.reply_id:
-            reply.append({'type': 'reply', 'data': {'id': delivery.reply_id}})
-    text = args.get('text', '').strip()
-    bubbles = []
-    if text:
-        if rt.text_utils.contains_authentication_secret(text) or not accept_text or not accept_text(text):
-            return {'status': 'invalid_text'}
-        text = rt.finalize_direct_reply(rt.review_generated_reply(text))
-        if not text:
-            return {'status': 'invalid_text'}
-        bubbles.append((reply + [{'type': 'text', 'data': {'text': text}}], text))
-        reply = []
-    image = {'type': 'image', 'data': {'file': 'base64://' + rt.base64.b64encode(raw).decode('ascii'),
-                                        'sub_type': 1, 'summary': '[动画表情]'}}
-    bubbles.append((reply + [image], f"[表情包：{meta['name']}]"))
-    def available():
-        return (rt.MEME_STICKERS_ENABLED and rt._reply_trace_epochs.get(group, 0) == epoch
-                and rt.is_allowed_group(event) and rt.sender_access_permitted(event))
-    token = rt.text_sending.ARCHIVE_AVAILABLE.set(available)
-    try:
-        for idx, (message, label) in enumerate(bubbles):
-            data, suppressed = await rt.send_group_msg_rate_limited(group, message, once=True,
-                scope=f"action-send_meme-{idx}:{rt.runtime_interaction_id(event)}",
-                before_send=lambda: '' if available() else 'action_source_changed')
-            receipt = rt.chat_archive.outbound_message_id(data)
-            if suppressed or not rt.send_group_msg_succeeded(data) or not receipt:
-                return {'status': 'not_sent' if suppressed or rt.outbound.definitely_rejected(data) else 'delivery_unknown'}
-            marker.message_id, marker.text = receipt, label
-            if available():
-                rt.remember_bot_reply(group, label, event.get('self_id'))
-                rt.recent_messages_for_group(group)[-1]['message_id'] = receipt
-        if available() and rt.CONTEXT_PERSIST_ENABLED:
-            await rt.save_context_cache_async()
-    finally:
-        rt.text_sending.ARCHIVE_AVAILABLE.reset(token)
-    rt._meme_last_sent_at[group] = rt.time.monotonic()
-    await rt.asyncio.to_thread(store.record_bot_use, meme_id)
-    return {'status': 'sent', 'message_id': receipt, 'meme_id': meme_id, 'end_turn': args.get('end_turn', True) is not False}
-
 
 async def sing_song_action(rt, event, group, args, targets, epoch, marker, accept_text):
     query = args['query'].strip()
@@ -798,9 +745,6 @@ async def execute_group_action_tool(rt: Any, event: dict, name: str, args: dict,
     try:
         if name == 'sing_song':
             outputs.results[key] = result(**await rt.sing_song_action(event, group, args, targets, epoch, marker, accept_meme_text))
-            return outputs.results[key]
-        if name == 'send_meme':
-            outputs.results[key] = result(**await rt.send_meme(event, group, args, targets, epoch, marker, accept_meme_text))
             return outputs.results[key]
         if name == "stat":
             text = await rt.build_stat_command_reply(group, event)

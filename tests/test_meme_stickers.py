@@ -180,8 +180,9 @@ def test_recall_while_vision_running(monkeypatch, tmp_path):
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('text', ['', '行吧'])
-def test_one_round_meme_and_cooldown(monkeypatch, tmp_path, text):
+@pytest.mark.parametrize('mode', ['pure', 'text_then_meme', 'meme_then_text', 'content_plus_meme'])
+def test_unified_bubble_turn_orders_and_cooldown(monkeypatch, tmp_path, mode):
+    from test_answer_agent import turn
     raw = image(fmt='GIF')
     cooldown = {}
     def setup(bridge):
@@ -190,14 +191,33 @@ def test_one_round_meme_and_cooldown(monkeypatch, tmp_path, text):
         monkeypatch.setattr(bridge, 'GROUP_CONFIG_DIR', tmp_path)
         if not cooldown:
             admit(bridge.meme_store(GROUP), raw)
-    bridge, result, sent, seen, _, _ = scenario(monkeypatch, [call('send_meme', meme_id='m01', **({'text': text} if text else {}))], setup=setup)
-    assert len(seen) == 1 and result['replied'] and len(sent) == 1 + bool(text)
+    if mode == 'pure':
+        reply = call('send_meme', meme_id='m01')
+    elif mode == 'text_then_meme':
+        reply = turn(calls=[('send_text', {'text': '查了下，约21.6万亿。', 'reply_to': 'm1'}), ('send_meme', {'meme_id': 'm01'})])
+    elif mode == 'meme_then_text':
+        reply = turn(calls=[('send_meme', {'meme_id': 'm01', 'reply_to': 'm1'}), ('send_text', {'text': '屏幕先错乱了'})])
+    else:
+        reply = turn('查了下，约21.6万亿。', calls=[('send_meme', {'meme_id': 'm01', 'reply_to': 'm1'})])
+    bridge, result, sent, seen, _, _ = scenario(monkeypatch, [reply], stage='context', setup=setup)
+    sticker_seg = {'type': 'image', 'data': {'file': 'base64://' + base64.b64encode(raw).decode(), 'sub_type': 1, 'summary': '[动画表情]'}}
+    assert len(seen) == 1 and result['replied']
     assert '猫猫叹气' in str(seen[0][0])
-    assert sent[-1] == [{'type': 'image', 'data': {'file': 'base64://' + base64.b64encode(raw).decode(), 'sub_type': 1, 'summary': '[动画表情]'}}]
-    if text:
-        assert sent[0] == [{'type': 'text', 'data': {'text': text}}]
+    if mode == 'pure':
+        assert sent == [[sticker_seg]]
+    elif mode in {'text_then_meme', 'content_plus_meme'}:
+        assert len(sent) == 2
+        assert [seg['type'] for seg in sent[0]] == ['reply', 'text']
+        assert sent[0][1]['data']['text'] == '查了下，约21.6万亿。'
+        assert sent[1] == [sticker_seg]
+        recent = [m['text'] for m in bridge.recent_messages_for_group(GROUP) if str(m.get('message_id')) in {'601', '602'}]
+        assert recent == ['查了下，约21.6万亿。', '[表情包：猫猫叹气]']
+    else:
+        assert len(sent) == 2
+        assert sent[0] == [{'type': 'reply', 'data': {'id': '51'}}, sticker_seg]
+        assert sent[1] == [{'type': 'text', 'data': {'text': '屏幕先错乱了'}}]
     assert bridge.meme_store(GROUP).list_catalog()[0]['bot_use_count'] == 1 and GROUP in cooldown
-    _, _, _, later, _, _ = scenario(monkeypatch, [], setup=setup)
+    _, _, _, later, _, _ = scenario(monkeypatch, [turn('普通回复')], stage='context', setup=setup)
     assert 'send_meme' not in [tool['function']['name'] for tool in later[0][1]]
     assert '猫猫叹气' not in str(later[0][0])
 
@@ -215,18 +235,46 @@ def test_telegram_native_outbound(monkeypatch, fmt, method):
     assert calls == [(method, raw)]
 
 
-def test_text_guard_and_invalid_target_do_not_send(monkeypatch, tmp_path):
-    from test_conversation_controller_runtime import configure
-    bridge = configure(monkeypatch)
-    monkeypatch.setattr(bridge, 'MEME_STICKERS_ENABLED', True)
-    monkeypatch.setattr(bridge, 'GROUP_CONFIG_DIR', tmp_path)
-    event = make_at_event()
-    targets = bridge.reply_action_targets_for_event(event, '接梗')
-    admit(bridge.meme_store(GROUP), image())
-    async def check():
-        for args, status in [({'text': '拦截'}, 'invalid_text'), ({'reply_to': 'missing'}, 'invalid_target')]:
-            result = await bridge.execute_group_action_tool(event, 'send_meme', {'meme_id': 'm01', **args}, targets=targets,
-                outputs=bridge.action_tools.Outputs(), epoch=0, accept_meme_text=lambda _: False)
-            assert json.loads(result)['status'] == status
+def test_atomic_batch_validation_and_lookup_stage_gate(monkeypatch, tmp_path):
+    from dataclasses import replace
+    from test_answer_agent import turn
+    raw = image()
+    searched = []
+    def setup(bridge):
+        monkeypatch.setattr(bridge, 'MEME_STICKERS_ENABLED', True)
+        monkeypatch.setattr(bridge, 'GROUP_CONFIG_DIR', tmp_path)
+        monkeypatch.setattr(bridge, '_meme_last_sent_at', {})
+        monkeypatch.setattr(bridge, 'WEB_SEARCH_CONFIG', replace(bridge.WEB_SEARCH_CONFIG, enabled=True))
+        async def execute(owner, name, args, timeout):
+            searched.append(args['query'])
+            return '财政数据结果'
+        monkeypatch.setattr(bridge.answer_tools.PublicResearch, 'execute', execute)
+        admit(bridge.meme_store(GROUP), raw)
+
+    # 1. Invalid batch items (legacy text arg, unknown meme, invalid target, guard-rejected text) send NOTHING.
+    for bad_turn, expected_code in [
+        (turn(calls=[('send_meme', {'meme_id': 'm01', 'text': '旧参数'})]), 'text_protocol'),
+        (turn(calls=[('send_text', {'text': '正常先说'}), ('send_meme', {'meme_id': 'm99'})]), 'meme_invalid_id'),
+        (turn(calls=[('send_text', {'text': '正常先说'}), ('send_meme', {'meme_id': 'm01', 'reply_to': 'missing'})]), 'text_invalid_target'),
+        (turn('【对话结束】', calls=[('send_meme', {'meme_id': 'm01'})]), 'text_invalid_body'),
+    ]:
+        bridge, result, sent, seen, _, _ = scenario(monkeypatch, [bad_turn, turn('修复后的纯文字')], stage='context', setup=setup)
+        assert result['replied'] and len(sent) == 1 and sent[0][0]['data']['text'] == '修复后的纯文字'
+        assert expected_code in str(seen[1][0])
         assert bridge.meme_store(GROUP).list_catalog()[0]['bot_use_count'] == 0
-    asyncio.run(check())
+
+    # 2. Premature meme during lookup round is blocked before sending sticker or running search.
+    bridge, result, sent, seen, _, _ = scenario(
+        monkeypatch,
+        [
+            turn(calls=[('send_meme', {'meme_id': 'm01'}), ('web_search', {'query': '2025财政收入'})]),
+            turn(calls=[('web_search', {'query': '2025财政收入'})]),
+            turn(calls=[('send_text', {'text': '查完约21.6万亿。'}), ('send_meme', {'meme_id': 'm01'})]),
+        ],
+        stage='context',
+        setup=setup,
+    )
+    assert result['replied'] and searched == ['2025财政收入']
+    assert 'meme_with_lookup' in str(seen[1][0])
+    assert len(sent) == 2 and sent[0][0]['data']['text'] == '查完约21.6万亿。' and sent[1][0]['type'] == 'image'
+    assert bridge.meme_store(GROUP).list_catalog()[0]['bot_use_count'] == 1

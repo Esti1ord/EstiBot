@@ -3670,9 +3670,6 @@ async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:
 async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: str) -> dict:
     return await media_commands_runtime.send_action_tool_result(_rt, event, text, epoch=epoch, tool=tool)
 
-async def send_meme(event: dict, group: int, args: dict, targets, epoch: int, marker, accept_text) -> dict:
-    return await media_commands_runtime.send_meme(_rt, event, group, args, targets, epoch, marker, accept_text)
-
 async def sing_song_action(event: dict, group: int, args: dict, targets, epoch: int, marker, accept_text) -> dict:
     return await media_commands_runtime.sing_song_action(_rt, event, group, args, targets, epoch, marker, accept_text)
 

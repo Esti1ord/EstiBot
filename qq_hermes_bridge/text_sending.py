@@ -15,18 +15,18 @@ POLICY = """【文字发送】
 已发送内容不能撤作草稿；后续结合已说内容和新增群聊决定是否继续，短接梗也可以，不必每条都有新事实。不要重复已发文字或绘图、语音的接单提示，不为旁人的新问题另开任务。
 end_turn=true 表示发完结束；已成功发言或本轮媒体任务已实际发送提示后也可单独 finish_reply 结束而不补总结。需要对方回答的问题问完就结束，不等待或自问自答。每轮最多两条模型文字，最终正文也计入，共享本轮时间和调用预算。"""
 
-DIRECT_POLICY = """【文字发送与分条】
-默认一条自然正文说完即可。单次触发最多可发 3 条文字气泡（表情包 send_meme 另计最多 1 张），无需申请额外次数。
-仅在以下场景按需分多条发送，普通同一对象的问答或闲聊不拆碎刷屏：
-1. 多对象或多件事分别回应：用 send_text 的 messages 数组一次提交 2～3 条气泡，分别为每条指定各自的 reply_to 引用或 mentions；
-2. 明显转折或简短补刀：先给干脆结论、再追一句独立吐槽或补充时，可用 messages 分 2 条发出；
-3. 耗时查询先接话：需要联网深搜、读长文/群文件或深度看图时，可在调用查询工具的同一轮并列调用一次 send_text 先发一句简短自然的接话，查完后再根据结果发正式结论（若无需再补则调用 finish_reply）。
+DIRECT_POLICY = """【文字发送与表情包气泡】
+默认直接输出一条自然正文即可。单次触发最多可发 3 条文字气泡，并可按需搭配最多 1 张本群表情包（send_meme）。
+仅在确有需要时分多条或配表情包，普通同一对象的问答或闲聊不拆碎刷屏：
+1. 多对象或明显转折补刀：对多对象或多件事分别回应，或先给干脆结论再追一句独立吐槽时，用 send_text 的 messages 数组一次提交 2～3 条文字气泡（可分别为每条设 reply_to 或 mentions）；
+2. 表情包气泡（send_meme）：仅在已完成资料查询的最终表达轮，且目录「含义/适用」完全贴切时调用；严肃纯事实问答或拿不准时不用。可单发纯表情包接梗；需文字与表情包配合时，在同一轮按实际想要的先后顺序并列调用 send_text 与 send_meme（如先字后图，或先图后字），同批连发后自动结束本轮；
+3. 耗时查询先接话：需要联网深搜、读长文/群文件或深度看图时，可在调用查询工具的同一轮并列调用一次 send_text 先发一句简短自然的接话（查询轮禁止发表情包），查完后再给正式结论（无需再补时调用 finish_reply）。
 单独调用 send_text 时 end_turn 默认 true（发完即结束本轮）；若发完后还需继续下一步操作，显式设 end_turn=false。已发内容不能撤回，后续不重复已发意思，也不代答处理期间旁人新开的独立问题。"""
 
 ARCHIVE_AVAILABLE: ContextVar[Callable[[], bool] | None] = ContextVar("text_archive_available", default=None)
 
 
-NAMES = frozenset({'send_text', 'finish_reply'})
+NAMES = frozenset({'send_text', 'finish_reply', 'send_meme'})
 MAX_ARGUMENT_CHARS = 70000
 MAX_BATCH_ARGUMENT_CHARS = 380000
 
@@ -58,11 +58,13 @@ def delivery_fields(args: dict) -> dict:
 
 
 _REPAIR_NOTES = {
-    'text_protocol': '只调用一个当前开放的工具，按其参数格式填写。',
-    'text_plan_required': '先调用 choose_delivery 确认本轮参与，再输出正文或调用 send_text。',
+    'text_protocol': '只调用当前阶段允许的发言或查询工具组合，按参数格式填写。',
+    'text_plan_required': '先调用 choose_delivery 确认本轮参与，再输出正文或调用发言工具。',
     'text_finish_before_send': '尚未确认任何消息发送成功，不能 finish_reply；请先完成实际回复。',
     'text_invalid_target': 'addressee 通常省略沿用计划；改对象时填本轮人物键。reply_to 填消息键字符串，mentions 填人物键列表。',
     'text_invalid_body': 'text 填可发送的非空正文，不夹带内部标签或发送控制代码。',
+    'meme_invalid_id': 'meme_id 须填本群当前可用表情包目录中的有效编号；不确定时直接文字回复。',
+    'meme_with_lookup': '查询或计算工具尚未执行完毕前不提前发送表情包；请先单独完成查询，在最终回复轮再将正文与表情包一并发送。',
     'text_context_budget': '本轮上下文空间不足以执行 send_text，直接输出最终正文。',
     'text_arrivals_unavailable': '新增消息暂不可读，可以依据已接受的计划直接输出最终正文。',
 }
@@ -92,6 +94,28 @@ def extract_bubbles(args: dict, *, plan_optional: bool) -> list[dict]:
             raise ValueError('text_invalid_body')
         result.append({'text': bubble['text'], **defaults, **delivery_fields(bubble)})
     return result
+
+
+SEND_MEME_SCHEMA = {
+    'type': 'function',
+    'function': {
+        'name': 'send_meme',
+        'description': (
+            '发送本群可用表情包目录中的一张表情包气泡。仅在无需继续查资料的最终表达轮调用：'
+            '可单发纯表情包接梗，或与 send_text 同轮按想要的先后顺序并列调用连发，发完自动结束本轮；'
+            '仅当目录中的含义与适用场景完全贴切时使用，严肃问答或不确定时不用。'
+        ),
+        'parameters': {
+            'type': 'object',
+            'additionalProperties': False,
+            'properties': {
+                'meme_id': {'type': 'string', 'minLength': 1, 'maxLength': 16},
+                'reply_to': {'type': 'string', 'maxLength': 40, 'description': '本轮 messages 目录的引用；省略不引用。'},
+            },
+            'required': ['meme_id'],
+        },
+    },
+}
 
 
 def schemas(*, plan_optional: bool = False) -> list[dict]:
@@ -135,7 +159,9 @@ class TextTurn:
     deliver: Callable[[dict, dict], Awaitable[dict]]
     available: Callable[[], bool]
     limit: int = 2
+    allow_send_text: bool = True
     receipts: list[dict] = field(default_factory=list)
+    meme_receipts: list[dict] = field(default_factory=list)
     last_result: dict = field(default_factory=dict)
     uncertain: bool = False
     dispatching: bool = False
@@ -146,7 +172,11 @@ class TextTurn:
 
     @property
     def has_output(self) -> bool:
-        return bool(self.receipts) or any(r.message_id for r in self.external)
+        return bool(self.receipts) or bool(self.meme_receipts) or any(r.message_id for r in self.external)
+
+    @property
+    def meme_sent(self) -> bool:
+        return bool(self.meme_receipts)
 
     @property
     def sent_count(self) -> int:
@@ -189,6 +219,37 @@ class TextTurn:
                 self.uncertain = self.closed = True
                 return self.receipt('delivery_unknown')
             return self.receipt('not_sent', reason='validation_unavailable')
+        finally:
+            ARCHIVE_AVAILABLE.reset(archive_token)
+            self.busy = False
+
+    async def send_meme(self, deliver_meme: Callable[[], Awaitable[dict]], timeout: float | None = None) -> dict:
+        if self.closed or self.uncertain or self.busy or not self.available():
+            return {'status': 'not_sent', 'reason': 'unavailable'}
+        if self.meme_receipts:
+            return {'status': 'not_sent', 'reason': 'meme_limit'}
+        self.busy = True
+        self.dispatching = False
+        archive_token = ARCHIVE_AVAILABLE.set(self.available)
+        try:
+            async with asyncio.timeout(timeout):
+                result = await deliver_meme()
+            if result.get('status') == 'sent' and result.get('message_id'):
+                entry = {'message_id': str(result['message_id']), 'meme_id': result['meme_id'], 'text': result['label']}
+                self.meme_receipts.append(entry)
+                return {'status': 'sent', 'message_id': entry['message_id'], 'meme_id': entry['meme_id']}
+            if result.get('status') == 'delivery_unknown':
+                self.uncertain = self.closed = True
+                return {'status': 'delivery_unknown'}
+            return {'status': 'not_sent', 'reason': result.get('reason') or 'not_delivered'}
+        except asyncio.CancelledError:
+            self.uncertain = self.closed = self.dispatching
+            raise
+        except Exception:
+            if self.dispatching:
+                self.uncertain = self.closed = True
+                return {'status': 'delivery_unknown'}
+            return {'status': 'not_sent', 'reason': 'validation_unavailable'}
         finally:
             ARCHIVE_AVAILABLE.reset(archive_token)
             self.busy = False
