@@ -7,7 +7,6 @@ import hashlib
 import html
 import http.cookiejar
 import io
-import ipaddress
 import json
 import logging
 import math
@@ -24,6 +23,7 @@ import wave
 
 import numpy as np
 
+from . import page_fetch
 from .voice_output import MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS
 
 try:
@@ -87,11 +87,8 @@ _ALLOWED_REDIRECT_SUFFIXES = (
 
 
 def _is_public_host(host: str, port: int) -> bool:
-    try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError:
-        return False
-    return bool(infos) and all(ipaddress.ip_address(info[4][0]).is_global for info in infos)
+    addresses, _ = page_fetch._addresses_are_public(host, port, socket.getaddrinfo)
+    return bool(addresses)
 
 
 class _SafeRedirectHandler(request.HTTPRedirectHandler):

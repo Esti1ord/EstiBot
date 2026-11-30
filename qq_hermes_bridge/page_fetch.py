@@ -7,6 +7,7 @@ import json
 import math
 import re
 import socket
+import threading
 import time
 from contextlib import nullcontext
 from datetime import date, datetime, timedelta, timezone
@@ -32,6 +33,11 @@ _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 DEFAULT_MAX_PAGE_BYTES = 5_000_000
 MAX_PAGE_BYTES = 10_000_000
 MAX_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024
+_FAKE_IP_NETWORK = ipaddress.ip_network("198.18.0.0/15")
+_FAKE_IP_RESERVED = frozenset(ipaddress.ip_address(x) for x in ("198.18.0.0", "198.18.0.1", "198.18.0.2", "198.19.255.255"))
+_DOH_RESOLVE_ENDPOINTS = ("https://223.5.5.5/resolve", "https://1.12.12.12/resolve")
+_DOH_PUBLIC_CACHE: dict[str, float] = {}
+_DOH_CACHE_LOCK = threading.Lock()
 
 
 def bounded_search_response(method, endpoint, *, client=None, transport=None, headers, **kwargs):
@@ -277,11 +283,98 @@ def public_url(value: object) -> str:
     return normalized[0] if normalized else ""
 
 
+def _is_fake_ip_candidate(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return isinstance(address, ipaddress.IPv4Address) and address in _FAKE_IP_NETWORK and address not in _FAKE_IP_RESERVED
+
+
+def _verify_fake_ip_host_via_doh(
+    host: str,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    deadline: float | None = None,
+) -> str:
+    normalized_host = host.rstrip(".").casefold()
+    if "." not in normalized_host or normalized_host.endswith(".localhost"):
+        return "unsafe_address"
+    try:
+        ipaddress.ip_address(normalized_host)
+    except ValueError:
+        pass
+    else:
+        return "unsafe_address"
+    if transport is None:
+        with _DOH_CACHE_LOCK:
+            if _DOH_PUBLIC_CACHE.get(normalized_host, 0) > time.monotonic():
+                return ""
+
+    effective_deadline = time.monotonic() + 3.0 if deadline is None else min(deadline, time.monotonic() + 3.0)
+    with httpx.Client(trust_env=False, follow_redirects=False, transport=transport) as client:
+        for endpoint in _DOH_RESOLVE_ENDPOINTS:
+            ttls = []
+            try:
+                for record_type in ("1", "28"):
+                    remaining = effective_deadline - time.monotonic()
+                    if not math.isfinite(remaining) or remaining <= 0:
+                        return "timeout" if deadline is not None and time.monotonic() >= deadline else "dns_error"
+                    response = client.get(
+                        endpoint,
+                        params={"name": normalized_host, "type": record_type},
+                        timeout=min(1.5, max(0.05, remaining)),
+                    )
+                    if response.status_code != 200:
+                        break
+                    payload = response.json()
+                    if not isinstance(payload, dict) or payload.get("TC"):
+                        break
+                    if payload.get("Status") == 3:
+                        return "dns_error"
+                    if payload.get("Status") != 0:
+                        break
+                    records = payload.get("Answer") or []
+                    if not isinstance(records, list):
+                        break
+                    for record in records:
+                        if not isinstance(record, dict):
+                            raise ValueError("invalid DNS answer")
+                        if record.get("type") not in (1, 28):
+                            continue
+                        data = record.get("data")
+                        if not isinstance(data, str):
+                            raise ValueError("invalid DNS address")
+                        address = ipaddress.ip_address(data)
+                        if not address.is_global or address.is_multicast:
+                            return "unsafe_address"
+                        ttl = record.get("TTL")
+                        ttls.append(ttl if type(ttl) is int else 0)
+                else:
+                    if not ttls:
+                        return "dns_error"
+                    min_ttl = min(ttls)
+                    if transport is None and min_ttl >= 30:
+                        with _DOH_CACHE_LOCK:
+                            if len(_DOH_PUBLIC_CACHE) >= 512 and normalized_host not in _DOH_PUBLIC_CACHE:
+                                del _DOH_PUBLIC_CACHE[min(_DOH_PUBLIC_CACHE, key=_DOH_PUBLIC_CACHE.get)]
+                            _DOH_PUBLIC_CACHE[normalized_host] = time.monotonic() + min(120, min_ttl)
+                    return ""
+            except httpx.TimeoutException:
+                if deadline is not None and time.monotonic() >= deadline:
+                    return "timeout"
+                continue
+            except (httpx.HTTPError, ValueError, OSError):
+                continue
+    return "timeout" if deadline is not None and time.monotonic() >= deadline else "dns_error"
+
+
 def _addresses_are_public(
     host: str,
     port: int,
     resolver: Callable[..., Sequence[tuple[object, ...]]],
+    *,
+    doh_verifier: Callable[[str], str] | None = None,
+    deadline: float | None = None,
 ) -> tuple[tuple[str, ...], str]:
+    if deadline is not None and time.monotonic() >= deadline:
+        return (), "timeout"
     try:
         rows = resolver(host, port, type=socket.SOCK_STREAM)
     except (OSError, socket.gaierror):
@@ -295,8 +388,21 @@ def _addresses_are_public(
             return (), "dns_error"
     if not addresses:
         return (), "dns_error"
-    if any(not address.is_global for address in addresses):
-        return (), "unsafe_address"
+    needs_verification = False
+    for address in addresses:
+        if _is_fake_ip_candidate(address):
+            needs_verification = True
+        elif not address.is_global or address.is_multicast:
+            return (), "unsafe_address"
+    if needs_verification:
+        if doh_verifier is not None:
+            error = doh_verifier(host)
+        elif deadline is None:
+            error = _verify_fake_ip_host_via_doh(host)
+        else:
+            error = _verify_fake_ip_host_via_doh(host, deadline=deadline)
+        if error:
+            return (), error
     return tuple(dict.fromkeys(str(address) for address in addresses)), ""
 
 
@@ -404,8 +510,10 @@ def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept
         if not normalized:
             raise ValueError("unsafe_address" if hop else "invalid_url")
         safe_url, host, port = normalized
-        addresses, error = _addresses_are_public(host, port, resolver)
+        addresses, error = _addresses_are_public(host, port, resolver, deadline=deadline)
         if not addresses:
+            if error == "timeout":
+                raise TimeoutError
             raise ValueError(error)
         remaining = deadline - time.monotonic()
         if not math.isfinite(remaining) or remaining <= 0:
@@ -556,7 +664,7 @@ class SafePageFetcher:
                     if normalized is None:
                         return PageFetchResult(ok=False, error_type="invalid_url")
                     safe_url, host, port = normalized
-                    addresses, error_type = _addresses_are_public(host, port, self._resolver)
+                    addresses, error_type = _addresses_are_public(host, port, self._resolver, deadline=deadline)
                     if not addresses:
                         return PageFetchResult(ok=False, error_type=error_type)
                     pinned[host] = addresses

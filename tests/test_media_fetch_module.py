@@ -1,7 +1,35 @@
 import httpx
 import pytest
 
-from qq_hermes_bridge import media, media_fetch
+from qq_hermes_bridge import media, media_fetch, page_fetch
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(('url', 'fake', 'real', 'error'), [
+    ('https://multimedia.nt.qq.com.cn/download?id=1', '198.18.0.16', '43.139.252.171', ''),
+    ('https://evil.test/img.png', '198.18.0.46', '10.0.0.8', 'unsafe_address'),
+])
+async def test_image_uses_verified_fake_ip(monkeypatch, url, fake, real, error):
+    host = httpx.URL(url).host
+    def answer(request):
+        assert request.url.params['name'] == host
+        records = [{'type': 1, 'data': real}] if request.url.params['type'] == '1' else []
+        return httpx.Response(200, json={'Status': 0, 'Answer': records})
+
+    async def send(self, request):
+        assert not error
+        assert request.url.host == fake
+        assert request.headers['host'] == request.extensions['sni_hostname'] == host
+        return httpx.Response(200, headers={'content-type': 'image/png'}, content=b'image')
+
+    verify = page_fetch._verify_fake_ip_host_via_doh
+    monkeypatch.setattr(page_fetch, '_verify_fake_ip_host_via_doh', lambda host, **kw: verify(host, transport=httpx.MockTransport(answer), **kw))
+    monkeypatch.setattr(media_fetch.socket, 'getaddrinfo', lambda host, port, **kw: [(None, None, None, None, (fake, port))])
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, 'handle_async_request', send)
+    result = await media_fetch.fetch_onebot_image(media.MediaRef(index=0, type='image', url=url),
+        onebot_http_url='http://onebot.local', timeout=1, max_bytes=1024, allowed_content_types={'image/png'})
+    assert result.error == error
+    assert result.content == (b'' if error else b'image')
 
 
 @pytest.mark.anyio

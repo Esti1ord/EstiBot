@@ -8,6 +8,13 @@ import pytest
 from qq_hermes_bridge import song_cover, voice_output
 
 
+@pytest.mark.parametrize('error', ['', 'unsafe_address', 'dns_error'])
+def test_redirect_host_requires_verified_fake_ip(monkeypatch, error):
+    monkeypatch.setattr(song_cover.socket, 'getaddrinfo', lambda host, port, **kw: [(None, None, None, None, ('198.18.0.16', port))])
+    monkeypatch.setattr(song_cover.page_fetch, '_verify_fake_ip_host_via_doh', lambda host: error)
+    assert song_cover._is_public_host('audio.bilivideo.com', 443) == (not error)
+
+
 def test_failed_downloads_share_attempt_budget_across_sources(monkeypatch):
     attempted = []
     monkeypatch.setattr(song_cover, '_bili_search', lambda parsed: [(100, {'bvid': 'test'})])

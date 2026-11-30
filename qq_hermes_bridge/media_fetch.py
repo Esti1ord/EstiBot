@@ -9,8 +9,8 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 import hashlib
-import ipaddress
 import socket
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -169,12 +169,13 @@ async def fetch_onebot_image(
                 return _failure(ref, "unsafe_address", url=url)
             url, host, port = target
             if transport is None:
+                deadline = time.monotonic() + timeout
                 async with asyncio.timeout(timeout):
-                    addresses, error = await asyncio.to_thread(_addresses_are_public, host, port, socket.getaddrinfo)
+                    addresses, error = await asyncio.to_thread(
+                        _addresses_are_public, host, port, socket.getaddrinfo, deadline=deadline
+                    )
                 if not addresses:
                     return _failure(ref, error, url=url)
-                if any(ipaddress.ip_address(address).is_multicast for address in addresses):
-                    return _failure(ref, "unsafe_address", url=url)
                 transport = _PinnedImageTransport(host, addresses)
         async with httpx.AsyncClient(
             timeout=timeout,
