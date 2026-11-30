@@ -2,6 +2,24 @@
 from __future__ import annotations
 from typing import Any
 
+
+def _has_intervening_group_message(rt: Any, group_id: int | None, event: dict[str, Any]) -> bool:
+    if group_id is None:
+        return False
+    req_id = rt.message_id_from_event(event)
+    if not req_id:
+        return False
+    seen_newer = False
+    for item in reversed(list(rt.recent_messages_for_group(group_id))):
+        if not isinstance(item, dict) or rt.context_store.is_pending_bot_context_item(item):
+            continue
+        item_id = str(item.get("message_id") or "")
+        if item_id == req_id:
+            return seen_newer
+        seen_newer = True
+    return False
+
+
 async def wait_direct_ocr_task(rt: Any, queued_intent: dict[str, Any], *, wait_ms: int) -> dict[str, Any]:
     task = queued_intent.get("ocr_task")
     if not isinstance(task, rt.asyncio.Task):
@@ -1061,6 +1079,12 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
         if generation_failed:
             outbound_reply = reply
         elif model_actions and type(delivery) is rt.reply_actions.Delivery:
+            if (not opportunity and not delivery.reply_id and delivery.output_mode != "voice"
+                    and not (text_turn is not None and text_turn.sent_count > 0)
+                    and _has_intervening_group_message(rt, group_id, event)):
+                req_id = rt.message_id_from_event(event)
+                if req_id:
+                    delivery = rt.replace(delivery, reply_id=req_id)
             if rt.REPLY_PREFIX:
                 reply = rt.REPLY_PREFIX + reply
             outbound_reply = rt.reply_actions.segments(delivery, reply)

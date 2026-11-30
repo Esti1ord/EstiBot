@@ -690,3 +690,38 @@ def test_early_ending_sing_song_emits_tool_result(monkeypatch):
     assert result['replied'] and len(seen) == 1
     tool_events = [data for name, data in traces if name == 'tool_result' and data.get('tool') == 'sing_song']
     assert len(tool_events) == 1 and tool_events[0]['returned'] is True
+
+
+def test_direct_text_reply_auto_quotes_when_intervening_group_message_arrived(monkeypatch):
+    def add_msg(bridge, msg_id, uid, name, text):
+        bridge.remember_message_item(GROUP, {
+            'role': '群友', 'user_id': uid, 'name': name, 'text': text,
+            'message_id': msg_id, 'timestamp': bridge.time.time(),
+        })
+
+    def setup_trigger(bridge):
+        add_msg(bridge, '51', '20001', '群友A', '点首歌')
+
+    _, result, sent, _, _, _ = scenario(
+        monkeypatch, [turn('这首歌我不唱。')], enabled=False, stage='context', setup=setup_trigger)
+    assert result['replied'] and sent == [[{'type': 'text', 'data': {'text': '这首歌我不唱。'}}]]
+
+    def arrive_mid_turn(bridge, intent, round_num):
+        if round_num == 1:
+            add_msg(bridge, '52', '20002', '群友B', '唱乱世巨星')
+
+    _, result, sent, _, _, _ = scenario(
+        monkeypatch, [turn('这首歌我不唱。')], enabled=False, stage='context', setup=setup_trigger, hook=arrive_mid_turn)
+    assert result['replied']
+    assert sent == [[{'type': 'reply', 'data': {'id': '51'}}, {'type': 'text', 'data': {'text': '这首歌我不唱。'}}]]
+
+    _, result, sent, _, _, _ = scenario(
+        monkeypatch,
+        [turn(calls=[('send_text', {'messages': [{'text': '先说结论。'}, {'text': '再补一句。'}], 'end_turn': True})])],
+        stage='context',
+        setup=setup_trigger,
+        hook=arrive_mid_turn,
+    )
+    assert result['replied'] and len(sent) == 2
+    assert sent[0] == [{'type': 'reply', 'data': {'id': '51'}}, {'type': 'text', 'data': {'text': '先说结论。'}}]
+    assert sent[1] == [{'type': 'text', 'data': {'text': '再补一句。'}}]
