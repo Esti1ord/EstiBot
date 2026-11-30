@@ -102,6 +102,7 @@ def test_admin_html_endpoint_renders_local_page():
     assert 'id="theme-light"' in body
     assert 'id="theme-dark"' in body
     assert '[data-theme="dark"]' in body
+    assert 'shortGroupName' in body
     assert 'id="add-group-form"' in body
     assert "fetch('/admin/groups'" in body
     assert "无需重启" in body

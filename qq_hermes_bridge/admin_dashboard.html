@@ -1083,6 +1083,12 @@ function clock(v) { const d=v?new Date(v):new Date(); return Number.isNaN(d.getT
 function duration(v) { const s=Math.max(0,Math.floor(number(v))); return s<60?`${s} 秒`:s<3600?`${Math.floor(s/60)} 分 ${s%60} 秒`:s<86400?`${Math.floor(s/3600)} 小时 ${Math.floor(s%3600/60)} 分`:`${Math.floor(s/86400)} 天 ${Math.floor(s%86400/3600)} 小时`; }
 function localTime(v) { return v==null?'—':new Date(v*1000).toLocaleString('zh-CN',{hour12:false}); }
 function windowLabel() { return $('usage-hours').selectedOptions[0].textContent; }
+function shortGroupName(g) {
+  const raw = String(g?.group_name || '').trim();
+  if (!raw) return '未命名群聊';
+  const chars = Array.from(raw);
+  return chars.length > 5 ? `${chars.slice(0, 5).join('')}…` : raw;
+}
 function costsText(costs,prefix='estimated') { const entries=Object.entries(costs||{}).filter(([,v])=>number(v[prefix+'_calls'])>0); return entries.length?entries.map(([c,v])=>`${c==='unknown'?'币种未知':c} ${money(v[prefix+'_cost'])}`).join(' / '):'未知'; }
 async function getJson(url,signal) { const r=await fetch(url,{cache:'no-store',signal}); if(!r.ok) throw new Error(`请求失败（HTTP ${r.status}）`); return r.json(); }
 function selectGroup(groupId) { resetApiStatus(); selectedGroupId=Number(groupId); $('group-select').value=String(selectedGroupId); clearTraces(); loadState(); }
@@ -1201,8 +1207,17 @@ function renderState(s) {
   const groups=(s.groups||[]).filter(g=>g.allowed), ids=groups.map(g=>Number(g.group_id));
   $('nav-pill-groups').textContent=String(groups.length);
   const next=ids.includes(Number(selectedGroupId))?Number(selectedGroupId):Number(s.selected_group_id);
-  const options=Array.from($('group-select').options).map(o=>Number(o.value));
-  if(JSON.stringify(options)!==JSON.stringify(ids)) { clear($('group-select')); groups.forEach(g=>{const o=el('option',g.group_id);o.value=String(g.group_id);$('group-select').appendChild(o);}); }
+  const nextLabels=groups.map(g=>[Number(g.group_id),shortGroupName(g)]);
+  const curLabels=Array.from($('group-select').options).map(o=>[Number(o.value),o.textContent]);
+  if(JSON.stringify(curLabels)!==JSON.stringify(nextLabels)) {
+    clear($('group-select'));
+    groups.forEach(g=>{
+      const o=el('option',shortGroupName(g));
+      o.value=String(g.group_id);
+      o.title=String(g.group_name||'未命名群聊');
+      $('group-select').appendChild(o);
+    });
+  }
   if(next!==selectedGroupId) clearTraces();
   selectedGroupId=ids.includes(next)?next:(ids[0]||null);
   $('group-select').value=String(selectedGroupId||'');
@@ -1252,7 +1267,8 @@ function renderState(s) {
   clear($('group-rows'));
   groups.forEach(g=>{
     const row=el('tr'),a=(g.direct_inflight?1:0),q=number(g.queues?.total);
-    cell(row,g.group_id);
+    const nameCell=cell(row,shortGroupName(g));
+    nameCell.title=String(g.group_name||'未命名群聊');
     cell(row,fmt(g.context?.recent_message_count),'num');
     cell(row,g.model?.model||'默认');
     cell(row,a?`生成 ${a} 条${q?` · 排队 ${q} 条`:''}`:q?`排队 ${q} 条`:'空闲');

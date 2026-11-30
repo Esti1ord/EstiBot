@@ -487,10 +487,53 @@ async def admin_page(rt: Any, req: Request) -> HTMLResponse:
     rt.require_admin_access(req)
     return rt.HTMLResponse(rt.admin_view.build_admin_html())
 
+_GROUP_NAME_CACHE: dict[int, str] = {}
+_GROUP_NAME_CACHE_AT: float = 0.0
+_GROUP_NAME_CACHE_TTL_SECONDS: float = 600.0
+
+
+async def _refresh_group_names_if_needed(rt: Any) -> dict[int, str]:
+    global _GROUP_NAME_CACHE_AT
+    now = rt.time.time()
+    if _GROUP_NAME_CACHE and (now - _GROUP_NAME_CACHE_AT) < _GROUP_NAME_CACHE_TTL_SECONDS:
+        return dict(_GROUP_NAME_CACHE)
+    try:
+        if not rt.ONEBOT_REVERSE_WS_ENABLED or not rt.ONEBOT_REVERSE_WS.status().get("connected"):
+            return dict(_GROUP_NAME_CACHE)
+        resp = await rt.ONEBOT_REVERSE_WS.call("get_group_list", {}, timeout=1.5)
+    except Exception:
+        return dict(_GROUP_NAME_CACHE)
+    payload = resp.get("data") if isinstance(resp, dict) else None
+    if isinstance(payload, dict):
+        payload = payload.get("data")
+    if isinstance(payload, list):
+        updated: dict[int, str] = {}
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            raw_id = item.get("group_id")
+            raw_name = item.get("group_name") or item.get("group_remark") or ""
+            try:
+                gid = int(raw_id)
+            except (TypeError, ValueError):
+                continue
+            safe_name = rt.admin_view.safe_display_value(raw_name, max_chars=40)
+            if safe_name and safe_name != rt.admin_view.REDACTED:
+                updated[gid] = safe_name
+        if updated:
+            _GROUP_NAME_CACHE.update(updated)
+            _GROUP_NAME_CACHE_AT = now
+    return dict(_GROUP_NAME_CACHE)
+
+
 async def admin_state(rt: Any, req: Request, group_id: int | None = None) -> dict[str, Any]:
     rt.require_admin_access(req)
     selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
     state = _build_admin_state_snapshot(rt, selected_group_id)
+    group_names = await _refresh_group_names_if_needed(rt)
+    for g in state.get("groups") or ():
+        if isinstance(g, dict) and g.get("group_id") is not None:
+            g["group_name"] = group_names.get(int(g["group_id"]), "")
     status, memory_summary = await rt._run_phase9_operation(
         selected_group_id,
         lambda: rt._admin_memory_summary_for_group(selected_group_id),
