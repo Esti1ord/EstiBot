@@ -18,15 +18,13 @@
   <style>
     :root, [data-theme="light"] {
       color-scheme: light;
-      --bg: #f4f6f9;
-      --bg-subtle: #edf1f6;
+      --bg: #f3f5f8;
+      --sidebar-bg: #ffffff;
       --surface: #ffffff;
-      --surface-elevated: #ffffff;
-      --surface-muted: #f8fafc;
+      --surface-2: #f8fafc;
       --surface-hover: #f1f5f9;
-      --header-bg: rgba(255, 255, 255, 0.84);
       --ink: #0f172a;
-      --ink-secondary: #334155;
+      --ink-2: #334155;
       --muted: #64748b;
       --line: #e2e8f0;
       --line-strong: #cbd5e1;
@@ -37,41 +35,38 @@
       --ok: #0d9488;
       --ok-soft: rgba(13, 148, 136, 0.11);
       --warn: #b45309;
-      --warn-soft: rgba(217, 119, 6, 0.12);
+      --warn-soft: rgba(217, 119, 6, 0.11);
       --warn-border: rgba(217, 119, 6, 0.28);
       --bad: #dc2626;
       --bad-soft: rgba(220, 38, 38, 0.10);
       --bad-border: rgba(220, 38, 38, 0.26);
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
-      --shadow-md: 0 6px 20px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
-      --bar-track: #e6eef0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.08);
+      --bar-track: #e6edf2;
       --bar-fill: linear-gradient(90deg, #14b8a6, #0d9488);
       --code-bg: #f1f5f9;
-      --focus: rgba(13, 148, 136, 0.35);
-      --radius-lg: 16px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
+      --focus: rgba(13, 148, 136, 0.32);
+      --radius: 14px;
+      --radius-sm: 9px;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
     }
 
     [data-theme="dark"] {
       color-scheme: dark;
-      --bg: #0b0f17;
-      --bg-subtle: #111827;
-      --surface: #131a26;
-      --surface-elevated: #172030;
-      --surface-muted: #0f1520;
-      --surface-hover: #1c2638;
-      --header-bg: rgba(11, 15, 23, 0.82);
+      --bg: #090d14;
+      --sidebar-bg: #0e141f;
+      --surface: #121a27;
+      --surface-2: #0f1622;
+      --surface-hover: #192436;
       --ink: #f1f5f9;
-      --ink-secondary: #cbd5e1;
-      --muted: #94a3b8;
-      --line: rgba(148, 163, 184, 0.14);
-      --line-strong: rgba(148, 163, 184, 0.26);
+      --ink-2: #cbd5e1;
+      --muted: #8b9bb4;
+      --line: rgba(148, 163, 184, 0.13);
+      --line-strong: rgba(148, 163, 184, 0.25);
       --accent: #2dd4bf;
       --accent-hover: #5eead4;
       --accent-soft: rgba(45, 212, 191, 0.13);
-      --accent-border: rgba(45, 212, 191, 0.32);
+      --accent-border: rgba(45, 212, 191, 0.30);
       --ok: #2dd4bf;
       --ok-soft: rgba(45, 212, 191, 0.13);
       --warn: #fbbf24;
@@ -80,21 +75,21 @@
       --bad: #f87171;
       --bad-soft: rgba(248, 113, 113, 0.13);
       --bad-border: rgba(248, 113, 113, 0.30);
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-      --shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      --shadow-md: 0 14px 30px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
       --bar-track: rgba(148, 163, 184, 0.14);
       --bar-fill: linear-gradient(90deg, #0d9488, #2dd4bf);
-      --code-bg: #0c111b;
-      --focus: rgba(45, 212, 191, 0.4);
+      --code-bg: #0b1019;
+      --focus: rgba(45, 212, 191, 0.38);
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html, body { height: 100%; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--ink);
-      font-size: 14px;
+      font-size: 13.5px;
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       transition: background-color 0.2s ease, color 0.2s ease;
@@ -103,14 +98,14 @@
     button, input, select { font: inherit; }
     button, select, input {
       color: var(--ink);
-      background: var(--surface-elevated);
+      background: var(--surface);
       border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      padding: 7px 11px;
       font-size: 13px;
-      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     }
-    select { padding-right: 26px; cursor: pointer; }
+    select { cursor: pointer; }
     button {
       cursor: pointer;
       display: inline-flex;
@@ -120,8 +115,7 @@
       font-weight: 500;
     }
     button:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--muted); }
-    button:active:not(:disabled) { transform: translateY(0.5px); }
-    button:disabled { cursor: not-allowed; opacity: 0.5; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     :focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus); }
 
     button.primary {
@@ -133,101 +127,144 @@
     [data-theme="dark"] button.primary { color: #042f2e; }
     button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
 
-    button.link {
-      border: 1px solid transparent;
-      padding: 4px 10px;
-      border-radius: 8px;
-      color: var(--accent);
+    button.ghost {
       background: transparent;
-      font-weight: 500;
+      border-color: transparent;
+      color: var(--accent);
+      padding: 4px 9px;
     }
-    button.link:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
-    button.link[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 600; }
+    button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: transparent; }
+    button.ghost[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 600; }
 
     h1, h2, h3, p { margin: 0; }
-    h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
-    h2 { font-size: 16px; font-weight: 650; letter-spacing: -0.015em; }
-    h3 { font-size: 14px; font-weight: 600; }
+    h1 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { font-size: 15.5px; font-weight: 650; letter-spacing: -0.015em; }
+    h3 { font-size: 13.5px; font-weight: 600; }
 
-    .shell { width: min(1240px, calc(100% - 40px)); margin: 0 auto; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .bad { color: var(--bad); }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+    .small { font-size: 11.5px; color: var(--muted); }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
 
-    /* Sticky Frosted Topbar */
-    header {
+    /* App Shell Layout */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
       position: sticky;
       top: 0;
-      z-index: 40;
-      background: var(--header-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--line);
-    }
-    .header-inner {
-      min-height: 64px;
-      padding: 10px 0;
+      height: 100vh;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
+      flex-direction: column;
+      background: var(--sidebar-bg);
+      border-right: 1px solid var(--line);
+      padding: 18px 14px;
       gap: 16px;
-      flex-wrap: wrap;
+      overflow-y: auto;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 2px 6px;
+    }
     .brand-mark {
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       display: grid;
       place-items: center;
       background: linear-gradient(135deg, #14b8a6, #0f766e);
       color: #ffffff;
-      font-weight: 750;
-      font-size: 19px;
+      font-weight: 800;
+      font-size: 18px;
       letter-spacing: -0.04em;
       box-shadow: 0 4px 12px rgba(13, 148, 136, 0.28);
       flex-shrink: 0;
     }
-    .brand-copy p { color: var(--muted); font-size: 12px; margin-top: 1px; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
 
-    .quick-nav {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px;
-      background: var(--bg-subtle);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-    }
-    .quick-nav a {
-      text-decoration: none;
-      color: var(--muted);
-      font-size: 12.5px;
-      font-weight: 500;
-      padding: 5px 11px;
-      border-radius: 8px;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-    .quick-nav a:hover { color: var(--ink); background: var(--surface); }
-
-    .toolbar, .inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-
-    /* Theme Segmented Control */
-    .theme-switch {
-      display: inline-flex;
-      align-items: center;
-      padding: 3px;
-      background: var(--bg-subtle);
+    .sidebar-group {
+      padding: 10px 10px 12px;
+      background: var(--surface-2);
       border: 1px solid var(--line);
       border-radius: 11px;
-      gap: 2px;
+      display: grid;
+      gap: 6px;
+    }
+    .sidebar-group label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+    .sidebar-group select { width: 100%; padding: 6px 9px; font-size: 12.5px; }
+
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      width: 100%;
+      justify-content: space-between;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-2);
+      padding: 9px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+    }
+    .nav-btn-left { display: inline-flex; align-items: center; gap: 9px; }
+    .nav-btn svg { width: 16px; height: 16px; opacity: 0.78; flex-shrink: 0; }
+    .nav-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--ink); border-color: transparent; }
+    .nav-btn[aria-current="page"] {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+      font-weight: 620;
+    }
+    .nav-btn[aria-current="page"] svg { opacity: 1; }
+    .nav-pill {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--line);
+      font-variant-numeric: tabular-nums;
+    }
+    .nav-btn[aria-current="page"] .nav-pill {
+      background: var(--surface);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      display: grid;
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+
+    .theme-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      gap: 3px;
     }
     .theme-btn {
       border: 0;
       background: transparent;
       color: var(--muted);
-      padding: 5px 10px;
-      border-radius: 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
       font-size: 12px;
       font-weight: 550;
-      gap: 5px;
     }
     .theme-btn:hover:not(:disabled) { background: transparent; color: var(--ink); }
     .theme-btn[aria-pressed="true"] {
@@ -235,121 +272,91 @@
       color: var(--ink);
       box-shadow: var(--shadow-sm);
     }
-    .theme-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .theme-btn svg { width: 14px; height: 14px; }
 
-    /* Auto-refresh pill */
-    .toggle-pill {
+    .sidebar-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      display: grid;
+      gap: 4px;
+      padding: 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      min-height: 58px;
+      padding: 10px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .view-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .status-dot {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 11px;
-      border-radius: 10px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surface);
       border: 1px solid var(--line);
-      background: var(--surface-muted);
-      color: var(--ink-secondary);
+    }
+    .status-dot::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-2);
       font-size: 12.5px;
-      font-weight: 500;
       cursor: pointer;
       user-select: none;
     }
-    .toggle-pill input[type="checkbox"] {
-      accent-color: var(--accent);
-      margin: 0;
-      width: 14px;
-      height: 14px;
-      cursor: pointer;
-    }
+    .toggle-pill input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; }
 
-    main { padding: 22px 0 48px; display: grid; gap: 20px; }
-
-    /* Status strip */
-    .meta-line {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 16px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      box-shadow: var(--shadow-sm);
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-    .meta-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-    .dot-sep { opacity: 0.45; }
-
-    .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; }
-    .status::before {
-      content: "";
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      box-shadow: 0 0 0 3px var(--accent-soft);
-    }
-    .status.bad::before { box-shadow: 0 0 0 3px var(--bad-soft); }
-    .status.muted::before { box-shadow: none; }
-
-    .ok { color: var(--ok); }
-    .warn { color: var(--warn); }
-    .bad { color: var(--bad); }
-    .muted { color: var(--muted); }
-    .hidden { display: none !important; }
-
-    /* KPI Bento Grid */
-    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-    .card, .panel {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: var(--radius-lg);
-      box-shadow: var(--shadow-sm);
-      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.2s ease;
-    }
-    .card {
-      padding: 18px 20px;
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 122px;
-    }
-    .card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card-label { color: var(--muted); font-size: 12px; font-weight: 550; letter-spacing: 0.01em; }
-    .card-icon {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
+    .content {
+      padding: 22px 26px 40px;
+      max-width: 1320px;
+      width: 100%;
       display: grid;
-      place-items: center;
-      background: var(--bg-subtle);
-      color: var(--muted);
+      gap: 18px;
     }
-    .card-icon svg { width: 15px; height: 15px; }
-    .card-value {
-      display: block;
-      font-size: 27px;
-      font-weight: 700;
-      letter-spacing: -0.025em;
-      line-height: 1.25;
-      margin: 10px 0 6px;
-      font-variant-numeric: tabular-nums;
-      overflow-wrap: anywhere;
-    }
-    .card-value.compact { font-size: 20px; }
-    .card-note { color: var(--muted); font-size: 12px; }
+    .view { display: grid; gap: 18px; }
+    .view[hidden] { display: none !important; }
 
-    /* Alert / Diagnostics Banner */
+    /* Alerts */
     .banner {
-      border-radius: var(--radius-md);
-      padding: 14px 18px;
+      border-radius: 12px;
+      padding: 13px 16px;
       font-size: 13px;
       background: var(--warn-soft);
       border: 1px solid var(--warn-border);
       border-left: 4px solid var(--warn);
-      color: var(--ink);
     }
     .banner.bad {
       background: var(--bad-soft);
@@ -358,31 +365,75 @@
       color: var(--bad);
       font-weight: 550;
     }
-    .banner strong { color: var(--warn); font-weight: 650; }
-    .banner ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-secondary); }
-    .banner li + li { margin-top: 3px; }
+    .banner strong { color: var(--warn); }
+    .banner ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); }
 
-    /* Panels */
-    .panel { padding: 22px 24px; min-width: 0; scroll-margin-top: 82px; }
+    /* Cards & Panels */
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .card, .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+    }
+    .card {
+      padding: 17px 19px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 118px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-label { font-size: 12px; font-weight: 550; color: var(--muted); }
+    .card-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--surface-2);
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+    .card-badge svg { width: 15px; height: 15px; }
+    .card-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      margin: 9px 0 5px;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .card-value.compact { font-size: 19px; }
+    .card-note { font-size: 12px; color: var(--muted); }
+
+    .panel { padding: 20px 22px; min-width: 0; }
     .panel-head {
       display: flex;
-      justify-content: space-between;
       align-items: flex-start;
-      gap: 14px;
-      margin-bottom: 18px;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
       flex-wrap: wrap;
     }
-    .panel-head p { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+    .panel-head p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+    .two-col { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 16px; }
+
+    /* Tags */
     .tag {
       display: inline-flex;
       align-items: center;
       gap: 5px;
       font-size: 11.5px;
       font-weight: 550;
-      padding: 3px 9px;
+      padding: 2px 9px;
       border-radius: 999px;
-      background: var(--bg-subtle);
+      background: var(--surface-2);
       color: var(--muted);
       border: 1px solid var(--line);
       white-space: nowrap;
@@ -391,54 +442,72 @@
     .tag.bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-border); }
     .tag.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
 
-    /* Sub-metric strips inside panels */
-    .usage-stats {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Overview Route Mini-Cards & Capability Matrix */
+    .route-list { display: grid; gap: 8px; }
+    .route-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 12px;
-      margin-bottom: 18px;
-    }
-    .stat {
-      background: var(--surface-muted);
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: var(--surface-2);
       border: 1px solid var(--line);
-      border-radius: var(--radius-md);
-      padding: 13px 15px;
+    }
+    .route-item-main { min-width: 0; }
+    .route-item-title { font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .route-item-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .route-item-metrics { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .route-item-metrics strong { display: block; font-size: 13px; font-weight: 650; }
+
+    .cap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .cap-tile {
+      padding: 12px 14px;
+      border-radius: 11px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      display: grid;
+      gap: 4px;
+    }
+    .cap-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .cap-tile-name { font-weight: 600; font-size: 13px; }
+    .cap-tile-note { font-size: 11.5px; color: var(--muted); }
+
+    /* Stat Strip inside detail panels */
+    .stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px 14px;
       min-width: 0;
     }
-    .stat span { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
-    .stat strong {
+    .stat-box span { display: block; font-size: 11.5px; color: var(--muted); }
+    .stat-box strong {
       display: block;
-      font-size: 21px;
-      font-weight: 680;
+      font-size: 20px;
+      font-weight: 700;
       letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
-      margin-top: 5px;
-      line-height: 1.3;
+      margin-top: 4px;
+      overflow-wrap: anywhere;
     }
-    .stat small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 4px; overflow-wrap: anywhere; }
-    .api-stats strong { font-size: 18px; overflow-wrap: anywhere; }
+    .stat-box small { display: block; font-size: 11.5px; color: var(--muted); margin-top: 3px; overflow-wrap: anywhere; }
 
-    /* Availability visual bar */
-    .avail-bar-wrap { margin: -4px 0 18px; }
+    /* Availability Bar */
     .avail-bar {
-      height: 8px;
+      height: 9px;
       border-radius: 999px;
       background: var(--bar-track);
       overflow: hidden;
       display: flex;
       gap: 2px;
+      margin-bottom: 8px;
     }
     .avail-seg-online { background: var(--ok); height: 100%; transition: width 0.35s ease; }
     .avail-seg-offline { background: var(--bad); height: 100%; transition: width 0.35s ease; }
     .avail-seg-unknown { background: var(--muted); opacity: 0.45; height: 100%; transition: width 0.35s ease; }
-    .avail-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-top: 7px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
+    .avail-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 11.5px; color: var(--muted); margin-bottom: 16px; }
     .avail-legend span { display: inline-flex; align-items: center; gap: 6px; }
     .avail-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; }
 
@@ -446,12 +515,12 @@
     .table-wrap {
       overflow-x: auto;
       border: 1px solid var(--line);
-      border-radius: var(--radius-md);
+      border-radius: 11px;
       background: var(--surface);
     }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td {
-      padding: 11px 14px;
+      padding: 10px 13px;
       text-align: left;
       border-bottom: 1px solid var(--line);
       white-space: nowrap;
@@ -459,97 +528,35 @@
     }
     th {
       font-size: 11.5px;
-      color: var(--muted);
       font-weight: 600;
-      background: var(--surface-muted);
-      letter-spacing: 0.01em;
+      color: var(--muted);
+      background: var(--surface-2);
     }
-    tbody tr { transition: background-color 0.12s ease; }
     tbody tr:hover td { background: var(--surface-hover); }
     tbody tr:last-child td { border-bottom: 0; }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-
-    .share {
-      width: 88px;
-      height: 6px;
-      margin: 5px 0 0 auto;
-      background: var(--bar-track);
-      border-radius: 999px;
-      overflow: hidden;
-    }
+    .share { width: 86px; height: 6px; margin: 5px 0 0 auto; background: var(--bar-track); border-radius: 999px; overflow: hidden; }
     .share i { display: block; height: 100%; background: var(--bar-fill); border-radius: 999px; }
+    .empty { color: var(--muted); padding: 28px 12px; text-align: center; font-size: 13px; }
+    .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); margin-top: 13px; }
 
-    .small { font-size: 11.5px; color: var(--muted); }
-    .empty { color: var(--muted); padding: 28px 14px; text-align: center; font-size: 13px; }
-
-    .foot {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      color: var(--muted);
-      font-size: 11.5px;
-      margin-top: 14px;
-      padding-top: 2px;
-    }
-
-    details {
-      border-top: 1px solid var(--line);
-      margin-top: 16px;
-      padding-top: 14px;
-    }
-    summary {
-      cursor: pointer;
-      color: var(--ink-secondary);
-      font-size: 13px;
-      font-weight: 550;
-      user-select: none;
-    }
-    summary:hover { color: var(--ink); }
-    details > p { font-size: 12px; color: var(--muted); margin: 10px 0; }
-
-    .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .facts {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px 28px;
-      margin-top: 14px;
-      font-size: 12.5px;
-    }
-    .fact {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 6px 0;
-      border-bottom: 1px dashed var(--line);
-      color: var(--muted);
-    }
-    .fact b { text-align: right; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
+    /* Purpose Bar Chart */
+    .purpose-bars { display: grid; gap: 10px; margin-bottom: 18px; }
+    .pbar-row { display: grid; gap: 5px; }
+    .pbar-top { display: flex; justify-content: space-between; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .pbar-track { height: 7px; border-radius: 999px; background: var(--bar-track); overflow: hidden; }
+    .pbar-fill { height: 100%; border-radius: 999px; background: var(--bar-fill); }
 
     /* Trace Inspector */
-    .records-layout {
-      display: grid;
-      grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
-      gap: 18px;
-      align-items: start;
-    }
-    .record-list {
-      max-height: 620px;
-      overflow-y: auto;
-      padding-right: 4px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
+    .trace-layout { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .record-list { max-height: calc(100vh - 250px); min-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
     .record-button {
       display: block;
       width: 100%;
-      border: 1px solid var(--line);
-      background: var(--surface-muted);
-      border-radius: 11px;
-      padding: 11px 13px;
       text-align: left;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface-2);
       font-weight: 450;
     }
     .record-button:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--line-strong); }
@@ -559,38 +566,32 @@
       box-shadow: inset 3px 0 0 var(--accent);
     }
     .record-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--muted); }
-    .record-question {
-      display: block;
-      margin-top: 6px;
-      color: var(--ink);
-      font-size: 13px;
-      font-weight: 500;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .record-question { display: block; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
     .trace-detail {
       min-width: 0;
-      background: var(--surface-muted);
+      min-height: 360px;
+      background: var(--surface-2);
       border: 1px solid var(--line);
-      border-radius: var(--radius-md);
+      border-radius: 12px;
       padding: 16px 18px;
-      min-height: 200px;
     }
     .trace-text {
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       font-size: 13px;
-      margin: 8px 0 12px;
+      margin: 7px 0 12px;
       padding: 11px 14px;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 10px;
-      max-height: 300px;
+      max-height: 280px;
       overflow: auto;
-      color: var(--ink);
     }
-    .trace-detail details { margin-top: 10px; padding-top: 10px; }
+
+    details { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+    summary { cursor: pointer; font-size: 13px; font-weight: 550; color: var(--ink-2); user-select: none; }
+    summary:hover { color: var(--ink); }
     .trace-detail > details > summary { color: var(--ink); font-weight: 600; }
     .trace-detail details details { padding-left: 12px; border-top: 1px dashed var(--line); }
     pre {
@@ -600,92 +601,106 @@
       overflow: auto;
       background: var(--code-bg);
       border: 1px solid var(--line);
-      color: var(--ink-secondary);
+      color: var(--ink-2);
       padding: 12px;
       border-radius: 9px;
       font-size: 11.5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
-    /* Collapsible system panel */
-    .group-panel { margin: 0; border: 1px solid var(--line); padding: 22px 24px; }
-    .section-summary {
-      display: flex;
-      justify-content: space-between;
-      gap: 14px;
-      align-items: center;
-      list-style: none;
-      color: var(--ink);
-      font-size: 16px;
-      font-weight: 650;
-    }
-    .section-summary::-webkit-details-marker { display: none; }
-    .section-summary::after {
-      content: "＋";
-      width: 26px;
-      height: 26px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
-      background: var(--bg-subtle);
-      color: var(--muted);
-      font-size: 14px;
-    }
-    details[open] > .section-summary::after { content: "−"; }
+    .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 26px; margin-top: 12px; font-size: 12.5px; }
+    .fact { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); color: var(--muted); }
+    .fact b { text-align: right; color: var(--ink); font-weight: 550; overflow-wrap: anywhere; }
+    .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+    .add-form { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .add-form input { width: 210px; }
 
-    .add-form { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
-    .add-form input { width: 200px; }
-
-    footer {
-      color: var(--muted);
-      font-size: 11.5px;
-      text-align: center;
-      padding-top: 6px;
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
     }
-
-    @media (max-width: 1024px) {
-      .quick-nav { display: none; }
-      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .usage-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .records-layout { grid-template-columns: minmax(0, 290px) minmax(0, 1fr); }
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; }
+      aside.sidebar {
+        position: static;
+        height: auto;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+        padding: 14px;
+        gap: 12px;
+      }
+      .nav-list { flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
+      .nav-btn { width: auto; white-space: nowrap; }
+      .sidebar-footer { grid-template-columns: 1fr auto; align-items: center; margin-top: 0; }
+      .topbar { padding: 10px 16px; }
+      .content { padding: 16px 16px 32px; }
+      .trace-layout { grid-template-columns: 1fr; }
+      .record-list { max-height: 260px; min-height: auto; }
     }
-    @media (max-width: 680px) {
-      .shell { width: calc(100% - 24px); }
-      .header-inner { padding: 12px 0; }
-      .panel, .group-panel { padding: 16px; }
-      .cards { grid-template-columns: 1fr; }
-      .usage-stats { grid-template-columns: 1fr; }
-      .records-layout { grid-template-columns: 1fr; }
-      .record-list { max-height: 280px; }
-      .facts { grid-template-columns: 1fr; }
-      .card { min-height: auto; padding: 15px 16px; }
-      .card-value { font-size: 24px; }
+    @media (max-width: 560px) {
+      .kpi-grid, .stat-strip, .cap-grid, .facts { grid-template-columns: 1fr; }
     }
     @media (prefers-reduced-motion: reduce) {
-      * { transition: none !important; scroll-behavior: auto !important; }
+      * { transition: none !important; }
     }
   </style>
 </head>
 <body>
-<header>
-  <div class="shell header-inner">
+<div class="app-shell">
+  <aside class="sidebar" aria-label="后台导航">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true">e</div>
-      <div class="brand-copy">
+      <div>
         <h1>Esti · 运行后台</h1>
-        <p>实时运行状态、模型健康、用量费用与回复排障</p>
+        <div class="brand-sub">QQ 群聊机器人控制台</div>
       </div>
     </div>
-    <nav class="quick-nav" aria-label="快捷导航">
-      <a href="#overview">概览</a>
-      <a href="#api-panel">API 监测</a>
-      <a href="#availability-panel">在线区间</a>
-      <a href="#usage-panel">用量费用</a>
-      <a href="#records-panel">回复记录</a>
-      <a href="#system-details">群聊系统</a>
+
+    <div class="sidebar-group">
+      <label for="group-select">当前观察群聊</label>
+      <select id="group-select" aria-label="查看群"></select>
+    </div>
+
+    <nav class="nav-list" aria-label="工作区切换">
+      <button class="nav-btn" type="button" data-view="overview" aria-current="page">
+        <span class="nav-btn-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          总览
+        </span>
+        <span class="nav-pill" id="nav-pill-status">—</span>
+      </button>
+      <button class="nav-btn" type="button" data-view="api">
+        <span class="nav-btn-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          API 与在线
+        </span>
+        <span class="nav-pill" id="nav-pill-api">—</span>
+      </button>
+      <button class="nav-btn" type="button" data-view="usage">
+        <span class="nav-btn-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="10" width="3" height="7"/><rect x="12" y="6" width="3" height="11"/><rect x="17" y="13" width="3" height="4"/></svg>
+          用量与费用
+        </span>
+        <span class="nav-pill" id="nav-pill-usage">—</span>
+      </button>
+      <button class="nav-btn" type="button" data-view="traces">
+        <span class="nav-btn-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          回复记录
+        </span>
+      </button>
+      <button class="nav-btn" type="button" data-view="system">
+        <span class="nav-btn-left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          群聊与系统信息
+        </span>
+        <span class="nav-pill" id="nav-pill-groups">0</span>
+      </button>
     </nav>
-    <div class="toolbar">
-      <div class="theme-switch" role="group" aria-label="界面主题切换">
+
+    <div class="sidebar-footer">
+      <div class="theme-switch" role="group" aria-label="浅色与深色主题切换">
         <button id="theme-light" class="theme-btn" type="button" aria-pressed="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           浅色
@@ -695,246 +710,315 @@
           深色
         </button>
       </div>
-      <label class="toggle-pill"><input id="auto-refresh" type="checkbox" checked>自动刷新</label>
-      <button id="refresh" class="primary" type="button">刷新数据</button>
+      <div class="sidebar-meta">
+        <div>已运行 <strong id="uptime" style="color:var(--ink)">—</strong></div>
+        <div id="last-refresh">尚未刷新</div>
+      </div>
     </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span id="view-title" class="view-title">运行总览</span>
+        <span id="service-status" class="status-dot muted" role="status">正在连接后台</span>
+      </div>
+      <div class="topbar-right">
+        <label class="toggle-pill"><input id="auto-refresh" type="checkbox" checked>自动刷新</label>
+        <button id="refresh" class="primary" type="button">刷新数据</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <div id="refresh-error" class="banner bad hidden" role="alert"></div>
+      <section id="diagnostics-section" class="banner hidden">
+        <strong>需要关注</strong>
+        <ul id="diagnostics"></ul>
+      </section>
+
+      <!-- VIEW 1: OVERVIEW -->
+      <div id="view-overview" class="view" data-view-panel="overview">
+        <div class="kpi-grid">
+          <section class="card">
+            <div class="card-head">
+              <span class="card-label">QQ 连接</span>
+              <span class="card-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></span>
+            </div>
+            <strong class="card-value" id="connection-status">—</strong>
+            <div class="card-note" id="connection-note">等待连接状态</div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <span class="card-label">已发送回复</span>
+              <span class="card-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+            </div>
+            <strong class="card-value" id="reply-success">—</strong>
+            <div class="card-note" id="reply-note">本次启动以来 · 全部群聊</div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <span class="card-label">实时负载</span>
+              <span class="card-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg></span>
+            </div>
+            <strong class="card-value" id="queue-total">—</strong>
+            <div class="card-note" id="queue-note">等待任务状态</div>
+          </section>
+
+          <section class="card">
+            <div class="card-head">
+              <span class="card-label" id="cost-label">用量与费用 · 最近 24 小时</span>
+              <span class="card-badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/></svg></span>
+            </div>
+            <strong class="card-value compact" id="cost-total">—</strong>
+            <div class="card-note" id="cost-note">等待用量数据</div>
+          </section>
+        </div>
+
+        <div class="two-col">
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>模型通道健康</h2>
+                <p>当前群的文字、视觉与辅助模型实时状态（最近 15 分钟）</p>
+              </div>
+              <button class="ghost" type="button" data-jump="api">完整监测 →</button>
+            </div>
+            <div id="overview-routes" class="route-list"><p class="empty">正在读取模型状态</p></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>实时能力与扩展</h2>
+                <p>语音唱歌、绘图、识图、搜索与群聊守卫运行态</p>
+              </div>
+              <button class="ghost" type="button" data-jump="system">系统配置 →</button>
+            </div>
+            <div id="overview-caps" class="cap-grid"><p class="empty">正在读取能力状态</p></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>24 小时在线稳定度</h2>
+              <p id="overview-avail-sub">持续记录 QQ 登录与消息连接状态</p>
+            </div>
+            <div class="inline">
+              <strong id="overview-avail-ratio" style="font-size:20px;font-variant-numeric:tabular-nums" class="ok">—</strong>
+              <button class="ghost" type="button" data-jump="api">掉线明细 →</button>
+            </div>
+          </div>
+          <div class="avail-bar" aria-hidden="true">
+            <div id="ov-seg-online" class="avail-seg-online" style="width:0%"></div>
+            <div id="ov-seg-offline" class="avail-seg-offline" style="width:0%"></div>
+            <div id="ov-seg-unknown" class="avail-seg-unknown" style="width:0%"></div>
+          </div>
+          <div class="avail-legend" style="margin-bottom:0">
+            <span><i style="background:var(--ok)"></i>在线</span>
+            <span><i style="background:var(--bad)"></i>掉线</span>
+            <span><i style="background:var(--muted);opacity:.45"></i>未监测 / 待确认</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 2: API & AVAILABILITY -->
+      <div id="view-api" class="view" data-view-panel="api" hidden>
+        <section class="panel" aria-labelledby="api-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="api-heading">API 监测</h2>
+              <p>当前群的模型来源与真实调用表现 · 每 5 秒随后台刷新</p>
+            </div>
+            <span class="tag">最近 15 分钟</span>
+          </div>
+          <div class="stat-strip">
+            <div class="stat-box"><span>当前文字 API 来源</span><strong id="api-source">—</strong><small id="api-model">等待读取模型路由</small></div>
+            <div class="stat-box"><span>当前是否可用</span><strong id="api-state" role="status">读取中</strong><small id="api-state-note">依据最近 5 分钟真实请求</small></div>
+            <div class="stat-box"><span>请求成功率</span><strong id="api-rate">—</strong><small id="api-rate-note">等待实际调用记录</small></div>
+            <div class="stat-box"><span>平均请求耗时</span><strong id="api-latency">—</strong><small id="api-latency-note">等待耗时记录</small></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>用途</th><th>API 来源</th><th>模型</th><th>可用状态 / 最近结果</th><th class="num">成功率</th><th class="num">平均耗时</th><th class="num">P95 耗时</th><th>最近调用</th></tr>
+              </thead>
+              <tbody id="api-rows"><tr><td colspan="8" class="empty">正在读取 API 状态</td></tr></tbody>
+            </table>
+          </div>
+          <div class="foot">
+            <span id="api-note" role="status">状态来自实际调用；未调用或记录过期时显示待验证。</span>
+            <span id="api-updated">尚未刷新</span>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="availability-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="availability-heading">在线与掉线区间</h2>
+              <p>持续记录 QQ 登录与消息连接状态，关闭页面也会统计，重启后保留。</p>
+            </div>
+            <div class="inline">
+              <label class="muted" for="availability-hours">范围</label>
+              <select id="availability-hours">
+                <option value="1">最近 1 小时</option>
+                <option value="24" selected>最近 24 小时</option>
+                <option value="168">最近 7 天</option>
+                <option value="720">最近 30 天</option>
+              </select>
+              <select id="availability-filter" aria-label="在线记录筛选">
+                <option value="outages">掉线与未监测</option>
+                <option value="all">全部区间</option>
+              </select>
+            </div>
+          </div>
+          <div class="stat-strip">
+            <div class="stat-box"><span>当前状态</span><strong id="availability-current">—</strong><small id="availability-current-note">等待统计</small></div>
+            <div class="stat-box"><span>在线率</span><strong id="availability-ratio">—</strong><small>只计算已确认在线或掉线的时间</small></div>
+            <div class="stat-box"><span>累计掉线</span><strong id="availability-offline">—</strong><small>所选范围内累计时长</small></div>
+            <div class="stat-box"><span>未监测 / 待确认</span><strong id="availability-unknown">—</strong><small>意外关机等无法确认的区间单独保留</small></div>
+          </div>
+          <div class="avail-bar" aria-hidden="true">
+            <div id="avail-seg-online" class="avail-seg-online" style="width:0%"></div>
+            <div id="avail-seg-offline" class="avail-seg-offline" style="width:0%"></div>
+            <div id="avail-seg-unknown" class="avail-seg-unknown" style="width:0%"></div>
+          </div>
+          <div class="avail-legend">
+            <span><i style="background:var(--ok)"></i>在线</span>
+            <span><i style="background:var(--bad)"></i>掉线</span>
+            <span><i style="background:var(--muted);opacity:.45"></i>未监测 / 待确认</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>状态</th><th>开始时间</th><th>结束时间</th><th>持续时长</th><th>原因</th></tr></thead>
+              <tbody id="availability-rows"><tr><td colspan="5" class="empty">正在读取在线记录</td></tr></tbody>
+            </table>
+          </div>
+          <div class="foot">
+            <span id="availability-note" role="status">—</span>
+            <span id="availability-updated">—</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 3: USAGE & COST -->
+      <div id="view-usage" class="view" data-view-panel="usage" hidden>
+        <section class="panel" aria-labelledby="usage-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="usage-heading">用量与费用</h2>
+              <p>全部群聊合计，跨重启保留。缓存命中率只计算接口提供缓存数据的请求。</p>
+            </div>
+            <div class="inline">
+              <label class="muted" for="usage-hours">范围</label>
+              <select id="usage-hours">
+                <option value="1">最近 1 小时</option>
+                <option value="24" selected>最近 24 小时</option>
+                <option value="168">最近 7 天</option>
+                <option value="720">最近 30 天</option>
+              </select>
+              <button id="usage-refresh" type="button">刷新用量</button>
+            </div>
+          </div>
+          <div class="stat-strip">
+            <div class="stat-box"><span>输入 token</span><strong id="usage-input">—</strong><small id="usage-input-note">—</small></div>
+            <div class="stat-box"><span>输出 token</span><strong id="usage-output">—</strong><small>包含模型推理与工具调用输出</small></div>
+            <div class="stat-box"><span>缓存命中率</span><strong id="usage-cache">—</strong><small id="usage-cache-note">—</small></div>
+            <div class="stat-box"><span>模型请求</span><strong id="usage-calls">—</strong><small id="usage-calls-note">—</small></div>
+          </div>
+          <div id="purpose-bars" class="purpose-bars"></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>调用用途</th><th class="num">请求</th><th class="num">输入 token</th><th class="num">输出 token</th><th class="num">输入占比</th><th class="num">费用估算</th></tr></thead>
+              <tbody id="usage-rows"><tr><td colspan="6" class="empty">正在读取用量</td></tr></tbody>
+            </table>
+          </div>
+          <div class="foot">
+            <span id="usage-note" role="status">—</span>
+            <span id="usage-updated">—</span>
+          </div>
+          <details id="billing-details">
+            <summary>计费明细与统计覆盖</summary>
+            <p id="billing-basis" class="small" style="margin:10px 0">估算与接口报告金额分别统计，不能相加。未记录用量的请求可能仍产生费用。</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>币种</th><th class="num">未命中输入</th><th class="num">命中输入</th><th class="num">输出</th><th class="num">估算合计</th><th class="num">接口报告金额</th></tr></thead>
+                <tbody id="cost-rows"></tbody>
+              </table>
+            </div>
+            <div id="usage-coverage" class="facts"></div>
+          </details>
+        </section>
+      </div>
+
+      <!-- VIEW 4: TRACE INSPECTOR -->
+      <div id="view-traces" class="view" data-view-panel="traces" hidden>
+        <section class="panel" aria-labelledby="records-heading">
+          <div class="panel-head">
+            <div>
+              <h2 id="records-heading">回复记录</h2>
+              <p>按需拉取当前群的完整回复链路，查看收到消息、工具调用、生成与发送结果。</p>
+            </div>
+            <div class="inline">
+              <select id="record-filter" aria-label="记录筛选">
+                <option value="replies">回复与异常</option>
+                <option value="all">全部记录</option>
+              </select>
+              <button id="trace-refresh" class="primary" type="button">读取记录</button>
+            </div>
+          </div>
+          <div class="trace-layout">
+            <div>
+              <div id="trace-list" class="record-list"><p class="empty">点击“读取记录”查看当前群</p></div>
+              <p id="trace-status" class="small" style="margin-top:8px" role="status"></p>
+            </div>
+            <div id="trace-details" class="trace-detail"><p class="empty">选择一条记录查看详情</p></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- VIEW 5: GROUPS & SYSTEM -->
+      <div id="view-system" class="view" data-view-panel="system" hidden>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>群聊概览</h2>
+              <p>已启用群聊的上下文缓存与当前任务队列状态</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>群聊</th><th class="num">上下文消息</th><th>当前模型</th><th>处理状态</th><th></th></tr></thead>
+              <tbody id="group-rows"></tbody>
+            </table>
+          </div>
+          <details open>
+            <summary>添加群聊</summary>
+            <form id="add-group-form" class="add-form">
+              <label for="new-group-id">群号</label>
+              <input id="new-group-id" name="group_id" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="输入 QQ 群号" required>
+              <button id="add-group-button" class="primary" type="submit">添加并立即启用</button>
+              <span id="add-group-status" class="small" role="status">配置保存后立即生效，无需重启。</span>
+            </form>
+          </details>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>系统能力与参数</h2>
+              <p>运行开关与当前群模型路由配置（仅展示结构化状态）</p>
+            </div>
+          </div>
+          <div class="tools" id="tools-status"></div>
+          <div id="system-facts" class="facts"></div>
+        </section>
+      </div>
+    </main>
   </div>
-</header>
-
-<main class="shell" id="overview">
-  <div class="meta-line">
-    <span id="service-status" class="status muted" role="status">正在连接后台</span>
-    <div class="meta-right">
-      <span>已运行 <strong id="uptime" style="color:var(--ink);font-weight:600">—</strong></span>
-      <span class="dot-sep">·</span>
-      <span id="last-refresh">尚未刷新</span>
-    </div>
-  </div>
-
-  <div id="refresh-error" class="banner bad hidden" role="alert"></div>
-
-  <div class="cards">
-    <section class="card">
-      <div class="card-top">
-        <span class="card-label">QQ 连接</span>
-        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg></span>
-      </div>
-      <strong class="card-value" id="connection-status">—</strong>
-      <div class="card-note" id="connection-note">等待连接状态</div>
-    </section>
-
-    <section class="card">
-      <div class="card-top">
-        <span class="card-label">已发送回复</span>
-        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-      </div>
-      <strong class="card-value" id="reply-success">—</strong>
-      <div class="card-note" id="reply-note">本次启动以来 · 全部群聊</div>
-    </section>
-
-    <section class="card">
-      <div class="card-top">
-        <span class="card-label">正在处理</span>
-        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg></span>
-      </div>
-      <strong class="card-value" id="queue-total">—</strong>
-      <div class="card-note" id="queue-note">等待任务状态</div>
-    </section>
-
-    <section class="card">
-      <div class="card-top">
-        <span class="card-label" id="cost-label">费用估算 · 最近 24 小时</span>
-        <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/></svg></span>
-      </div>
-      <strong class="card-value compact" id="cost-total">—</strong>
-      <div class="card-note" id="cost-note">等待用量数据</div>
-    </section>
-  </div>
-
-  <section id="diagnostics-section" class="banner hidden">
-    <strong>需要关注</strong>
-    <ul id="diagnostics"></ul>
-  </section>
-
-  <section class="panel" id="api-panel" aria-labelledby="api-heading">
-    <div class="panel-head">
-      <div>
-        <h2 id="api-heading">API 监测</h2>
-        <p>当前群的模型来源与真实调用表现 · 每 5 秒随后台刷新</p>
-      </div>
-      <span class="tag">最近 15 分钟</span>
-    </div>
-    <div class="usage-stats api-stats">
-      <div class="stat"><span>当前文字 API 来源</span><strong id="api-source">—</strong><small id="api-model">等待读取模型路由</small></div>
-      <div class="stat"><span>当前是否可用</span><strong id="api-state" role="status">读取中</strong><small id="api-state-note">依据最近 5 分钟真实请求</small></div>
-      <div class="stat"><span>请求成功率</span><strong id="api-rate">—</strong><small id="api-rate-note">等待实际调用记录</small></div>
-      <div class="stat"><span>平均请求耗时</span><strong id="api-latency">—</strong><small id="api-latency-note">等待耗时记录</small></div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>用途</th><th>API 来源</th><th>模型</th><th>可用状态 / 最近结果</th><th class="num">成功率</th><th class="num">平均耗时</th><th class="num">P95 耗时</th><th>最近调用</th></tr>
-        </thead>
-        <tbody id="api-rows"><tr><td colspan="8" class="empty">正在读取 API 状态</td></tr></tbody>
-      </table>
-    </div>
-    <div class="foot">
-      <span id="api-note" role="status">状态来自实际调用；未调用或记录过期时显示待验证。</span>
-      <span id="api-updated">尚未刷新</span>
-    </div>
-  </section>
-
-  <section class="panel" id="availability-panel" aria-labelledby="availability-heading">
-    <div class="panel-head">
-      <div>
-        <h2 id="availability-heading">在线与掉线区间</h2>
-        <p>持续记录 QQ 登录与消息连接状态，关闭页面也会统计，重启后保留。</p>
-      </div>
-      <div class="inline">
-        <label class="muted" for="availability-hours">范围</label>
-        <select id="availability-hours">
-          <option value="1">最近 1 小时</option>
-          <option value="24" selected>最近 24 小时</option>
-          <option value="168">最近 7 天</option>
-          <option value="720">最近 30 天</option>
-        </select>
-        <select id="availability-filter" aria-label="在线记录筛选">
-          <option value="outages">掉线与未监测</option>
-          <option value="all">全部区间</option>
-        </select>
-      </div>
-    </div>
-    <div class="usage-stats">
-      <div class="stat"><span>当前状态</span><strong id="availability-current">—</strong><small id="availability-current-note">等待统计</small></div>
-      <div class="stat"><span>在线率</span><strong id="availability-ratio">—</strong><small>只计算已确认在线或掉线的时间</small></div>
-      <div class="stat"><span>累计掉线</span><strong id="availability-offline">—</strong><small>所选范围内累计时长</small></div>
-      <div class="stat"><span>未监测 / 待确认</span><strong id="availability-unknown">—</strong><small>意外关机等无法确认的区间单独保留</small></div>
-    </div>
-    <div class="avail-bar-wrap">
-      <div class="avail-bar" aria-hidden="true">
-        <div id="avail-seg-online" class="avail-seg-online" style="width:0%"></div>
-        <div id="avail-seg-offline" class="avail-seg-offline" style="width:0%"></div>
-        <div id="avail-seg-unknown" class="avail-seg-unknown" style="width:0%"></div>
-      </div>
-      <div class="avail-legend">
-        <span><i style="background:var(--ok)"></i>在线</span>
-        <span><i style="background:var(--bad)"></i>掉线</span>
-        <span><i style="background:var(--muted);opacity:.45"></i>未监测 / 待确认</span>
-      </div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>状态</th><th>开始时间</th><th>结束时间</th><th>持续时长</th><th>原因</th></tr>
-        </thead>
-        <tbody id="availability-rows"><tr><td colspan="5" class="empty">正在读取在线记录</td></tr></tbody>
-      </table>
-    </div>
-    <div class="foot">
-      <span id="availability-note" role="status">—</span>
-      <span id="availability-updated">—</span>
-    </div>
-  </section>
-
-  <section class="panel" id="usage-panel" aria-labelledby="usage-heading">
-    <div class="panel-head">
-      <div>
-        <h2 id="usage-heading">用量与费用</h2>
-        <p>全部群聊合计，跨重启保留。缓存命中率只计算接口提供缓存数据的请求。</p>
-      </div>
-      <div class="inline">
-        <label class="muted" for="usage-hours">范围</label>
-        <select id="usage-hours">
-          <option value="1">最近 1 小时</option>
-          <option value="24" selected>最近 24 小时</option>
-          <option value="168">最近 7 天</option>
-          <option value="720">最近 30 天</option>
-        </select>
-        <button id="usage-refresh" type="button">刷新用量</button>
-      </div>
-    </div>
-    <div class="usage-stats">
-      <div class="stat"><span>输入 token</span><strong id="usage-input">—</strong><small id="usage-input-note">—</small></div>
-      <div class="stat"><span>输出 token</span><strong id="usage-output">—</strong><small>包含模型推理与工具调用输出</small></div>
-      <div class="stat"><span>缓存命中率</span><strong id="usage-cache">—</strong><small id="usage-cache-note">—</small></div>
-      <div class="stat"><span>模型请求</span><strong id="usage-calls">—</strong><small id="usage-calls-note">—</small></div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>调用用途</th><th class="num">请求</th><th class="num">输入 token</th><th class="num">输出 token</th><th class="num">输入占比</th><th class="num">费用估算</th></tr>
-        </thead>
-        <tbody id="usage-rows"><tr><td colspan="6" class="empty">正在读取用量</td></tr></tbody>
-      </table>
-    </div>
-    <div class="foot">
-      <span id="usage-note" role="status">—</span>
-      <span id="usage-updated">—</span>
-    </div>
-    <details id="billing-details">
-      <summary>计费明细与统计覆盖</summary>
-      <p id="billing-basis">估算与接口报告金额分别统计，不能相加。未记录用量的请求可能仍产生费用。</p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>币种</th><th class="num">未命中输入</th><th class="num">命中输入</th><th class="num">输出</th><th class="num">估算合计</th><th class="num">接口报告金额</th></tr>
-          </thead>
-          <tbody id="cost-rows"></tbody>
-        </table>
-      </div>
-      <div id="usage-coverage" class="facts"></div>
-    </details>
-  </section>
-
-  <section class="panel" id="records-panel" aria-labelledby="records-heading">
-    <div class="panel-head">
-      <div>
-        <h2 id="records-heading">回复记录</h2>
-        <p>按需查看收到消息、查资料、生成与发送的过程。</p>
-      </div>
-      <div class="inline">
-        <label class="muted" for="group-select">查看群</label>
-        <select id="group-select" aria-label="查看群"></select>
-        <select id="record-filter" aria-label="记录筛选">
-          <option value="replies">回复与异常</option>
-          <option value="all">全部记录</option>
-        </select>
-        <button id="trace-refresh" type="button">读取记录</button>
-      </div>
-    </div>
-    <div class="records-layout">
-      <div>
-        <div id="trace-list" class="record-list"><p class="empty">选择群聊后读取近期记录</p></div>
-        <p id="trace-status" class="small" style="margin-top:8px" role="status"></p>
-      </div>
-      <div id="trace-details" class="trace-detail"><p class="empty">选择一条记录查看详情</p></div>
-    </div>
-  </section>
-
-  <details class="panel group-panel" id="system-details">
-    <summary class="section-summary">群聊与系统信息</summary>
-    <div class="tools" id="tools-status"></div>
-    <div id="system-facts" class="facts"></div>
-    <h3 style="margin:20px 0 10px">群聊概览</h3>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>群聊</th><th class="num">上下文消息</th><th>处理状态</th><th></th></tr></thead>
-        <tbody id="group-rows"></tbody>
-      </table>
-    </div>
-    <details>
-      <summary>添加群聊</summary>
-      <form id="add-group-form" class="add-form">
-        <label for="new-group-id">群号</label>
-        <input id="new-group-id" name="group_id" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="输入 QQ 群号" required>
-        <button id="add-group-button" class="primary" type="submit">添加并立即启用</button>
-        <span id="add-group-status" class="small" role="status">配置保存后立即生效，无需重启。</span>
-      </form>
-    </details>
-  </details>
-
-  <footer>Esti 运行后台 · 运行计数从本次启动开始，用量统计从记录启用时开始。</footer>
-</main>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -944,19 +1028,33 @@ const compact = (v) => number(v) >= 1000000 ? `${(number(v)/1000000).toFixed(2)}
 const percent = (v) => v == null ? '未知' : `${(number(v)*100).toFixed(1)}%`;
 const money = (v) => number(v).toLocaleString('zh-CN',{minimumFractionDigits:6,maximumFractionDigits:6});
 
-/* Theme Switcher */
+/* Theme */
 function applyTheme(theme, persist) {
   const next = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', next);
   $('theme-light').setAttribute('aria-pressed', String(next === 'light'));
   $('theme-dark').setAttribute('aria-pressed', String(next === 'dark'));
-  if (persist) {
-    try { localStorage.setItem('esti-admin-theme', next); } catch (e) {}
-  }
+  if (persist) { try { localStorage.setItem('esti-admin-theme', next); } catch (e) {} }
 }
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light', false);
 $('theme-light').addEventListener('click', () => applyTheme('light', true));
 $('theme-dark').addEventListener('click', () => applyTheme('dark', true));
+
+/* Multi-view Navigation */
+const viewTitles = {overview:'运行总览',api:'API 监测与在线区间',usage:'用量与费用分析',traces:'回复链路排障',system:'群聊与系统信息'};
+let activeView = 'overview';
+function switchView(name) {
+  if (!viewTitles[name]) return;
+  activeView = name;
+  $('view-title').textContent = viewTitles[name];
+  document.querySelectorAll('[data-view-panel]').forEach(p => { p.hidden = p.dataset.viewPanel !== name; });
+  document.querySelectorAll('.nav-btn[data-view]').forEach(b => {
+    if (b.dataset.view === name) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+}
+document.querySelectorAll('.nav-btn[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
+document.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.jump)));
 
 let selectedGroupId = null, latestState = null, traceRows = [], selectedTraceId = null;
 let stateController = null, usageController = null, tracesController = null, detailController = null;
@@ -966,9 +1064,29 @@ let apiController = null, apiRenderedGroupId = null;
 
 const apiStatusNames = {available:'可用',unavailable:'最近调用失败',stale:'待验证（记录过期）',unknown:'待验证',disabled:'未启用',not_configured:'配置不完整'};
 const apiReasonNames = {ok:'调用成功',timeout:'请求超时',http_error:'HTTP 错误',transport_error:'连接失败',invalid_json:'响应不是有效 JSON',empty_response:'返回空正文',invalid_response:'响应格式异常',cancelled:'请求已取消',unknown:'结果未知'};
+const availabilityNames = {online:'在线',offline:'掉线',unknown:'未监测 / 待确认'};
+const availabilityReasons = {connected:'QQ 在线，消息连接正常',ws_disconnected:'消息连接断开',qq_offline:'QQ 心跳报告未登录',heartbeat_timeout:'QQ 心跳超时',awaiting_status:'连接已建立，等待 QQ 状态确认',monitoring_gap:'进程中断或休眠，状态未监测',bridge_stopped:'后台已停止',transport_disabled:'未启用消息连接监测'};
+const purposeNames = {direct_reply_agent:'回答与工具查询',subagent:'内部子任务',atmosphere_observer:'群聊气氛观察',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',context_summary:'上下文摘要',group_daily_report:'群聊日报',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',vision_planning:'识图规划',draw_prompt:'绘图提示润色',image_generation:'图片生成',test_endpoint:'接口测试',other:'其他'};
+const statuses = {sent:'已发送',failed:'失败',processing:'处理中',completed:'已完成',ignored:'未触发回复',silence:'选择沉默'};
+const stageNames = {received:'收到消息',input_prepared:'解析消息与引用',route:'触发判断',queue:'进入队列',dequeued:'开始处理',context:'构建上下文',model_round_start:'开始模型轮次',model_attempt_start:'请求模型',model_attempt_result:'模型返回',model_round_result:'轮次结果',empty_output_repair:'修复空白输出',completion_invalid:'完成格式无效',participation:'选择是否发言',participation_decision:'判断是否在向我说话',participation_missing:'缺少发言判断',delivery_selected:'选择引用与艾特',delivery_fallback:'调整发送方式',tool_start:'调用工具',tool_result:'工具返回',guard:'正文检查',validation:'发送前检查',editor_model_start:'请求回复整理',editor_model_result:'整理模型返回',editor_outcome:'整理结果',editor:'编辑前后对比',editor_error:'整理异常',send_start:'准备发送',send_result:'发送结果',pipeline_error:'流程异常',command:'群聊命令',completed:'处理结束'};
 
+function el(tag,text,cls) { const n=document.createElement(tag); if(text!==undefined) n.textContent=String(text); if(cls) n.className=cls; return n; }
+function clear(n) { n.replaceChildren(); }
+function cell(row,text,cls) { const n=el('td',text,cls); row.appendChild(n); return n; }
+function fact(parent,label,value) { const n=el('div',undefined,'fact'); n.append(el('span',label),el('b',value)); parent.appendChild(n); }
+function empty(parent,text) { clear(parent); parent.appendChild(el('p',text,'empty')); }
+function emptyTable(parent,text,cols) { clear(parent); const r=el('tr'); const c=cell(r,text,'empty'); c.colSpan=cols; parent.appendChild(r); }
 function latency(v) { return v==null?'—':`${(number(v)/1000).toFixed(2)} 秒`; }
 function apiClass(status) { return status==='available'?'ok':status==='unavailable'||status==='not_configured'?'bad':status==='disabled'?'muted':'warn'; }
+function uptime(v) { const m=Math.floor(number(v)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60); return d?`${d}天 ${h}小时`:h?`${h}小时 ${m%60}分`:`${m}分钟`; }
+function clock(v) { const d=v?new Date(v):new Date(); return Number.isNaN(d.getTime())?'时间未知':d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
+function duration(v) { const s=Math.max(0,Math.floor(number(v))); return s<60?`${s} 秒`:s<3600?`${Math.floor(s/60)} 分 ${s%60} 秒`:s<86400?`${Math.floor(s/3600)} 小时 ${Math.floor(s%3600/60)} 分`:`${Math.floor(s/86400)} 天 ${Math.floor(s%86400/3600)} 小时`; }
+function localTime(v) { return v==null?'—':new Date(v*1000).toLocaleString('zh-CN',{hour12:false}); }
+function windowLabel() { return $('usage-hours').selectedOptions[0].textContent; }
+function costsText(costs,prefix='estimated') { const entries=Object.entries(costs||{}).filter(([,v])=>number(v[prefix+'_calls'])>0); return entries.length?entries.map(([c,v])=>`${c==='unknown'?'币种未知':c} ${money(v[prefix+'_cost'])}`).join(' / '):'未知'; }
+async function getJson(url,signal) { const r=await fetch(url,{cache:'no-store',signal}); if(!r.ok) throw new Error(`请求失败（HTTP ${r.status}）`); return r.json(); }
+function selectGroup(groupId) { resetApiStatus(); selectedGroupId=Number(groupId); $('group-select').value=String(selectedGroupId); clearTraces(); loadState(); }
+function clearTraces() { tracesController?.abort(); detailController?.abort(); traceRows=[]; selectedTraceId=null; tracesLoaded=false; empty($('trace-list'),'点击“读取记录”查看当前群'); empty($('trace-details'),'选择一条记录查看详情'); $('trace-status').textContent=''; }
 
 function resetApiStatus() {
   apiController?.abort(); apiRenderedGroupId=null;
@@ -977,6 +1095,7 @@ function resetApiStatus() {
   $('api-state-note').textContent='依据最近 5 分钟真实请求';
   $('api-rate-note').textContent='等待实际调用记录'; $('api-latency-note').textContent='等待耗时记录';
   emptyTable($('api-rows'),'正在读取当前群的 API 状态',8);
+  empty($('overview-routes'),'正在读取模型状态');
   $('api-note').textContent='状态来自真实调用；未调用或记录过期时显示待验证。'; $('api-note').className='';
   $('api-updated').textContent='尚未刷新';
 }
@@ -985,12 +1104,28 @@ function renderApiStatus(d) {
   const routes=d.routes||[], summary=d.summary||{}, active=routes.find(r=>r.role==='direct')||routes.find(r=>r.role==='primary');
   $('api-source').textContent=active?.source||'未配置'; $('api-model').textContent=active?.model||'未配置模型';
   $('api-state').textContent=apiStatusNames[active?.status]||'待验证'; $('api-state').className=apiClass(active?.status);
+  $('nav-pill-api').textContent=summary.success_rate!=null?percent(summary.success_rate):'—';
   $('api-state-note').textContent=active?.last_at?`最近调用 ${localTime(active.last_at)}`:'暂无近期调用，不能确认可用性';
   $('api-rate').textContent=percent(summary.success_rate);
   const assessed=number(summary.successes)+number(summary.failures);
   $('api-rate-note').textContent=`${fmt(summary.calls)} 次请求 · ${fmt(summary.failures)} 次失败 · ${fmt(assessed)} 次可判定`;
   $('api-latency').textContent=latency(summary.average_duration_ms);
   $('api-latency-note').textContent=`${fmt(summary.latency_known_calls)} 次记录耗时 · 相同路由只计一次`;
+
+  clear($('overview-routes'));
+  routes.slice(0, 5).forEach(r => {
+    const item = el('div', undefined, 'route-item');
+    const main = el('div', undefined, 'route-item-main');
+    const title = el('div', undefined, 'route-item-title');
+    title.append(el('span', r.label), el('span', apiStatusNames[r.status]||'待验证', `tag ${apiClass(r.status)}`));
+    main.append(title, el('div', `${r.model||'未配置'} · ${r.source||'—'}`, 'route-item-sub'));
+    const met = el('div', undefined, 'route-item-metrics');
+    met.append(el('strong', r.success_rate!=null?percent(r.success_rate):'—'), el('span', latency(r.average_duration_ms), 'small'));
+    item.append(main, met);
+    $('overview-routes').appendChild(item);
+  });
+  if (!routes.length) empty($('overview-routes'), '暂无模型路由');
+
   clear($('api-rows'));
   routes.forEach(r=>{
     const row=el('tr');const role=cell(row,r.label);
@@ -1031,46 +1166,40 @@ function showApiRefreshFailure() {
   $('api-note').textContent=apiRenderedGroupId===selectedGroupId?'API 状态刷新失败，表格保留上次成功读取的数据；不能确认当前可用性。':'API 状态读取失败，请稍后刷新。';$('api-note').className='warn';
 }
 
-const availabilityNames = {online:'在线',offline:'掉线',unknown:'未监测 / 待确认'};
-const availabilityReasons = {connected:'QQ 在线，消息连接正常',ws_disconnected:'消息连接断开',qq_offline:'QQ 心跳报告未登录',heartbeat_timeout:'QQ 心跳超时',awaiting_status:'连接已建立，等待 QQ 状态确认',monitoring_gap:'进程中断或休眠，状态未监测',bridge_stopped:'后台已停止',transport_disabled:'未启用消息连接监测'};
-const purposeNames = {direct_reply_agent:'回答与工具查询',subagent:'内部子任务',atmosphere_observer:'群聊气氛观察',direct_reply:'回答',direct_reply_retry:'回答重试',direct_reply_fallback:'备用回答',context_summary:'上下文摘要',group_daily_report:'群聊日报',vision_ocr:'图片识别',vision_deep:'深入看图',search_planning:'搜索规划',vision_planning:'识图规划',draw_prompt:'绘图提示润色',image_generation:'图片生成',test_endpoint:'接口测试',other:'其他'};
-
-function el(tag,text,cls) { const n=document.createElement(tag); if(text!==undefined) n.textContent=String(text); if(cls) n.className=cls; return n; }
-function clear(n) { n.replaceChildren(); }
-function cell(row,text,cls) { const n=el('td',text,cls); row.appendChild(n); return n; }
-function fact(parent,label,value) { const n=el('div',undefined,'fact'); n.append(el('span',label),el('b',value)); parent.appendChild(n); }
-function empty(parent,text) { clear(parent); parent.appendChild(el('p',text,'empty')); }
-function emptyTable(parent,text,cols) { clear(parent); const r=el('tr'); const c=cell(r,text,'empty'); c.colSpan=cols; parent.appendChild(r); }
-function uptime(v) { const m=Math.floor(number(v)/60),d=Math.floor(m/1440),h=Math.floor(m%1440/60); return d?`${d}天 ${h}小时`:h?`${h}小时 ${m%60}分`:`${m}分钟`; }
-function clock(v) { const d=v?new Date(v):new Date(); return Number.isNaN(d.getTime())?'时间未知':d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}); }
-function duration(v) { const s=Math.max(0,Math.floor(number(v))); return s<60?`${s} 秒`:s<3600?`${Math.floor(s/60)} 分 ${s%60} 秒`:s<86400?`${Math.floor(s/3600)} 小时 ${Math.floor(s%3600/60)} 分`:`${Math.floor(s/86400)} 天 ${Math.floor(s%86400/3600)} 小时`; }
-function localTime(v) { return v==null?'—':new Date(v*1000).toLocaleString('zh-CN',{hour12:false}); }
-function windowLabel() { return $('usage-hours').selectedOptions[0].textContent; }
-function costsText(costs,prefix='estimated') { const entries=Object.entries(costs||{}).filter(([,v])=>number(v[prefix+'_calls'])>0); return entries.length?entries.map(([c,v])=>`${c==='unknown'?'币种未知':c} ${money(v[prefix+'_cost'])}`).join(' / '):'未知'; }
-async function getJson(url,signal) { const r=await fetch(url,{cache:'no-store',signal}); if(!r.ok) throw new Error(`请求失败（HTTP ${r.status}）`); return r.json(); }
-function selectGroup(groupId) { resetApiStatus(); selectedGroupId=Number(groupId); $('group-select').value=String(selectedGroupId); clearTraces(); loadState(); }
-function clearTraces() { tracesController?.abort(); detailController?.abort(); traceRows=[]; selectedTraceId=null; tracesLoaded=false; empty($('trace-list'),'点击“读取记录”查看当前群'); empty($('trace-details'),'选择一条记录查看详情'); $('trace-status').textContent=''; }
-
 function renderState(s) {
   latestState=s;
   const r=s.runtime||{}, c=r.counters||{}, pending=r.pending||{}, conn=s.connection||{};
-  $('service-status').textContent=r.status==='running'?'后台运行正常':'后台状态异常';
-  $('service-status').className=`status ${r.status==='running'?'ok':'bad'}`;
+  const running = r.status==='running';
+  $('service-status').textContent=running?'后台运行正常':'后台状态异常';
+  $('service-status').className=`status-dot ${running?'ok':'bad'}`;
   $('uptime').textContent=uptime(r.uptime_seconds);
   $('last-refresh').textContent=`${clock()} 刷新`;
   $('refresh-error').classList.add('hidden');
+
   const online=conn.enabled===true&&conn.connected===true&&conn.online===true;
   const awaiting=conn.connected&&conn.online_confirmed===false&&!conn.heartbeat_stale;
-  $('connection-status').textContent=online?'在线':conn.enabled===false?'未监测':conn.enabled===true?conn.connected?awaiting?'待确认':'未在线':'未连接':'未知';
+  const connText=online?'在线':conn.enabled===false?'未监测':conn.enabled===true?conn.connected?awaiting?'待确认':'未在线':'未连接':'未知';
+  $('connection-status').textContent=connText;
   $('connection-status').className=`card-value ${online?'ok':conn.enabled===true?'bad':'muted'}`;
-  $('connection-note').textContent=online?'QQ 已登录，消息连接正常':awaiting?'消息连接已建立，等待 QQ 心跳':conn.enabled===true?'检查 NapCat 登录与消息连接':'等待可用的连接状态';
+  $('nav-pill-status').textContent=connText;
+  const hb=conn.heartbeat_age_seconds!=null?` · 心跳 ${Math.round(number(conn.heartbeat_age_seconds))}s 前`:'';
+  $('connection-note').textContent=online?`QQ 已登录，连接正常${hb}`:awaiting?'消息连接已建立，等待 QQ 心跳':conn.enabled===true?'检查 NapCat 登录与消息连接':'等待可用的连接状态';
+
   const sent=number(c.direct_replies_sent)+number(c.command_success), errors=s.reply_errors||{};
   $('reply-success').textContent=fmt(sent);
   $('reply-note').textContent=`本次启动以来 · ${fmt(errors.total)} 次累计错误`;
+
   const active=number(pending.direct_inflight_count), queued=number(pending.queue_total);
-  $('queue-total').textContent=active?`${active} 个回复`:'空闲';
-  $('queue-note').textContent=queued?`${queued} 条消息排队中`:'没有等待处理的消息';
+  const voiceBusy=Boolean(s.voice?.busy), drawBusy=Boolean(s.draw?.busy);
+  const busyParts=[];
+  if(active) busyParts.push(`${active} 回复`);
+  if(voiceBusy) busyParts.push('语音合成');
+  if(drawBusy) busyParts.push('AI 绘图');
+  $('queue-total').textContent=busyParts.length?busyParts.join(' · '):'空闲';
+  $('queue-note').textContent=queued?`${queued} 条消息排队中`:'无排队任务，GPU 空闲';
+
   const groups=(s.groups||[]).filter(g=>g.allowed), ids=groups.map(g=>Number(g.group_id));
+  $('nav-pill-groups').textContent=String(groups.length);
   const next=ids.includes(Number(selectedGroupId))?Number(selectedGroupId):Number(s.selected_group_id);
   const options=Array.from($('group-select').options).map(o=>Number(o.value));
   if(JSON.stringify(options)!==JSON.stringify(ids)) { clear($('group-select')); groups.forEach(g=>{const o=el('option',g.group_id);o.value=String(g.group_id);$('group-select').appendChild(o);}); }
@@ -1079,6 +1208,7 @@ function renderState(s) {
   $('group-select').value=String(selectedGroupId||'');
   $('trace-refresh').disabled=!selectedGroupId||s.reply_trace?.enabled===false;
   if(s.reply_trace?.enabled===false) $('trace-status').textContent='回复链路记录未启用';
+
   const routes=s.model_routing||{}, http=routes.http||{}, model=routes.selected_group||{}, issues=[];
   if(conn.enabled===true&&!online&&!awaiting) issues.push(conn.heartbeat_stale?'QQ 心跳超时，请检查 NapCat。':conn.connected?'QQ 当前未在线，请检查 NapCat 登录状态。':'QQ 消息连接已断开，请检查 NapCat。');
   if(!(http.direct?.ready||http.primary?.ready||http.fallback?.ready)) issues.push('回答模型缺少可用配置。');
@@ -1088,34 +1218,57 @@ function renderState(s) {
   clear($('diagnostics'));
   issues.forEach(v=>$('diagnostics').appendChild(el('li',v)));
   $('diagnostics-section').classList.toggle('hidden',!issues.length);
+
+  /* Overview Capabilities Matrix */
+  clear($('overview-caps'));
+  const obs=s.atmosphere_observer||{}, mod=s.moderation||{}, fun=s.fun_commands||{};
+  const caps = [
+    ['语音与唱歌', s.voice?.enabled ? (s.voice.busy ? '合成中' : '就绪') : '未开启', s.voice?.enabled ? 'ok' : '', s.voice?.enabled ? `等待队列 ${fmt(s.voice.waiting)} · 全群可用` : '本地语音服务未开启'],
+    ['AI 绘图', s.draw?.enabled ? (s.draw.busy ? '绘图中' : '就绪') : '未开启', s.draw?.enabled ? 'ok' : '', s.draw?.enabled ? `等待 ${fmt(s.draw.waiting)} · 词云/贴纸 ${fun.sticker_templates?fmt(fun.sticker_templates)+'套':'就绪'}` : '绘图未开启'],
+    ['联网搜索', s.web_search?.enabled ? ((s.web_search.available??s.web_search.ready) ? '可用' : '异常') : '未开启', s.web_search?.enabled ? ((s.web_search.available??s.web_search.ready)?'ok':'bad') : '', `模式 ${r.search_tool_mode||'native'} · ${fmt(s.web_search?.provider_count)} 源`],
+    ['图片识别', s.ocr?.enabled ? '已开启' : '未开启', s.ocr?.enabled ? 'ok' : '', s.ocr?.model ? `模型 ${s.ocr.model}` : '未配置识图模型'],
+    ['气氛观察', obs.enabled ? '运行中' : '未开启', obs.enabled ? 'ok' : '', obs.enabled ? `观察 ${fmt(obs.observations)} 次 · 候选 ${fmt(obs.candidates)} 次` : '仅响应直接点名与引用'],
+    ['归档与管理', s.memory?.archive_enabled ? '已开启' : '未开启', s.memory?.archive_enabled ? 'ok' : '', `管理员 ${fmt(mod.admin_count)} 人 · 屏蔽 ${fmt(mod.blocked_count)} 人`],
+  ];
+  caps.forEach(([name, badge, cls, note]) => {
+    const tile = el('div', undefined, 'cap-tile');
+    const top = el('div', undefined, 'cap-tile-top');
+    top.append(el('span', name, 'cap-tile-name'), el('span', badge, `tag ${cls}`));
+    tile.append(top, el('div', note, 'cap-tile-note'));
+    $('overview-caps').appendChild(tile);
+  });
+
   clear($('tools-status'));
-  [['联网搜索',s.web_search?.enabled],['图片识别',s.ocr?.enabled],['历史归档',s.memory?.archive_enabled],['气氛插话',Boolean(s.atmosphere?.enabled&&s.atmosphere?.send_enabled)]].forEach(([name,on])=>$('tools-status').appendChild(el('span',`${name} ${on?'已开启':'未开启'}`,`tag ${on?'ok':''}`)));
+  [['联网搜索',s.web_search?.enabled],['图片识别',s.ocr?.enabled],['语音唱歌',s.voice?.enabled],['AI 绘图',s.draw?.enabled],['历史归档',s.memory?.archive_enabled],['气氛观察',Boolean(obs.enabled)]].forEach(([name,on])=>$('tools-status').appendChild(el('span',`${name} ${on?'已开启':'未开启'}`,`tag ${on?'ok':''}`)));
+
   clear($('system-facts'));
   fact($('system-facts'),'当前群模型',model.model||'未配置');
   fact($('system-facts'),'备用模型',routes.fallback?.enabled?routes.fallback.model||'未配置':'未开启');
-  fact($('system-facts'),'回复定稿','主模型直接定稿');
+  fact($('system-facts'),'图片识别模型',s.ocr?.model||'未配置');
   fact($('system-facts'),'回复记录',s.reply_trace?.enabled?'已开启':'未开启');
   fact($('system-facts'),'已记录群聊',`${groups.length} 个`);
-  if(s.atmosphere?.enabled&&s.atmosphere?.send_enabled) fact($('system-facts'),'气氛插话','已开启');
+  fact($('system-facts'),'屏蔽管理',`管理员 ${fmt(mod.admin_count)} 人 · 屏蔽 ${fmt(mod.blocked_count)} 人`);
+
   clear($('group-rows'));
   groups.forEach(g=>{
     const row=el('tr'),a=(g.direct_inflight?1:0),q=number(g.queues?.total);
     cell(row,g.group_id);
     cell(row,fmt(g.context?.recent_message_count),'num');
+    cell(row,g.model?.model||'默认');
     cell(row,a?`生成 ${a} 条${q?` · 排队 ${q} 条`:''}`:q?`排队 ${q} 条`:'空闲');
-    const b=el('button',Number(g.group_id)===selectedGroupId?'正在查看':'查看记录','link');
+    const b=el('button',Number(g.group_id)===selectedGroupId?'正在查看':'查看记录','ghost');
     b.type='button';b.setAttribute('aria-current',String(Number(g.group_id)===selectedGroupId));
-    b.addEventListener('click',()=>{selectGroup(g.group_id);$('records-panel').scrollIntoView({behavior:'smooth'});});
+    b.addEventListener('click',()=>{selectGroup(g.group_id);switchView('traces');});
     cell(row).appendChild(b);
     $('group-rows').appendChild(row);
   });
-  if(!groups.length) emptyTable($('group-rows'),'暂无群聊记录',4);
+  if(!groups.length) emptyTable($('group-rows'),'暂无群聊记录',5);
 }
 
 async function loadState() {
   stateController?.abort(); const ctrl=new AbortController(); stateController=ctrl;
   try { const s=await getJson(selectedGroupId?`/admin/state?group_id=${selectedGroupId}`:'/admin/state',ctrl.signal); if(stateController===ctrl) {renderState(s);await loadApiStatus();} }
-  catch(e) { if(ctrl.signal.aborted||stateController!==ctrl) return; apiController?.abort();apiController=null;showApiRefreshFailure(); $('service-status').textContent='后台连接失败'; $('service-status').className='status bad'; $('refresh-error').textContent='无法刷新运行状态，页面保留上次成功读取的数据。请检查服务连接。'; $('refresh-error').classList.remove('hidden'); }
+  catch(e) { if(ctrl.signal.aborted||stateController!==ctrl) return; apiController?.abort();apiController=null;showApiRefreshFailure(); $('service-status').textContent='后台连接失败'; $('service-status').className='status-dot bad'; $('refresh-error').textContent='无法刷新运行状态，页面保留上次成功读取的数据。请检查服务连接。'; $('refresh-error').classList.remove('hidden'); }
   finally { if(stateController===ctrl) stateController=null; }
 }
 
@@ -1127,12 +1280,19 @@ function renderAvailability(d) {
   $('availability-current').className=current.state==='online'?'ok':current.state==='offline'?'bad':'muted';
   $('availability-current-note').textContent=current.start!=null?`已持续 ${duration(current.duration_seconds)}`:'从启用统计后开始记录';
   $('availability-ratio').textContent=percent(d.online_ratio);
+  $('overview-avail-ratio').textContent=percent(d.online_ratio);
+  $('overview-avail-sub').textContent=`${lastAvailabilityLabel} · 累计掉线 ${d.seconds?duration(totals.offline):'—'} · 覆盖率 ${percent(d.coverage_ratio)}`;
   $('availability-offline').textContent=d.seconds?duration(totals.offline):'—';
   $('availability-unknown').textContent=d.seconds?duration(totals.unknown):'—';
+
   const totalSec = number(totals.online) + number(totals.offline) + number(totals.unknown);
-  $('avail-seg-online').style.width = totalSec > 0 ? `${(number(totals.online)/totalSec*100).toFixed(2)}%` : '0%';
-  $('avail-seg-offline').style.width = totalSec > 0 ? `${(number(totals.offline)/totalSec*100).toFixed(2)}%` : '0%';
-  $('avail-seg-unknown').style.width = totalSec > 0 ? `${(number(totals.unknown)/totalSec*100).toFixed(2)}%` : '0%';
+  const wOn = totalSec > 0 ? `${(number(totals.online)/totalSec*100).toFixed(2)}%` : '0%';
+  const wOff = totalSec > 0 ? `${(number(totals.offline)/totalSec*100).toFixed(2)}%` : '0%';
+  const wUnk = totalSec > 0 ? `${(number(totals.unknown)/totalSec*100).toFixed(2)}%` : '0%';
+  ['avail-seg-online','ov-seg-online'].forEach(id => $(id).style.width = wOn);
+  ['avail-seg-offline','ov-seg-offline'].forEach(id => $(id).style.width = wOff);
+  ['avail-seg-unknown','ov-seg-unknown'].forEach(id => $(id).style.width = wUnk);
+
   const all=d.intervals||[], rows=$('availability-filter').value==='all'?all:all.filter(v=>v.state!=='online');
   clear($('availability-rows'));
   rows.forEach(v=>{
@@ -1167,11 +1327,32 @@ async function loadAvailability() {
 function renderUsage(d) {
   lastUsageLabel=windowLabel();
   const calls=number(d.calls), known=number(d.usage_known_calls), costs=d.costs||{}, estimated=Object.values(costs).reduce((a,v)=>a+number(v.estimated_calls),0);
-  $('cost-label').textContent=`费用估算 · ${windowLabel()}`; $('cost-total').textContent=calls?costsText(costs):'暂无记录'; $('cost-note').textContent=calls?`估价覆盖 ${fmt(estimated)} / ${fmt(calls)} 次请求`:'统计正在积累自然流量';
+  const costStr=costsText(costs);
+  $('cost-label').textContent=`用量与费用 · ${windowLabel()}`;
+  $('cost-total').textContent=calls?(costStr!=='未知'?costStr:`${compact(d.prompt_tokens)} tok`):'暂无记录';
+  $('cost-note').textContent=calls?`${fmt(calls)} 次请求 · 缓存命中 ${percent(d.cache_hit_ratio)}`:'统计正在积累自然流量';
+  $('nav-pill-usage').textContent=calls?compact(d.prompt_tokens):'—';
+
   $('usage-input').textContent=compact(d.prompt_tokens); $('usage-input-note').textContent=`${fmt(d.prompt_tokens)} token · ${fmt(known)} 次完整用量`;
   $('usage-output').textContent=compact(d.completion_tokens); $('usage-cache').textContent=percent(d.cache_hit_ratio); $('usage-cache-note').textContent=`缓存数据覆盖 ${fmt(d.cache_known_calls)} / ${fmt(calls)} 次请求`;
   $('usage-calls').textContent=fmt(calls); $('usage-calls-note').textContent=`${fmt(d.failed_calls)} 次请求异常 · ${fmt(d.usage_missing_calls)} 次用量缺失`;
-  clear($('usage-rows')); const entries=Object.entries(d.by_purpose||{}).sort((a,b)=>number(b[1].prompt_tokens)-number(a[1].prompt_tokens));
+
+  const entries=Object.entries(d.by_purpose||{}).sort((a,b)=>number(b[1].prompt_tokens)-number(a[1].prompt_tokens));
+  clear($('purpose-bars'));
+  entries.slice(0, 5).forEach(([purpose, v]) => {
+    const share = number(d.prompt_tokens) ? number(v.prompt_tokens)/number(d.prompt_tokens) : 0;
+    const row = el('div', undefined, 'pbar-row');
+    const top = el('div', undefined, 'pbar-top');
+    top.append(el('span', purposeNames[purpose]||'其他'), el('span', `${compact(v.prompt_tokens)} (${percent(share)})`, 'muted'));
+    const track = el('div', undefined, 'pbar-track');
+    const fill = el('div', undefined, 'pbar-fill');
+    fill.style.width = `${Math.min(100, Math.max(0, share*100)).toFixed(1)}%`;
+    track.appendChild(fill);
+    row.append(top, track);
+    $('purpose-bars').appendChild(row);
+  });
+
+  clear($('usage-rows'));
   entries.forEach(([purpose,v])=>{
     const row=el('tr');
     cell(row,purposeNames[purpose]||'其他');
@@ -1203,8 +1384,6 @@ async function loadUsage() {
   finally { if(usageController===ctrl) usageController=null; }
 }
 
-const statuses={sent:'已发送',failed:'失败',processing:'处理中',completed:'已完成',ignored:'未触发回复',silence:'选择沉默'};
-
 function renderTraceList() {
   clear($('trace-list')); const visible=$('record-filter').value==='all'?traceRows:traceRows.filter(v=>['sent','failed','processing','completed'].includes(v.status));
   visible.forEach(t=>{
@@ -1228,7 +1407,6 @@ async function loadTraces() {
   finally {if(tracesController===ctrl)tracesController=null;}
 }
 
-const stageNames={received:'收到消息',input_prepared:'解析消息与引用',route:'触发判断',queue:'进入队列',dequeued:'开始处理',context:'构建上下文',model_round_start:'开始模型轮次',model_attempt_start:'请求模型',model_attempt_result:'模型返回',model_round_result:'轮次结果',empty_output_repair:'修复空白输出',completion_invalid:'完成格式无效',participation:'选择是否发言',participation_decision:'判断是否在向我说话',participation_missing:'缺少发言判断',delivery_selected:'选择引用与艾特',delivery_fallback:'调整发送方式',tool_start:'调用工具',tool_result:'工具返回',guard:'正文检查',validation:'发送前检查',editor_model_start:'请求回复整理',editor_model_result:'整理模型返回',editor_outcome:'整理结果',editor:'编辑前后对比',editor_error:'整理异常',send_start:'准备发送',send_result:'发送结果',pipeline_error:'流程异常',command:'群聊命令',completed:'处理结束'};
 function traceBucket(stage) {if(['received','input_prepared','route','queue','dequeued'].includes(stage))return 0;if(stage==='context')return 1;if(stage.startsWith('tool_'))return 3;if(stage.startsWith('editor'))return 4;if(['send_start','send_result','completed','pipeline_error','delivery_fallback'].includes(stage))return 5;return 2;}
 function messageText(v) {if(typeof v==='string')return v;if(Array.isArray(v))return v.filter(x=>x.type==='text').map(x=>x.data?.text||'').join('');if(v&&typeof v.content==='string')return v.content;return '';}
 
