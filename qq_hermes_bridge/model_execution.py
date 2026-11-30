@@ -5,7 +5,24 @@ from typing import Any
 from . import conversation_state, conversation_view, conversation_voice, generation_service, model_congestion, model_output, prompt_envelope
 from .search import evidence_capsule
 
+def _slot_http_config(rt: Any, group_id: int | None) -> dict[str, str] | None:
+    if group_id is None:
+        return None
+    mod = getattr(rt, "admin_routes", None)
+    if mod is None:
+        return None
+    slot = str(mod.get_group_controls(rt, group_id).get("model_slot") or "default")
+    if slot == "fallback":
+        return rt.fallback_text_http_config()
+    if slot == "fallback2" and hasattr(rt, "second_fallback_text_http_config"):
+        return rt.second_fallback_text_http_config()
+    return None
+
+
 def primary_model_for_group(rt: Any, group_id: int | None) -> str:
+    override = _slot_http_config(rt, group_id)
+    if override and override.get("model"):
+        return override["model"]
     if group_id is not None and group_id in rt.PRIMARY_MODEL_BY_GROUP:
         return rt.PRIMARY_MODEL_BY_GROUP[group_id]
     return rt.PRIMARY_MODEL
@@ -32,6 +49,9 @@ def direct_transport_override_configured(rt: Any) -> bool:
     return bool(rt.DIRECT_CHAT_MODEL_PROVIDER or rt.DIRECT_CHAT_MODEL_BASE_URL or rt.DIRECT_CHAT_MODEL_API_KEY_ENV)
 
 def direct_model_for_group(rt: Any, group_id: int | None, *, strong: bool = False) -> str:
+    override = _slot_http_config(rt, group_id)
+    if override and override.get("model"):
+        return override["model"]
     if strong and rt.DIRECT_STRONG_MODEL_ALIAS:
         return rt.DIRECT_STRONG_MODEL_ALIAS
     if rt.DIRECT_FAST_MODEL_ALIAS:
@@ -198,6 +218,9 @@ def missing_text_http_config_result(rt: Any) -> dict[str, Any]:
     return {"ok": False, "text": "", "reason": "http_config_missing"}
 
 def primary_text_http_config_for_group(rt: Any, group_id: int | None = None) -> dict[str, str] | None:
+    override = _slot_http_config(rt, group_id)
+    if override is not None:
+        return override
     return rt.text_model_http_config(
         model=rt.primary_model_for_group(group_id),
         provider=rt.primary_model_provider_for_group(group_id),
@@ -206,6 +229,9 @@ def primary_text_http_config_for_group(rt: Any, group_id: int | None = None) -> 
     )
 
 def direct_text_http_config_for_group(rt: Any, group_id: int | None = None, *, strong: bool = False) -> dict[str, str] | None:
+    override = _slot_http_config(rt, group_id)
+    if override is not None:
+        return override
     if rt.direct_transport_override_configured():
         return rt.text_model_http_config(
             model=rt.direct_model_for_group(group_id, strong=strong),

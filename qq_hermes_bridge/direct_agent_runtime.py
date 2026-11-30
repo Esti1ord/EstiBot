@@ -193,14 +193,17 @@ async def generate_direct_agent_reply(rt: Any,
                          and action_entry and not event.get("_speak_command"))
     reminders_enabled = bool(notes_enabled and getattr(rt, "SCHEDULED_SPEECH_ENABLED", False)
                              and getattr(rt, "_scheduled_speech", None) is not None)
-    tools = rt.answer_tools.enabled_tools(web=rt.WEB_SEARCH_CONFIG.enabled,
-                                      page_fetch=bool(rt.WEB_SEARCH_CONFIG.enabled or rt.WEB_SEARCH_CONFIG.page_fetch_enabled),
+    web_enabled = bool(rt.WEB_SEARCH_CONFIG.enabled and rt.admin_routes.group_feature_enabled(rt, group_id, "web_search"))
+    draw_enabled = bool(rt.DRAW_ENABLED and rt.admin_routes.group_feature_enabled(rt, group_id, "draw"))
+    ocr_group_ok = bool(rt.admin_routes.group_feature_enabled(rt, group_id, "ocr"))
+    tools = rt.answer_tools.enabled_tools(web=web_enabled,
+                                      page_fetch=bool(web_enabled or (rt.WEB_SEARCH_CONFIG.page_fetch_enabled and rt.admin_routes.group_feature_enabled(rt, group_id, "web_search"))),
                                       memory=memory_enabled,
-                                      images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
-                                      image_memory=bool(rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id)),
+                                      images=ocr_group_ok and (bool(refs) or bool(images_enabled and shared_records)), shared=bool(shared_records),
+                                      image_memory=bool(ocr_group_ok and rt.IMAGE_MEMORY_ENABLED and rt.group_access_enabled(group_id)),
                                       notes=notes_enabled, reminders=reminders_enabled, files=bool(file_records),
                                       saved_evidence=bool(research.previous),
-                                      draw=rt.DRAW_ENABLED and rt.is_allowed_group(event)
+                                      draw=draw_enabled and rt.is_allowed_group(event)
                                       and rt.group_id_from_event(event, default=None) == group_id
                                       and action_entry and not event.get("_speak_command"),
                                       speak=voice_active and (rt.voice_output.explicit_voice_request(user_text) or
@@ -223,7 +226,7 @@ async def generate_direct_agent_reply(rt: Any,
                 rt.log({'type': 'meme_catalog_unavailable'})
         if rt.fun_group_enabled("wordcloud", group_id):
             enabled_actions.add("wordcloud")
-        if rt.DRAW_ENABLED:
+        if draw_enabled:
             enabled_actions.add("resend_draw")
         if rt.fun_group_enabled("daily", group_id):
             enabled_actions.add("daily_report")

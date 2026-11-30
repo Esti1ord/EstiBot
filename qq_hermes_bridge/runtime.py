@@ -1748,10 +1748,12 @@ def subagent_active(event: dict[str, Any]) -> bool:
 
 
 def voice_output_active(event: dict[str, Any]) -> bool:
+    gid = group_id_from_event(event, default=None)
     return bool(event.get("_speak_command") is True
                 and event.get("message_type") == "group" and direct_reply_actions_active(event)
-                and VOICE_OUTPUT_SETTINGS.active(group_id_from_event(event, default=None))
-                and group_access_enabled(group_id_from_event(event, default=None)))
+                and VOICE_OUTPUT_SETTINGS.active(gid)
+                and admin_routes.group_feature_enabled(_rt, gid, "voice")
+                and group_access_enabled(gid))
 
 
 def speak_tool_active(event: dict[str, Any]) -> bool:
@@ -3012,6 +3014,7 @@ async def content_safe_admin_body_guard(req: Request, call_next):
     guarded = (
         path == "/admin/persona"
         or path.startswith("/admin/persona/")
+        or path.startswith("/admin/controls/")
         or path == "/admin/groups"
     )
     if guarded:
@@ -3148,6 +3151,27 @@ async def admin_register_group(
     payload: AdminGroupRegistrationRequest,
 ) -> dict[str, Any]:
     return await admin_routes.admin_register_group(_rt, req, payload)
+
+@app.post("/admin/controls/group-model")
+async def admin_set_group_model(
+    req: Request,
+    payload: admin_routes.AdminGroupModelRequest,
+) -> dict[str, Any]:
+    return await admin_routes.admin_set_group_model(_rt, req, payload)
+
+@app.post("/admin/controls/group-features")
+async def admin_set_group_features(
+    req: Request,
+    payload: admin_routes.AdminGroupFeaturesRequest,
+) -> dict[str, Any]:
+    return await admin_routes.admin_set_group_features(_rt, req, payload)
+
+@app.post("/admin/controls/group-action")
+async def admin_group_action(
+    req: Request,
+    payload: admin_routes.AdminGroupActionRequest,
+) -> dict[str, Any]:
+    return await admin_routes.admin_group_action(_rt, req, payload)
 
 _history_recovery_groups: set[int] = set()
 

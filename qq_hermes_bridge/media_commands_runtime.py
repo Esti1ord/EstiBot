@@ -17,6 +17,8 @@ def fun_status(rt: Any) -> dict:
             "daily_scheduled": False}
 
 def fun_group_enabled(rt: Any, kind: str, group_id: int) -> bool:
+    if not rt.admin_routes.group_feature_enabled(rt, group_id, "fun"):
+        return False
     if kind == "wordcloud":
         return rt.WORDCLOUD_ENABLED
     if kind == "sticker":

@@ -822,7 +822,131 @@
     .add-form { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
     .add-form input { width: 210px; }
 
+    /* Interactive Control Deck */
+    .ctrl-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .ctrl-bar-copy strong { display: block; font-size: 13.5px; }
+    .ctrl-bar-copy span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .ctrl-bar select { min-width: 240px; font-weight: 600; }
+
+    .switch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 11px;
+      margin-bottom: 14px;
+    }
+    .switch-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      transition: border-color 0.16s ease, background-color 0.16s ease;
+    }
+    .switch-card:hover { border-color: var(--line-strong); }
+    .switch-info strong { display: block; font-size: 13px; font-weight: 650; }
+    .switch-info span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--bar-track);
+      border: 1px solid var(--line-strong);
+      transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .switch input:checked + .switch-track {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-soft);
+    }
+    .switch input:checked + .switch-track::after { transform: translateX(18px); }
+    .switch input:disabled + .switch-track { opacity: 0.45; cursor: not-allowed; }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+    .slider-row input[type="range"] {
+      flex: 1;
+      min-width: 180px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .ctrl-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 60;
+      padding: 11px 16px;
+      border-radius: 12px;
+      background: var(--surface-solid);
+      border: 1px solid var(--accent-border);
+      box-shadow: var(--shadow-md);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 550;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.bad { border-color: var(--bad-border); color: var(--bad); }
+
     @media (max-width: 1160px) {
+      .switch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .hero-stage { grid-template-columns: auto minmax(0, 1fr); }
       .pulse-box { grid-column: 1 / -1; }
       .kpi-grid, .stat-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -850,7 +974,7 @@
     @media (max-width: 580px) {
       .hero-stage { grid-template-columns: 1fr; text-align: center; justify-items: center; }
       .hero-chips { justify-content: center; }
-      .kpi-grid, .stat-strip, .cap-grid, .facts, .sidebar-footer { grid-template-columns: 1fr; }
+      .kpi-grid, .stat-strip, .cap-grid, .facts, .sidebar-footer, .switch-grid { grid-template-columns: 1fr; }
       .heatmap-strip { grid-template-columns: repeat(24, minmax(0, 1fr)); }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -1237,6 +1361,62 @@
 
       <!-- VIEW 5: GROUPS & SYSTEM -->
       <div id="view-system" class="view" data-view-panel="system" hidden>
+        <section class="panel spotlight" id="group-controls-panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="ctrl-group-heading">群聊实时操控</h2>
+              <p>针对左侧选中的当前群即时调整模型与功能开关，自动保存并跨重启生效</p>
+            </div>
+            <span class="tag ok">即时生效 · 免重启</span>
+          </div>
+
+          <div class="ctrl-bar">
+            <div class="ctrl-bar-copy">
+              <strong>当前群主力模型</strong>
+              <span>在已配置的可用模型之间直接切换，仅影响当前群聊</span>
+            </div>
+            <select id="ctrl-model-select" aria-label="当前群模型切换"></select>
+          </div>
+
+          <div class="switch-grid" id="ctrl-switch-grid">
+            <div class="switch-card">
+              <div class="switch-info"><strong>语音与唱歌</strong><span>控制本群语音回复与实时点歌</span></div>
+              <label class="switch"><input type="checkbox" data-feature="voice"><span class="switch-track"></span></label>
+            </div>
+            <div class="switch-card">
+              <div class="switch-info"><strong>AI 绘图</strong><span>控制本群画图与重发图片功能</span></div>
+              <label class="switch"><input type="checkbox" data-feature="draw"><span class="switch-track"></span></label>
+            </div>
+            <div class="switch-card">
+              <div class="switch-info"><strong>联网搜索</strong><span>控制本群网页检索与链接阅读</span></div>
+              <label class="switch"><input type="checkbox" data-feature="web_search"><span class="switch-track"></span></label>
+            </div>
+            <div class="switch-card">
+              <div class="switch-info"><strong>图片识别</strong><span>控制本群看图与深度识图能力</span></div>
+              <label class="switch"><input type="checkbox" data-feature="ocr"><span class="switch-track"></span></label>
+            </div>
+            <div class="switch-card">
+              <div class="switch-info"><strong>贴纸与趣味指令</strong><span>控制贴纸、词云与群聊日报</span></div>
+              <label class="switch"><input type="checkbox" data-feature="fun"><span class="switch-track"></span></label>
+            </div>
+          </div>
+
+          <div class="slider-row">
+            <div class="ctrl-bar-copy" style="min-width:200px">
+              <strong>气氛主动插话阈值</strong>
+              <span>0–100，越低越容易插话，100 为关闭主动插话</span>
+            </div>
+            <input type="range" id="ctrl-threshold" min="0" max="100" step="1" value="70" aria-label="主动插话阈值">
+            <strong id="ctrl-threshold-val" class="mono" style="min-width:54px;text-align:right">70/100</strong>
+          </div>
+
+          <div class="ctrl-actions">
+            <button id="ctrl-clear-context" type="button">清空当前群上下文</button>
+            <button id="ctrl-refresh-names" type="button">刷新全部群名</button>
+            <span id="ctrl-status" class="small" role="status"></span>
+          </div>
+        </section>
+
         <section class="panel spotlight">
           <div class="panel-head">
             <div>
@@ -1275,6 +1455,7 @@
     </main>
   </div>
 </div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -1424,6 +1605,52 @@ function shortGroupName(g) {
 }
 function costsText(costs,prefix='estimated') { const entries=Object.entries(costs||{}).filter(([,v])=>number(v[prefix+'_calls'])>0); return entries.length?entries.map(([c,v])=>`${c==='unknown'?'币种未知':c} ${money(v[prefix+'_cost'])}`).join(' / '):'未知'; }
 async function getJson(url,signal) { const r=await fetch(url,{cache:'no-store',signal}); if(!r.ok) throw new Error(`请求失败（HTTP ${r.status}）`); return r.json(); }
+async function postJson(url, body) {
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (!r.ok) {
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    throw new Error(d.detail || `操作失败（HTTP ${r.status}）`);
+  }
+  return r.json();
+}
+let toastTimer = null;
+function showToast(msg, isError) {
+  const t = $('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.className = `toast show${isError ? ' bad' : ''}`;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); }, 2600);
+}
+function renderGroupControls(curGroup, slots) {
+  const heading = $('ctrl-group-heading');
+  const sel = $('ctrl-model-select');
+  if (!heading || !sel) return;
+  heading.textContent = curGroup ? `群聊实时操控 · 「${fullGroupName(curGroup)}」` : '群聊实时操控';
+  const slotList = Array.isArray(slots) ? slots : [];
+  const nextOpts = slotList.map(s => [s.id, s.label]);
+  const curOpts = Array.from(sel.options).map(o => [o.value, o.textContent]);
+  if (JSON.stringify(curOpts) !== JSON.stringify(nextOpts)) {
+    clear(sel);
+    slotList.forEach(s => { const o = el('option', s.label); o.value = s.id; sel.appendChild(o); });
+  }
+  sel.disabled = !curGroup || !slotList.length;
+  if (curGroup) sel.value = curGroup.model_slot || 'default';
+  const feats = curGroup?.features || {};
+  document.querySelectorAll('#ctrl-switch-grid input[data-feature]').forEach(inp => {
+    const key = inp.dataset.feature;
+    inp.disabled = !curGroup;
+    inp.checked = Boolean(feats[key]);
+  });
+  const th = curGroup && curGroup.proactive_threshold != null ? Number(curGroup.proactive_threshold) : 70;
+  $('ctrl-threshold').disabled = !curGroup;
+  if (document.activeElement !== $('ctrl-threshold')) {
+    $('ctrl-threshold').value = String(th);
+    $('ctrl-threshold-val').textContent = `${th}/100`;
+  }
+  $('ctrl-clear-context').disabled = !curGroup;
+}
 function selectGroup(groupId) { resetApiStatus(); selectedGroupId=Number(groupId); $('group-select').value=String(selectedGroupId); clearTraces(); loadState(); }
 function clearTraces() { tracesController?.abort(); detailController?.abort(); traceRows=[]; selectedTraceId=null; tracesLoaded=false; empty($('trace-list'),'点击“读取记录”查看当前群'); empty($('trace-details'),'选择一条记录查看详情'); $('trace-status').textContent=''; }
 function setRing(elId, ratio) {
@@ -1595,6 +1822,7 @@ function renderState(s) {
 
   /* Hero Copy & Chips */
   const curGroup = groups.find(g => Number(g.group_id) === selectedGroupId);
+  renderGroupControls(curGroup, s.available_model_slots);
   $('hero-headline').textContent = online
     ? `Esti 在线值守中 · 当前观察「${fullGroupName(curGroup)}」`
     : '连接状态波动 · 请留意下方诊断提示';
@@ -1889,6 +2117,74 @@ $('availability-filter').addEventListener('change',()=>{if(latestAvailability)re
 $('auto-refresh').addEventListener('change',scheduleRefresh);
 document.addEventListener('visibilitychange',()=>{scheduleRefresh();if(!document.hidden&&$('auto-refresh').checked){loadState();loadAvailability();if(Date.now()-lastUsageRefresh>=60000)loadUsage();}});
 $('add-group-form').addEventListener('submit',async e=>{e.preventDefault();const raw=$('new-group-id').value.trim(),id=Number(raw),status=$('add-group-status'),button=$('add-group-button');if(!/^\d+$/.test(raw)||!Number.isSafeInteger(id)||id<=0){status.textContent='请输入有效群号。';return;}button.disabled=true;status.textContent='正在保存…';try {const r=await fetch('/admin/groups',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({group_id:id})});if(!r.ok){let d={};try{d=await r.json();}catch(ignored){}throw new Error(d.detail==='group_already_exists'?'该群已记录。':d.detail==='invalid_admin_request'?'群号格式无效。':'添加失败，请检查群配置存储。');}await r.json();selectedGroupId=id;clearTraces();$('new-group-id').value='';status.textContent='已保存并启用，无需重启。';await loadState();}catch(err){status.textContent=err.message||'添加失败。';}finally{button.disabled=false;}});
+
+/* Interactive Controls Event Handlers */
+$('ctrl-model-select').addEventListener('change', async (e) => {
+  if (!selectedGroupId) return;
+  const slot = e.target.value;
+  e.target.disabled = true;
+  try {
+    const res = await postJson('/admin/controls/group-model', {group_id: selectedGroupId, model_slot: slot});
+    showToast(`已切换当前群模型为 ${res.model || slot}`);
+    await loadState();
+  } catch (err) {
+    showToast(`模型切换失败：${err.message}`, true);
+    await loadState();
+  } finally { e.target.disabled = false; }
+});
+document.querySelectorAll('#ctrl-switch-grid input[data-feature]').forEach(inp => {
+  inp.addEventListener('change', async () => {
+    if (!selectedGroupId) return;
+    const key = inp.dataset.feature, val = inp.checked;
+    inp.disabled = true;
+    try {
+      await postJson('/admin/controls/group-features', {group_id: selectedGroupId, features: {[key]: val}});
+      showToast(`已${val ? '开启' : '关闭'}本群该功能`);
+      await loadState();
+    } catch (err) {
+      inp.checked = !val;
+      showToast(`开关保存失败：${err.message}`, true);
+    } finally { inp.disabled = false; }
+  });
+});
+$('ctrl-threshold').addEventListener('input', (e) => {
+  $('ctrl-threshold-val').textContent = `${e.target.value}/100`;
+});
+$('ctrl-threshold').addEventListener('change', async (e) => {
+  if (!selectedGroupId) return;
+  const th = Number(e.target.value);
+  try {
+    await postJson('/admin/controls/group-features', {group_id: selectedGroupId, proactive_threshold: th});
+    showToast(`主动插话阈值已设为 ${th}/100`);
+  } catch (err) {
+    showToast(`阈值保存失败：${err.message}`, true);
+    await loadState();
+  }
+});
+$('ctrl-clear-context').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('ctrl-clear-context');
+  btn.disabled = true;
+  try {
+    await postJson('/admin/controls/group-action', {group_id: selectedGroupId, action: 'clear_context'});
+    showToast('已清空当前群上下文缓存');
+    await loadState();
+  } catch (err) {
+    showToast(`清空失败：${err.message}`, true);
+  } finally { btn.disabled = false; }
+});
+$('ctrl-refresh-names').addEventListener('click', async () => {
+  const btn = $('ctrl-refresh-names');
+  btn.disabled = true;
+  try {
+    await postJson('/admin/controls/group-action', {group_id: selectedGroupId || 0, action: 'refresh_group_names'});
+    await loadState();
+    showToast('已重新拉取最新群名');
+  } catch (err) {
+    showToast(`刷新群名失败：${err.message}`, true);
+  } finally { btn.disabled = false; }
+});
+
 scheduleRefresh();refreshAll();
 </script>
 </body>

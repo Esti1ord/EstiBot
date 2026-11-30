@@ -1,5 +1,7 @@
 """Content-safe local /admin, /health, and /metrics handlers and state builders."""
 from __future__ import annotations
+import json
+from pathlib import Path
 from typing import Any
 from fastapi import Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
@@ -491,6 +493,111 @@ _GROUP_NAME_CACHE: dict[int, str] = {}
 _QQ_GROUP_NAMES_AT: float = 0.0
 _TG_GROUP_NAMES_AT: float = 0.0
 _GROUP_NAME_CACHE_TTL_SECONDS: float = 600.0
+_GROUP_CONTROLS_CACHE: dict[int, dict[str, Any]] = {}
+_CONTROL_FEATURES: tuple[str, ...] = ("voice", "draw", "web_search", "ocr", "fun")
+_CONTROL_MODEL_SLOTS: frozenset[str] = frozenset({"default", "fallback", "fallback2"})
+
+
+def _controls_path(rt: Any, group_id: int) -> Path:
+    return Path(rt.GROUP_CONFIG_DIR) / str(int(group_id)) / "admin_controls.json"
+
+
+def get_group_controls(rt: Any, group_id: int | None) -> dict[str, Any]:
+    if group_id is None:
+        return {}
+    try:
+        gid = int(group_id)
+    except (TypeError, ValueError):
+        return {}
+    cached = _GROUP_CONTROLS_CACHE.get(gid)
+    if cached is not None:
+        return cached
+    path = _controls_path(rt, gid)
+    data: dict[str, Any] = {}
+    if path.is_file():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                slot = str(loaded.get("model_slot") or "default").strip()
+                if slot in _CONTROL_MODEL_SLOTS and slot != "default":
+                    data["model_slot"] = slot
+                raw_feats = loaded.get("features")
+                if isinstance(raw_feats, dict):
+                    feats = {k: bool(v) for k, v in raw_feats.items() if k in _CONTROL_FEATURES and isinstance(v, bool)}
+                    if feats:
+                        data["features"] = feats
+        except Exception:
+            data = {}
+    _GROUP_CONTROLS_CACHE[gid] = data
+    return data
+
+
+def group_feature_enabled(rt: Any, group_id: int | None, feature: str, default: bool = True) -> bool:
+    if not default:
+        return False
+    if group_id is None or feature not in _CONTROL_FEATURES:
+        return True
+    feats = get_group_controls(rt, group_id).get("features")
+    if isinstance(feats, dict) and feature in feats:
+        return bool(feats[feature])
+    return True
+
+
+def save_group_controls(rt: Any, group_id: int, *, model_slot: str | None = None,
+                        features: dict[str, bool] | None = None) -> dict[str, Any]:
+    gid = int(group_id)
+    current = dict(get_group_controls(rt, gid))
+    if model_slot is not None:
+        if model_slot == "default":
+            current.pop("model_slot", None)
+        elif model_slot in _CONTROL_MODEL_SLOTS:
+            current["model_slot"] = model_slot
+    if features is not None:
+        merged = dict(current.get("features") or {})
+        for k, v in features.items():
+            if k in _CONTROL_FEATURES and isinstance(v, bool):
+                merged[k] = v
+        if merged:
+            current["features"] = merged
+        else:
+            current.pop("features", None)
+    path = _controls_path(rt, gid)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    _GROUP_CONTROLS_CACHE[gid] = current
+    return current
+
+
+def available_model_slots(rt: Any) -> list[dict[str, str]]:
+    slots: list[dict[str, str]] = [
+        {
+            "id": "default",
+            "label": f"默认主模型 ({rt.admin_view.safe_display_value(rt.PRIMARY_MODEL) or '未配置'})",
+            "model": rt.admin_view.safe_display_value(rt.PRIMARY_MODEL),
+        }
+    ]
+    fb = rt.fallback_text_http_config()
+    if fb and fb.get("model"):
+        name = rt.admin_view.safe_display_value(fb["model"])
+        slots.append({"id": "fallback", "label": f"备用模型 ({name})", "model": name})
+    fb2 = rt.second_fallback_text_http_config() if hasattr(rt, "second_fallback_text_http_config") else None
+    if fb2 and fb2.get("model"):
+        name = rt.admin_view.safe_display_value(fb2["model"])
+        slots.append({"id": "fallback2", "label": f"第二备用 ({name})", "model": name})
+    return slots
+
+
+def _effective_group_features(rt: Any, gid: int) -> dict[str, bool]:
+    return {
+        "voice": bool(rt.VOICE_OUTPUT_SETTINGS.active(gid) and group_feature_enabled(rt, gid, "voice")),
+        "draw": bool(rt.DRAW_ENABLED and group_feature_enabled(rt, gid, "draw")),
+        "web_search": bool(rt.WEB_SEARCH_CONFIG.enabled and group_feature_enabled(rt, gid, "web_search")),
+        "ocr": bool(rt.OCR_ENABLED and group_feature_enabled(rt, gid, "ocr")),
+        "fun": bool((rt.WORDCLOUD_ENABLED or rt.STICKER_ALL_GROUPS or gid in rt.STICKER_GROUPS
+                     or rt.FUN_ALL_GROUPS or gid in rt.FUN_GROUPS) and group_feature_enabled(rt, gid, "fun")),
+    }
 
 
 async def _refresh_group_names_if_needed(rt: Any, group_ids: list[int]) -> dict[int, str]:
@@ -557,11 +664,21 @@ async def admin_state(rt: Any, req: Request, group_id: int | None = None) -> dic
     rt.require_admin_access(req)
     selected_group_id = group_id if group_id is not None else rt.TARGET_GROUP_ID
     state = _build_admin_state_snapshot(rt, selected_group_id)
+    state["available_model_slots"] = available_model_slots(rt)
     group_ids = [int(g["group_id"]) for g in (state.get("groups") or ()) if isinstance(g, dict) and g.get("group_id") is not None]
     group_names = await _refresh_group_names_if_needed(rt, group_ids)
     for g in state.get("groups") or ():
         if isinstance(g, dict) and g.get("group_id") is not None:
-            g["group_name"] = group_names.get(int(g["group_id"]), "")
+            gid = int(g["group_id"])
+            g["group_name"] = group_names.get(gid, "")
+            ctrl = get_group_controls(rt, gid)
+            g["model_slot"] = str(ctrl.get("model_slot") or "default")
+            g["features"] = _effective_group_features(rt, gid)
+            try:
+                g["proactive_threshold"] = int(rt.atmosphere_observer.group_threshold(
+                    rt.GROUP_CONFIG_DIR, gid, rt.ATMOSPHERE_SETTINGS))
+            except Exception:
+                g["proactive_threshold"] = int(rt.ATMOSPHERE_SETTINGS.threshold)
     status, memory_summary = await rt._run_phase9_operation(
         selected_group_id,
         lambda: rt._admin_memory_summary_for_group(selected_group_id),
@@ -799,6 +916,78 @@ async def admin_memory_strengthen(rt: Any, req: Request, payload: AdminMemoryStr
     except Exception as exc:
         rt._raise_admin_memory_error(exc)
         return {"ok": False}
+
+class AdminGroupModelRequest(_StrictAdminModel):
+    group_id: int
+    model_slot: str
+
+
+class AdminGroupFeaturesRequest(_StrictAdminModel):
+    group_id: int
+    features: dict[str, bool] | None = None
+    proactive_threshold: int | None = None
+
+
+class AdminGroupActionRequest(_StrictAdminModel):
+    group_id: int
+    action: str
+
+
+async def admin_set_group_model(rt: Any, req: Request, payload: AdminGroupModelRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = int(payload.group_id)
+    if not rt.group_access_enabled(gid):
+        raise rt.HTTPException(status_code=403, detail="group_not_allowed")
+    slot = str(payload.model_slot or "").strip()
+    valid_ids = {s["id"] for s in available_model_slots(rt)}
+    if slot not in valid_ids:
+        raise rt.HTTPException(status_code=400, detail="invalid_model_slot")
+    await rt.asyncio.to_thread(save_group_controls, rt, gid, model_slot=slot)
+    return {"ok": True, "group_id": gid, "model_slot": slot, "model": rt.primary_model_for_group(gid)}
+
+
+async def admin_set_group_features(rt: Any, req: Request, payload: AdminGroupFeaturesRequest) -> dict[str, Any]:
+    rt.require_admin_access(req)
+    gid = int(payload.group_id)
+    if not rt.group_access_enabled(gid):
+        raise rt.HTTPException(status_code=403, detail="group_not_allowed")
+    if payload.features is not None:
+        bad_keys = [k for k in payload.features if k not in _CONTROL_FEATURES]
+        if bad_keys:
+            raise rt.HTTPException(status_code=400, detail="invalid_feature_key")
+        await rt.asyncio.to_thread(save_group_controls, rt, gid, features=payload.features)
+    if payload.proactive_threshold is not None:
+        th = int(payload.proactive_threshold)
+        if not 0 <= th <= 100:
+            raise rt.HTTPException(status_code=400, detail="invalid_threshold")
+        await rt.asyncio.to_thread(rt.atmosphere_observer.save_group_threshold, rt.GROUP_CONFIG_DIR, gid, th)
+    return {
+        "ok": True,
+        "group_id": gid,
+        "features": _effective_group_features(rt, gid),
+        "proactive_threshold": int(rt.atmosphere_observer.group_threshold(
+            rt.GROUP_CONFIG_DIR, gid, rt.ATMOSPHERE_SETTINGS)),
+    }
+
+
+async def admin_group_action(rt: Any, req: Request, payload: AdminGroupActionRequest) -> dict[str, Any]:
+    global _QQ_GROUP_NAMES_AT, _TG_GROUP_NAMES_AT
+    rt.require_admin_access(req)
+    gid = int(payload.group_id)
+    action = str(payload.action or "").strip()
+    if action == "clear_context":
+        if not rt.group_access_enabled(gid):
+            raise rt.HTTPException(status_code=403, detail="group_not_allowed")
+        rt.recent_messages_for_group(gid).clear()
+        if rt.CONTEXT_PERSIST_ENABLED:
+            await rt.save_context_cache_async()
+        return {"ok": True, "group_id": gid, "action": action}
+    if action == "refresh_group_names":
+        _QQ_GROUP_NAMES_AT = 0.0
+        _TG_GROUP_NAMES_AT = 0.0
+        return {"ok": True, "group_id": gid, "action": action}
+    raise rt.HTTPException(status_code=400, detail="invalid_admin_action")
+
 
 async def admin_persona_summary(rt: Any, req: Request, group_id: int) -> dict[str, Any]:
     rt.require_admin_access(req)

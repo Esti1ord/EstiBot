@@ -1031,3 +1031,41 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert "hash" not in rendered
     assert "PRIVATE" not in rendered
     assert "provider" not in {key for key in status if key not in {"provider_limit", "background_provider_limit"}}
+
+
+def test_admin_controls_switch_group_model_features_and_clear_context(tmp_path, monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "GROUP_CONFIG_DIR", tmp_path)
+    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {101})
+    monkeypatch.setattr(bridge, "TARGET_GROUP_ID", 101)
+    monkeypatch.setattr(bridge.admin_routes, "_GROUP_CONTROLS_CACHE", {})
+    monkeypatch.setattr(bridge, "PRIMARY_MODEL", "primary-m")
+    monkeypatch.setattr(bridge, "fallback_text_http_config", lambda: {
+        "model": "fallback-m", "provider": "openai_compatible", "base_url": "https://fb.example/v1", "api_key_env": "FB_KEY",
+    })
+    req = FakeRequest()
+
+    res = asyncio.run(bridge.admin_set_group_model(
+        req, bridge.admin_routes.AdminGroupModelRequest(group_id=101, model_slot="fallback")))
+    assert res["ok"] is True and res["model"] == "fallback-m"
+    assert bridge.primary_model_for_group(101) == "fallback-m"
+    assert bridge.direct_text_http_config_for_group(101)["model"] == "fallback-m"
+
+    res_f = asyncio.run(bridge.admin_set_group_features(
+        req, bridge.admin_routes.AdminGroupFeaturesRequest(group_id=101, features={"voice": False, "fun": False}, proactive_threshold=85)))
+    assert res_f["ok"] is True and res_f["proactive_threshold"] == 85
+    assert bridge.admin_routes.group_feature_enabled(bridge, 101, "voice") is False
+    assert bridge.fun_group_enabled("sticker", 101) is False
+
+    bridge.recent_messages_for_group(101).append({"role": "群友", "name": "A", "text": "hi"})
+    assert len(bridge.recent_messages_for_group(101)) == 1
+    res_a = asyncio.run(bridge.admin_group_action(
+        req, bridge.admin_routes.AdminGroupActionRequest(group_id=101, action="clear_context")))
+    assert res_a["ok"] is True and len(bridge.recent_messages_for_group(101)) == 0
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_set_group_model(
+            FakeRequest(host="203.0.113.10"),
+            bridge.admin_routes.AdminGroupModelRequest(group_id=101, model_slot="default"),
+        ))
+    assert exc.value.status_code == 403
