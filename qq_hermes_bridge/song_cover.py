@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import Future
 from contextlib import redirect_stderr, redirect_stdout
+from difflib import SequenceMatcher
 import hashlib
 import html
 import http.cookiejar
@@ -34,6 +35,8 @@ except Exception:
 
 _T2S_SRC = '澤鄧陳張學戀愛樂風雲夢淚語聲電動環鳥島時間歲華倫傑國粵詞曲譜鋼琴專輯現場無損純音樂試聽鈴聲說唱維茲爾發開門見過後裏體會頭長書車馬魚頁飛飯飲館駅點齊齒龍龜'
 _T2S_DST = '泽邓陈张学恋爱乐风云梦泪语声电动环鸟岛时间岁华伦杰国粤词曲谱钢琴专辑现场无损纯音乐试听铃声说唱维兹尔发开门见过后里体会头长书车马鱼页飞饭饮馆驿点齐齿龙龟'
+_T2S_SRC += '東戰戦齋斎櫻桜実暁楽涙恋偽化'
+_T2S_DST += '东战战斋斋樱樱实晓乐泪恋伪化'
 assert len(_T2S_SRC) == len(_T2S_DST)
 _T2S_TABLE = str.maketrans(_T2S_SRC, _T2S_DST)
 
@@ -63,7 +66,8 @@ _INST_RE = re.compile(
 _JUNK_RE = re.compile(
     r'教程|教学|教唱|乐理|解析|解说|评测|锐评|采访|花絮|reaction|串烧|合集|盘点|全收录|精选\d+首|歌单|'
     r'混剪|剪辑|\bmad\b|\bamv\b|movie\s*edit|剧情版|台词版|原声台词|名场面|'
-    r'鬼畜|人力vocaloid|左右声道|铃声|试听|歌切|未学会|如何在网易云',
+    r'鬼畜|人力vocaloid|左右声道|铃声|歌切|未学会|如何在网易云|'
+    r'【[^】]+】[^【】]*[×✕][^【】]*【[^】]+】|双声道|同步率',
     re.I,
 )
 _BAD_BILI_TYPES = frozenset({
@@ -76,6 +80,7 @@ _FAKE_ORIG_RE = re.compile(r'[（(【\[]\s*原唱\s*[:：]?\s*[^）)】\]]+[）)
 _COVER_RE = re.compile(r'翻唱|\bcover\b|女声版|男声版|粤语版|中文版|日文版|英文版|合唱|填词|翻弹', re.I)
 _LIVE_RE = re.compile(r'\blive\b|现场|演唱会|音乐节|\bmama\b', re.I)
 _QUALITY_RE = re.compile(r'无损|hi-?res|flac|纯享|音频可视化|official|官方|录音棚|自投稿|原创歌曲|原盘', re.I)
+_SPEAKER_REC_RE = re.compile(r'大声听|外放|音响试听|百万豪装|耳机试听|车载')
 
 _BILI_LOCK = threading.Lock()
 _BILI_JAR: http.cookiejar.CookieJar | None = None
@@ -254,6 +259,7 @@ def _parse_query(query: str) -> dict:
     search_q = re.sub(r'^(唱一首|来一首|点一首|点歌|唱首|来首)\s*', '', search_q).strip()
     return {
         'raw': search_q or norm_q,
+        'raw_core_title': bracket.group(1).strip() if bracket else '',
         'core_title': core_title,
         'tokens': tokens,
         'allow_inst': bool(_INST_RE.search(norm_q)),
@@ -262,12 +268,67 @@ def _parse_query(query: str) -> dict:
     }
 
 
+def _kana_to_hiragana(text: str) -> str:
+    return ''.join(chr(ord(char) - 0x60) if 'ァ' <= char <= 'ヶ' else char for char in text)
+
+
+_ROMAJI = {
+    prefix + vowel: kana for prefix, row in zip(
+        ('', 'k', 'g', 's', 'z', 't', 'd', 'n', 'h', 'b', 'p', 'm', 'r'),
+        ('あいうえお', 'かきくけこ', 'がぎぐげご', 'さしすせそ', 'ざじずぜぞ', 'たちつてと',
+         'だぢづでど', 'なにぬねの', 'はひふへほ', 'ばびぶべぼ', 'ぱぴぷぺぽ', 'まみむめも', 'らりるれろ'),
+    ) for vowel, kana in zip('aiueo', row)
+}
+_ROMAJI.update(shi='し', chi='ち', tsu='つ', fu='ふ', ji='じ', ya='や', yu='ゆ', yo='よ', wa='わ', wo='を')
+_ROMAJI.update({prefix + vowel: base + small
+                for prefix, base in zip(('ky', 'gy', 'sh', 'sy', 'j', 'zy', 'ch', 'ty', 'ny', 'hy', 'by', 'py', 'my', 'ry'),
+                                        'きぎししじじちちにひびぴみり')
+                for vowel, small in zip('auo', 'ゃゅょ')})
+
+
+def _romaji_to_hiragana(token: str) -> str:
+    result = []
+    while token:
+        if token.startswith('n') and (len(token) == 1 or token[1] not in 'aiueoy'):
+            result.append('ん')
+            token = token[1:]
+        elif len(token) > 1 and token[0] == token[1] and token[0] not in 'aiueo':
+            result.append('っ')
+            token = token[1:]
+        else:
+            syllable = next((token[:size] for size in (3, 2, 1) if token[:size] in _ROMAJI), '')
+            if not syllable:
+                return ''
+            result.append(_ROMAJI[syllable])
+            token = token[len(syllable):]
+    return ''.join(result)
+
+
 def _has_token(token: str, norm_text: str, compact_text: str) -> bool:
     if not token:
         return False
     if token.isascii() and len(token) <= 3:
         return bool(re.search(rf'(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])', norm_text))
-    return token in compact_text
+    if token in compact_text:
+        return True
+    if not token.isascii():
+        return _kana_to_hiragana(token) in _kana_to_hiragana(compact_text)
+    if token.isalpha():
+        phonetic = _romaji_to_hiragana(token)
+        if len(phonetic) >= 2 and phonetic in _kana_to_hiragana(compact_text):
+            return True
+    if len(token) >= 6:
+        words = re.findall(r'[a-z0-9]+|[^\W_a-z0-9]+', norm_text)
+        for start in range(len(words)):
+            span = ''
+            for index in range(start, len(words)):
+                word = words[index]
+                if not word.isascii() or len(span) + len(word) > len(token) + 1:
+                    break
+                span += word
+                if len(span) >= len(token) - 1 and SequenceMatcher(None, token, span).ratio() >= 0.84:
+                    return True
+    return False
 
 
 def candidate_score(
@@ -290,7 +351,7 @@ def candidate_score(
     if not norm_title:
         return None
     inspect_meta = f'{norm_title} {norm_artist} {norm_extra}'
-    if _JUNK_RE.search(norm_title):
+    if _JUNK_RE.search(norm_title) or ('试听' in norm_title and (duration is None or float(duration) < 90)):
         return None
     if not parsed['allow_inst'] and _INST_RE.search(inspect_meta):
         return None
@@ -306,6 +367,7 @@ def candidate_score(
 
     core = parsed['core_title']
     tokens = parsed['tokens']
+    score = 100
     if core:
         if not _has_token(core, clean_title, compact_title):
             return None
@@ -315,7 +377,9 @@ def candidate_score(
             matched = sum(_has_token(tok, target_norm, target_compact) for tok in tokens)
             needed = len(tokens) if len(tokens) <= 2 else math.ceil(0.75 * len(tokens))
             if matched < needed:
-                return None
+                if len(core) < 2 or (core.isascii() and len(core) < 4):
+                    return None
+                score = 86 + 6 * matched
     else:
         title_hits = sum(_has_token(tok, clean_title, compact_title) for tok in tokens)
         min_title_hits = 2 if len(tokens) >= 4 and all(tok.isascii() for tok in tokens[:2]) else 1
@@ -328,18 +392,22 @@ def candidate_score(
         if all_hits < needed:
             return None
 
-    score = 100
-    if _QUALITY_RE.search(inspect_meta):
+    if _SPEAKER_REC_RE.search(norm_title):
+        score -= 45
+    elif _QUALITY_RE.search(inspect_meta):
         score += 18
     if _PV_PENALTY_RE.search(norm_title):
         score -= 28
     primary = core or tokens[0]
     if f'《{primary}》' in norm_title or clean_title == primary:
         score += 10
-    if not parsed['allow_cover'] and _COVER_RE.search(inspect_meta):
-        score -= 50
-    elif parsed['allow_cover'] and _COVER_RE.search(inspect_meta):
-        score += 18
+    if _COVER_RE.search(norm_title):
+        if parsed['allow_cover']:
+            score += 18
+        else:
+            requested_artist = any(_has_token(tok, norm_artist, _compact(norm_artist)) or
+                                   (core and _has_token(tok, clean_title, compact_title)) for tok in tokens)
+            score -= 6 if requested_artist else 50
     if not parsed['allow_live'] and _LIVE_RE.search(inspect_meta):
         score -= 38
     elif parsed['allow_live'] and _LIVE_RE.search(inspect_meta):
@@ -387,23 +455,44 @@ def _source_timeout(limit: float) -> float:
     return min(limit, remaining)
 
 
+def _search_keywords(parsed, ranked, initial, fallback_suffix=''):
+    for keyword in initial:
+        yield keyword
+        if sum(score >= 100 for score, _ in ranked) >= 2:
+            return
+    core = parsed['raw_core_title']
+    if core and core != parsed['raw']:
+        yield core + fallback_suffix
+    if not ranked:
+        kana_parts = [_romaji_to_hiragana(tok) or tok if tok.isascii() and tok.isalpha() and len(tok) >= 4 else tok
+                      for tok in parsed['raw'].split()]
+        kana_query = ' '.join(kana_parts)
+        if kana_query != parsed['raw']:
+            yield ''.join(chr(ord(c) + 0x60) if '\u3041' <= c <= '\u3096' else c for c in kana_query)
+            if not ranked:
+                yield kana_query
+
+
 def _netease_search(parsed: dict) -> list[tuple[int, dict]]:
     opener = request.build_opener(request.ProxyHandler({}), _SafeRedirectHandler())
     opener.addheaders = [('Referer', 'https://music.163.com/'), ('User-Agent', _UA)]
-    form = parse.urlencode(dict(s=parsed['raw'], type=1, limit=10)).encode()
-    with opener.open('https://music.163.com/api/search/get/web', form, timeout=_source_timeout(5)) as response:
-        songs = (json.loads(response.read(512 * 1024)).get('result') or {}).get('songs') or []
     ranked = []
-    for song in songs[:10]:
-        if song.get('fee') in {1, 4}:
-            continue
-        dur = (song.get('duration') or 0) / 1000.0 if song.get('duration') else None
-        artists = '/'.join(a.get('name', '') for a in song.get('artists', ()) if isinstance(a, dict))
-        album = (song.get('album') or {}).get('name') or ''
-        sc = candidate_score(parsed, title=song.get('name') or '', artist=artists, extra=album,
-                             duration=dur, structured=True)
-        if sc is not None:
-            ranked.append((sc, {**song, '_dur': dur, '_opener': opener}))
+    seen = set()
+    for keyword in _search_keywords(parsed, ranked, [parsed['raw']]):
+        form = parse.urlencode(dict(s=keyword, type=1, limit=10)).encode()
+        with opener.open('https://music.163.com/api/search/get/web', form, timeout=_source_timeout(5)) as response:
+            songs = (json.loads(response.read(512 * 1024)).get('result') or {}).get('songs') or []
+        for song in songs[:10]:
+            if song.get('fee') in {1, 4} or not song.get('id') or song['id'] in seen:
+                continue
+            dur = (song.get('duration') or 0) / 1000.0 if song.get('duration') else None
+            artists = '/'.join(a.get('name', '') for a in song.get('artists', ()) if isinstance(a, dict))
+            album = (song.get('album') or {}).get('name') or ''
+            sc = candidate_score(parsed, title=song.get('name') or '', artist=artists, extra=album,
+                                 duration=dur, structured=True)
+            if sc is not None:
+                seen.add(song['id'])
+                ranked.append((sc, {**song, '_dur': dur, '_opener': opener}))
     ranked.sort(key=lambda item: item[0], reverse=True)
     return ranked
 
@@ -454,7 +543,7 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
     seen_bvids: set[str] = set()
     ranked: list[tuple[int, dict]] = []
     keywords = [f"{parsed['raw']} 无损 纯享", f"{parsed['raw']} 无损", parsed['raw']] if not parsed['allow_live'] else [parsed['raw']]
-    for keyword in keywords:
+    for keyword in _search_keywords(parsed, ranked, keywords, '' if parsed['allow_live'] else ' 无损'):
         qs = parse.urlencode({'search_type': 'video', 'keyword': keyword, 'page': 1})
         with opener.open(f'https://api.bilibili.com/x/web-interface/search/type?{qs}', timeout=_source_timeout(5)) as resp:
             payload = json.loads(resp.read(768 * 1024))
@@ -477,8 +566,6 @@ def _bili_search(parsed: dict) -> list[tuple[int, dict]]:
                 elif typename == '动画综合':
                     sc -= 15
                 ranked.append((sc, {'bvid': bvid, 'duration': dur}))
-        if sum(1 for sc, _ in ranked if sc >= 105) >= 2:
-            break
     ranked.sort(key=lambda pair: pair[0], reverse=True)
     return ranked
 
@@ -606,7 +693,7 @@ def iter_song_candidates(query: str, *, proxy: str = '', max_candidates: int = 2
             return fetch(_netease_fetch_item, item)
         bvid = item['bvid']
         return fetch(_ytdlp_download_url, f'https://www.bilibili.com/video/{bvid}',
-                     f'bili:{bvid}', proxy='', timeout=8)
+                     f'bili:{bvid}', proxy='', timeout=12)
 
     for kind, search in (('bili', _bili_search), ('netease', _netease_search)):
         if not available():

@@ -1,11 +1,93 @@
 import asyncio
+import io
+import json
 import threading
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
 
 from qq_hermes_bridge import song_cover, voice_output
+
+
+def test_character_song_prefers_full_length_vinyl_not_preview_or_mashup():
+    query = '《Staple Stable》 戦場ヶ原ひたぎ'
+    title = 'staple stable-斋藤千和(战场原黑仪) 黑胶试听 hi-res'
+    assert song_cover.candidate_score(query, title=title, duration=279) == 104
+    for duration in (45, 89, None):
+        assert song_cover.candidate_score(query, title=title, duration=duration) is None
+    assert song_cover.candidate_score(query, title='【偽物語】二言目 × staple stable【化物語】', duration=279) is None
+
+
+def test_song_spelling_normalization(monkeypatch):
+    monkeypatch.setattr(song_cover, '_OPENCC', None)
+    assert song_cover._norm('東戰戦場齋斎櫻桜語実暁楽涙恋偽化') == '东战战场斋斋樱樱语实晓乐泪恋伪化'
+    for query in ('鹿乃 AIRONI', '《あいろに》 鹿乃'):
+        assert song_cover.candidate_score(query, title='アイロニ（反语）- 鹿乃') == 100
+    assert song_cover.candidate_score('《stable stable》', title='staple stable - 斎藤千和') == 100
+    assert song_cover.candidate_score('《stable stable》', title='table tennis - 斎藤千和') is None
+
+
+def test_cover_penalty_requires_title_evidence_and_respects_requested_singer():
+    score = song_cover.candidate_score
+    assert score('《アイロニ》 鹿乃', title='アイロニ 翻唱 - 鹿乃') == 94
+    assert score('《アイロニ》 鹿乃', title='アイロニ 翻唱', extra='鹿乃') == 50
+    assert score('《アイロニ》', title='アイロニ 翻唱 - 鹿乃') == 50
+
+
+def test_speaker_recording_gets_no_studio_quality_bonus():
+    query = '《挪威的森林》 伍佰'
+    assert song_cover.candidate_score(query, title='在百万豪装录音棚大声听 伍佰《挪威的森林》【hi-res】') == 65
+    assert song_cover.candidate_score(query, title='伍佰《挪威的森林》无损纯享') == 128
+
+
+class SearchOpener:
+    def __init__(self, respond):
+        self.respond = respond
+        self.keywords = []
+
+    def open(self, url, data=None, **kwargs):
+        keyword = parse_qs(data.decode())['s'][0] if data else parse_qs(urlsplit(url).query)['keyword'][0]
+        self.keywords.append(keyword)
+        return io.BytesIO(json.dumps(self.respond(keyword)).encode())
+
+
+def test_bili_ranks_tagged_utaite_cd_above_plain_track(monkeypatch):
+    items = [dict(bvid='BV1d14y1g7ZV', title='[4K Hi-Res] アイロニ（反语）- 鹿乃', tag='翻唱', duration=253),
+             dict(bvid='BV1234567890', title='鹿乃 - アイロニ', duration=282)]
+    opener = SearchOpener(lambda keyword: {'data': {'result': [dict(item, typename='音乐综合') for item in items]}})
+    monkeypatch.setattr(song_cover, '_bili_opener', lambda: opener)
+    ranked = song_cover._bili_search(song_cover._parse_query('《アイロニ》 鹿乃'))
+    assert [(score, item['bvid']) for score, item in ranked] == [(128, 'BV1d14y1g7ZV'), (110, 'BV1234567890')]
+    assert len(opener.keywords) == 1
+
+
+@pytest.mark.parametrize('provider', ['bili', 'netease'])
+def test_title_only_search_merges_unique_results(monkeypatch, provider):
+    parsed = song_cover._parse_query('《Staple Stable》 戦場ヶ原ひたぎ')
+    fallback = 'staple stable 无损' if provider == 'bili' else 'staple stable'
+
+    def respond(keyword):
+        titles = ['staple stable - 斋藤千和']
+        if keyword == fallback:
+            titles.append('staple stable - 斋藤千和 黑胶试听 hi-res')
+        if provider == 'bili':
+            return {'data': {'result': [dict(title=title, duration='4:39', bvid=f'BV{index:010d}')
+                                        for index, title in enumerate(titles, 1)]}}
+        return {'result': {'songs': [dict(name=title, duration=279000, id=index)
+                                     for index, title in enumerate(titles, 1)]}}
+
+    opener = SearchOpener(respond)
+    if provider == 'bili':
+        monkeypatch.setattr(song_cover, '_bili_opener', lambda: opener)
+        ranked = song_cover._bili_search(parsed)
+    else:
+        monkeypatch.setattr(song_cover.request, 'build_opener', lambda *args: opener)
+        ranked = song_cover._netease_search(parsed)
+    assert parsed['raw'] in opener.keywords[:-1]
+    assert opener.keywords[-1] == fallback and opener.keywords.count(fallback) == 1
+    assert [score for score, _ in ranked] == [104, 86]
 
 
 @pytest.mark.parametrize('error', ['', 'unsafe_address', 'dns_error'])
