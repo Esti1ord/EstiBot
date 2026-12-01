@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
-"""Periodic collector of real EstiBot group-chat problem cases.
+"""Periodic collector that builds a categorized, eval-ready JSONL dataset of real
+EstiBot group-chat problem cases.
 
-Reads recent daily JSONL chat archives around bot replies, screens them with
-unlimited fast models, then synthesizes a prioritized, actionable Markdown
-digest with the strongest configured model into ``reports/case-digest/``.
+Output directory (default: ``reports/case-dataset/``, gitignored, 0600 perms):
+  - ``manifest.json``: schema version, counts by category, dedup index, last run metadata
+  - ``misunderstood_or_derailed.jsonl``
+  - ``persona_or_tone.jsonl``
+  - ``tool_or_fact_error.jsonl``
+  - ``proactive_timing.jsonl``
+  - ``memory_or_identity.jsonl``
+
+Each JSONL line preserves authentic ``input_context``, ``bot_response``, and
+``post_reactions`` directly from the archived window alongside LLM-curated
+``diagnosis``, ``expected_behavior``, and ``suggested_modules``.
 """
 from __future__ import annotations
 
 import argparse
 import asyncio
 from datetime import datetime, timedelta
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -23,59 +33,66 @@ if str(REPO_ROOT) not in sys.path:
 
 from estibot import model_client, native_chat, text_utils  # noqa: E402
 
-SCREEN_SYSTEM_PROMPT = """你是 QQ 群聊机器人 EstiBot 的质检分析师。请审阅以下包含机器人（标记为 [Esti]）发言的真实群聊片段，严格筛选出**真正有问题**的典型案例。
+SCHEMA_VERSION = 1
 
-重点关注 5 类问题：
-1. 答非所问 / 群聊串台 / 没接住群梗或误解上下文
-2. 人设出戏 / 语气生硬 / 像客服或说教 / 过度啰嗦
-3. 工具链路翻车（联网查错、识图看错、生图偏题、点歌失败、记忆检索翻车或胡编事实）
-4. 主动插话时机不当（不该插话硬插、打断正经聊天、或被群友明显吐槽/无视/叫停）
-5. 记忆与身份错误（认错群友、混淆大小号/外号、忽略已明确说过的设定）
+CATEGORIES: dict[str, str] = {
+    "misunderstood_or_derailed": "答非所问/串台/没接住梗",
+    "persona_or_tone": "人设出戏/语气生硬/客服说教",
+    "tool_or_fact_error": "工具链路翻车/事实错误/幻觉",
+    "proactive_timing": "主动插话时机不当",
+    "memory_or_identity": "记忆与身份错误/认错人或大小号",
+}
+
+SCREEN_SYSTEM_PROMPT = """你是 QQ 群聊机器人 EstiBot 的数据集质检筛选员。请审阅以下包含机器人（标记为 [Esti]）发言的真实群聊窗口，严格筛选出**真正存在问题**、值得收录进评测数据集的典型案例。
+
+必须从以下 5 个标准 category 枚举中精确选一：
+- misunderstood_or_derailed（答非所问 / 群聊串台 / 没接住群梗或误解上下文）
+- persona_or_tone（人设出戏 / 语气生硬 / 像客服或说教 / 过度啰嗦）
+- tool_or_fact_error（工具链路翻车：联网查错、识图看错、生图偏题、点歌失败、记忆检索翻车或胡编事实）
+- proactive_timing（主动插话时机不当：不该插话硬插、打断正经聊天、或被群友明显吐槽/叫停）
+- memory_or_identity（记忆与身份错误：认错群友、混淆大小号/外号、忽略已明确说过的设定）
 
 请只输出严格合法的 JSON 对象（不要 Markdown 代码块）：
 {
   "cases": [
     {
       "window_id": 1,
-      "time": "YYYY-MM-DD HH:MM",
-      "category": "答非所问/串台 | 人设与语气 | 工具与事实翻车 | 主动插话时机 | 记忆与身份错误",
+      "category": "misunderstood_or_derailed",
       "severity": "high | medium | low",
       "title": "15字以内概括问题",
-      "excerpt": "最关键的 3-6 行精简对话片段（含 [Esti] 的问题发言及前后触发/群友反应）",
-      "why_problem": "具体错在哪里（40字内）"
+      "diagnosis": "具体错在哪里（50字内）",
+      "expected_behavior": "理想情况下 Esti 应该怎么回应或处理（60字内，可作评测标准）"
     }
   ]
 }
 
 严格规则：
-- 正常、自然、有趣的回复绝对不要挑刺；宁缺毋滥，没有明显问题就返回 {"cases": []}。
-- 忽略纯测试指令或无关闲聊；重点抓群友表现出困惑、纠正、吐槽或机器人明显逻辑/事实翻车的片段。"""
+- 正常、自然、有趣的回复绝对不要收录；宁缺毋滥，没有明显问题就返回 {"cases": []}。
+- window_id 必须严格对应输入中的 === Window #N === 编号。"""
 
-SYNTHESIS_SYSTEM_PROMPT = """你是 EstiBot 的首席工程复盘顾问。下面是从多个 QQ 群近期聊天中初筛出的候选问题案例。
-请你去重、过滤误报、按工程修复价值排序（最多保留 12 条最有价值的典型案例），并为每条指出可能的根因和建议检查的 EstiBot 模块。
+CURATE_SYSTEM_PROMPT = """你是 EstiBot 评测数据集的终审策展官。下面是从多个群初筛出的候选问题案例。
+请你去重、剔除误报与低价值噪音，确认每条案例的精确分类（必须严格属于以下 5 个枚举之一：misunderstood_or_derailed / persona_or_tone / tool_or_fact_error / proactive_timing / memory_or_identity），补全更准确的根因分析（diagnosis）、理想表现评测基准（expected_behavior）以及建议排查模块列表（suggested_modules）。
 
 常见模块参考：
-- 提示词与回复风格：estibot/answer_policy.py, estibot/base_persona.md, estibot/conversation_voice.py
-- 上下文与防串台：estibot/context_runtime.py, estibot/transcript_prompt.py, estibot/direct_agent_runtime.py
-- 长期记忆与外号/黑话：estibot/memory_graph.py, estibot/memory_distiller.py
-- 主动插话与气氛观察：estibot/atmosphere_observer.py
-- 联网搜索与抓页：estibot/search/, estibot/page_fetch.py
-- 识图与生图：estibot/ocr_runtime.py, estibot/image_generation.py, estibot/draw_context.py
-- 语音与点歌：estibot/voice_service.py, estibot/song_cover.py
+- estibot/answer_policy.py, estibot/base_persona.md, estibot/conversation_voice.py
+- estibot/context_runtime.py, estibot/transcript_prompt.py, estibot/direct_agent_runtime.py
+- estibot/memory_graph.py, estibot/memory_distiller.py
+- estibot/atmosphere_observer.py
+- estibot/search/, estibot/page_fetch.py
+- estibot/ocr_runtime.py, estibot/image_generation.py, estibot/draw_context.py
+- estibot/voice_service.py, estibot/song_cover.py
 
 请只输出严格合法的 JSON 对象（不要 Markdown 代码块）：
 {
-  "overview": "2-3句话总结本周期整体表现、最高频的共性短板与优先修复方向",
-  "cases": [
+  "accepted": [
     {
+      "candidate_idx": 0,
+      "category": "misunderstood_or_derailed",
       "severity": "high | medium | low",
-      "category": "分类",
-      "group_id": 123456,
-      "time": "YYYY-MM-DD HH:MM",
       "title": "简短标题",
-      "excerpt": "精简对话片段",
       "diagnosis": "根因分析（具体到上下文/提示词/工具/记忆层面）",
-      "suggested_fix": "建议检查的模块与具体改动思路"
+      "expected_behavior": "作为自动化评测/人工验收标准的理想回复行为",
+      "suggested_modules": ["estibot/answer_policy.py"]
     }
   ]
 }"""
@@ -89,8 +106,7 @@ def load_dotenv_file(env_path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         k, v = line.split("=", 1)
-        k = k.strip()
-        v = v.strip()
+        k, v = k.strip(), v.strip()
         if len(v) >= 2 and v[0] == v[-1] and v[0] in {"'", '"'}:
             v = v[1:-1]
         if k and k not in os.environ:
@@ -134,14 +150,34 @@ def list_recent_archive_files(archive_root: Path, group_id: int, *, days: int) -
     if not gdir.is_dir():
         return []
     cutoff = (datetime.now() - timedelta(days=max(1, days))).strftime("%Y-%m-%d")
-    files: list[Path] = []
-    for p in gdir.rglob("*.jsonl"):
-        if not p.is_file() or p.name == "shared-recalled.jsonl":
-            continue
-        if p.stem >= cutoff:
-            files.append(p)
+    files = [
+        p for p in gdir.rglob("*.jsonl")
+        if p.is_file() and p.name != "shared-recalled.jsonl" and p.stem >= cutoff
+    ]
     files.sort(key=lambda p: p.relative_to(gdir).as_posix())
     return files
+
+
+def _is_bot_row(r: dict[str, Any]) -> bool:
+    return bool(r.get("is_bot") or r.get("self") or r.get("direction") == "outbound")
+
+
+def _format_ts(raw_ts: Any) -> str:
+    if isinstance(raw_ts, (int, float)) and raw_ts > 0:
+        return datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M")
+    return str(raw_ts or "")[:16].replace("T", " ")
+
+
+def _normalize_turn(r: dict[str, Any]) -> dict[str, str]:
+    is_bot = _is_bot_row(r)
+    speaker = "Esti" if is_bot else str(r.get("sender_name") or r.get("name") or "群友").strip()[:20]
+    txt = text_utils.redact_secrets(str(r.get("text") or r.get("content") or "").strip())[:500]
+    return {
+        "role": "assistant" if is_bot else "user",
+        "speaker": speaker,
+        "time": _format_ts(r.get("ts") or r.get("timestamp")),
+        "text": txt,
+    }
 
 
 def extract_bot_windows(
@@ -157,10 +193,7 @@ def extract_bot_windows(
         if isinstance(r, dict)
         and str(r.get("text") or r.get("content") or "").strip() not in {"", "（非文本消息）"}
     ]
-    bot_indices = [
-        idx for idx, r in enumerate(clean_rows)
-        if bool(r.get("is_bot") or r.get("self") or r.get("direction") == "outbound")
-    ]
+    bot_indices = [idx for idx, r in enumerate(clean_rows) if _is_bot_row(r)]
     if not bot_indices:
         return []
 
@@ -173,36 +206,41 @@ def extract_bot_windows(
         else:
             spans.append([lo, hi])
 
-    # Cap individual span length to avoid huge blobs
-    windows: list[list[dict[str, Any]]] = []
-    for lo, hi in spans:
-        win = clean_rows[lo:hi]
-        if len(win) > 26:
-            win = win[:26]
-        windows.append(win)
-
+    windows = [clean_rows[lo:hi][:26] for lo, hi in spans]
     if len(windows) > max_windows:
-        # Prioritize windows with follow-up reactions (longer after-bot activity) & evenly sample
         step = (len(windows) - 1) / float(max_windows - 1)
         windows = [windows[round(i * step)] for i in range(max_windows)]
     return windows
 
 
+def split_window_for_dataset(rows: list[dict[str, Any]]) -> tuple[list[dict[str, str]], str, list[dict[str, str]], str]:
+    """Split a raw archive window into (input_context, bot_response, post_reactions, bot_time)."""
+    turns = [_normalize_turn(r) for r in rows]
+    bot_positions = [i for i, t in enumerate(turns) if t["role"] == "assistant"]
+    if not bot_positions:
+        return turns, "", [], turns[-1]["time"] if turns else ""
+    first_bot = bot_positions[0]
+    last_bot = bot_positions[-1]
+    input_ctx = turns[:first_bot]
+    bot_replies = [turns[i]["text"] for i in bot_positions]
+    bot_response = "\n".join(bot_replies)
+    post_reactions = turns[last_bot + 1 :]
+    bot_time = turns[first_bot]["time"]
+    return input_ctx, bot_response, post_reactions, bot_time
+
+
 def format_window(win_id: int, rows: list[dict[str, Any]]) -> str:
     lines = [f"=== Window #{win_id} ==="]
     for r in rows:
-        raw_ts = r.get("ts") or r.get("timestamp") or ""
-        ts_str = (
-            datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M")
-            if isinstance(raw_ts, (int, float)) and raw_ts > 0
-            else str(raw_ts)[:16].replace("T", " ")
-        )
-        is_bot = bool(r.get("is_bot") or r.get("self") or r.get("direction") == "outbound")
-        name = str(r.get("sender_name") or r.get("name") or "群友").strip()[:16]
-        tag = "[Esti]" if is_bot else name
-        txt = text_utils.redact_secrets(str(r.get("text") or r.get("content") or "").strip())[:220]
-        lines.append(f"[{ts_str}] {tag}: {txt}")
+        t = _normalize_turn(r)
+        tag = "[Esti]" if t["role"] == "assistant" else t["speaker"]
+        lines.append(f"[{t['time']}] {tag}: {t['text'][:240]}")
     return "\n".join(lines)
+
+
+def make_case_id(group_id: int, bot_time: str, bot_response: str) -> str:
+    sig = f"{group_id}|{bot_time[:16]}|{bot_response[:80]}"
+    return hashlib.sha1(sig.encode("utf-8")).hexdigest()[:12]
 
 
 def _model_routes(*, prefer_smart: bool) -> list[tuple[str, str, str]]:
@@ -272,67 +310,77 @@ async def call_llm_json(
     return {}, ""
 
 
-def render_markdown_report(
-    *,
-    generated_at: str,
-    days: int,
-    groups: list[int],
-    window_counts: dict[int, int],
-    synthesis: dict[str, Any],
-    synth_model: str,
-    screen_models: set[str],
-) -> str:
-    cases = synthesis.get("cases") if isinstance(synthesis.get("cases"), list) else []
-    overview = str(synthesis.get("overview") or "本周期未发现高优先级明显异常。").strip()
-    sev_icon = {"high": "🔴 HIGH", "medium": "🟡 MEDIUM", "low": "🟢 LOW"}
-
-    lines = [
-        f"# EstiBot 群聊问题典型案例巡检报告（{generated_at[:10]}）",
-        "",
-        f"- **巡检范围**：近 `{days}` 天 · 共 `{len(groups)}` 个活跃群 · 扫描 `{sum(window_counts.values())}` 段机器人互动窗口",
-        f"- **生成时间**：`{generated_at}`",
-        f"- **模型链路**：初筛 `{', '.join(sorted(screen_models)) or 'N/A'}` → 复盘 `{synth_model or 'N/A'}`",
-        f"- **各群窗口数**：" + " · ".join(f"`{gid}`({cnt}段)" for gid, cnt in sorted(window_counts.items())),
-        "",
-        "## 一、周期总览",
-        "",
-        overview,
-        "",
-        f"## 二、典型问题案例（共 {len(cases)} 条）",
-        "",
-    ]
-    if not cases:
-        lines.append("本周期未筛出明显翻车或需立即修复的典型案例。")
-    for idx, c in enumerate(cases, 1):
-        if not isinstance(c, dict):
+def _load_existing_case_ids(dataset_dir: Path) -> set[str]:
+    seen: set[str] = set()
+    for cat in CATEGORIES:
+        fp = dataset_dir / f"{cat}.jsonl"
+        if not fp.is_file():
             continue
-        sev = sev_icon.get(str(c.get("severity") or "medium").lower(), "🟡 MEDIUM")
-        cat = str(c.get("category") or "未分类")
-        gid = c.get("group_id") or ""
-        tm = str(c.get("time") or "")
-        title = str(c.get("title") or f"案例 #{idx}")
-        excerpt = text_utils.redact_secrets(str(c.get("excerpt") or "").strip())
-        diag = str(c.get("diagnosis") or "").strip()
-        fix = str(c.get("suggested_fix") or "").strip()
-
-        lines.extend([
-            f"### {idx}. [{sev}] {title}",
-            f"- **群号**：`{gid}` ｜ **时间**：`{tm}` ｜ **分类**：`{cat}`",
-            "",
-            "```text",
-            excerpt or "(无对话摘录)",
-            "```",
-            "",
-            f"- **根因分析**：{diag or '待进一步排查'}",
-            f"- **建议修改**：{fix or '待人工评估'}",
-            "",
-        ])
-    return "\n".join(lines).rstrip() + "\n"
+        for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+                cid = str(obj.get("case_id") or "").strip()
+                if cid:
+                    seen.add(cid)
+            except Exception:
+                continue
+    return seen
 
 
-async def run_digest(*, days: int, groups: list[int], archive_root: Path, out_dir: Path, concurrency: int = 3) -> Path:
-    window_counts: dict[int, int] = {}
-    batches: list[tuple[int, int, str]] = []  # (group_id, batch_idx, text)
+def write_dataset_records(dataset_dir: Path, records: list[dict[str, Any]], *, meta: dict[str, Any]) -> dict[str, Any]:
+    """Append deduplicated records into per-category JSONL files and refresh ``manifest.json``."""
+    dataset_dir.mkdir(parents=True, exist_ok=True)
+    existing_ids = _load_existing_case_ids(dataset_dir)
+    added_by_cat: dict[str, int] = {cat: 0 for cat in CATEGORIES}
+    total_added = 0
+
+    for rec in records:
+        cat = str(rec.get("category") or "").strip()
+        if cat not in CATEGORIES:
+            cat = "misunderstood_or_derailed"
+            rec["category"] = cat
+            rec["category_zh"] = CATEGORIES[cat]
+        cid = str(rec.get("case_id") or "").strip()
+        if not cid or cid in existing_ids:
+            continue
+        existing_ids.add(cid)
+        fp = dataset_dir / f"{cat}.jsonl"
+        with fp.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        os.chmod(fp, 0o600)
+        added_by_cat[cat] += 1
+        total_added += 1
+
+    # Recompute exact totals across all category files for manifest.json
+    counts_by_cat: dict[str, int] = {}
+    total_cases = 0
+    for cat in CATEGORIES:
+        fp = dataset_dir / f"{cat}.jsonl"
+        cnt = sum(1 for ln in fp.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()) if fp.is_file() else 0
+        counts_by_cat[cat] = cnt
+        total_cases += cnt
+
+    manifest = {
+        "schema_version": SCHEMA_VERSION,
+        "format": "per-category-jsonl",
+        "updated_at": datetime.now().isoformat(timespec="seconds"),
+        "categories": CATEGORIES,
+        "total_cases": total_cases,
+        "counts_by_category": counts_by_cat,
+        "last_run": {**meta, "added_total": total_added, "added_by_category": added_by_cat},
+    }
+    manifest_path = dataset_dir / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.chmod(manifest_path, 0o600)
+    return manifest
+
+
+async def run_collect(*, days: int, groups: list[int], archive_root: Path, dataset_dir: Path, concurrency: int = 3) -> dict[str, Any]:
+    window_lookup: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    batches: list[tuple[int, str]] = []
+    total_windows = 0
 
     for gid in groups:
         rows: list[dict[str, Any]] = []
@@ -347,22 +395,23 @@ async def run_digest(*, days: int, groups: list[int], archive_root: Path, out_di
                 except Exception:
                     continue
         windows = extract_bot_windows(rows)
-        window_counts[gid] = len(windows)
-        # Pack up to 6 windows per screening prompt
+        total_windows += len(windows)
+        for idx, win in enumerate(windows, 1):
+            window_lookup[(gid, idx)] = win
         for b_idx in range(0, len(windows), 6):
             chunk = windows[b_idx : b_idx + 6]
             formatted = "\n\n".join(format_window(b_idx + i + 1, w) for i, w in enumerate(chunk))
-            batches.append((gid, b_idx // 6, formatted))
+            batches.append((gid, formatted))
 
     sem = asyncio.Semaphore(max(1, concurrency))
     screen_models: set[str] = set()
-    raw_candidates: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
 
     async def _screen(gid: int, text: str) -> list[dict[str, Any]]:
         async with sem:
             parsed, model = await call_llm_json(
                 system_prompt=SCREEN_SYSTEM_PROMPT,
-                user_prompt=f"群号 {gid} 近期机器人互动记录如下，请筛选真正存在问题的案例：\n\n{text}",
+                user_prompt=f"群号 {gid} 近期机器人互动窗口如下，请严格筛选值得收录进评测数据集的问题案例：\n\n{text}",
                 prefer_smart=False,
                 timeout=60.0,
                 max_tokens=1800,
@@ -371,65 +420,144 @@ async def run_digest(*, days: int, groups: list[int], archive_root: Path, out_di
                 screen_models.add(model)
             found: list[dict[str, Any]] = []
             for item in parsed.get("cases") or []:
-                if isinstance(item, dict) and item.get("title"):
-                    item["group_id"] = gid
-                    found.append(item)
+                if not isinstance(item, dict) or not item.get("title"):
+                    continue
+                try:
+                    wid = int(item.get("window_id") or 0)
+                except (TypeError, ValueError):
+                    wid = 0
+                raw_win = window_lookup.get((gid, wid))
+                if not raw_win:
+                    continue
+                in_ctx, bot_resp, post_react, bot_time = split_window_for_dataset(raw_win)
+                if not bot_resp:
+                    continue
+                found.append({
+                    "group_id": gid,
+                    "window_id": wid,
+                    "time": bot_time,
+                    "category": str(item.get("category") or "misunderstood_or_derailed").strip(),
+                    "severity": str(item.get("severity") or "medium").strip().lower(),
+                    "title": str(item.get("title") or "").strip()[:60],
+                    "diagnosis": str(item.get("diagnosis") or "").strip()[:240],
+                    "expected_behavior": str(item.get("expected_behavior") or "").strip()[:240],
+                    "input_context": in_ctx,
+                    "bot_response": bot_resp,
+                    "post_reactions": post_react,
+                })
             return found
 
     if batches:
-        results = await asyncio.gather(*[_screen(gid, txt) for gid, _, txt in batches])
+        results = await asyncio.gather(*[_screen(gid, txt) for gid, txt in batches])
         for chunk_cases in results:
-            raw_candidates.extend(chunk_cases)
+            candidates.extend(chunk_cases)
 
-    synth_model = ""
-    if raw_candidates:
-        synth_payload = json.dumps(raw_candidates[:40], ensure_ascii=False)
-        synthesis, synth_model = await call_llm_json(
-            system_prompt=SYNTHESIS_SYSTEM_PROMPT,
-            user_prompt=f"以下是近 {days} 天各群初筛出的 {len(raw_candidates)} 条候选案例，请去重归并并输出最终报告 JSON：\n\n{synth_payload}",
+    curated_records: list[dict[str, Any]] = []
+    curate_model = ""
+    now_str = datetime.now().isoformat(timespec="seconds")
+
+    if candidates:
+        compact = [
+            {
+                "candidate_idx": idx,
+                "group_id": c["group_id"],
+                "time": c["time"],
+                "category": c["category"],
+                "severity": c["severity"],
+                "title": c["title"],
+                "input_tail": [f"{t['speaker']}: {t['text'][:120]}" for t in c["input_context"][-4:]],
+                "bot_response": c["bot_response"][:240],
+                "post_reactions": [f"{t['speaker']}: {t['text'][:120]}" for t in c["post_reactions"][:4]],
+                "diagnosis": c["diagnosis"],
+                "expected_behavior": c["expected_behavior"],
+            }
+            for idx, c in enumerate(candidates[:40])
+        ]
+        curated, curate_model = await call_llm_json(
+            system_prompt=CURATE_SYSTEM_PROMPT,
+            user_prompt=f"以下是近 {days} 天初筛出的 {len(compact)} 条候选问题案例，请终审去重并输出 accepted 列表 JSON：\n\n"
+            + json.dumps(compact, ensure_ascii=False),
             prefer_smart=True,
             timeout=90.0,
             max_tokens=2800,
         )
-        if not synthesis:
-            synthesis = {"overview": f"共初筛出 {len(raw_candidates)} 条候选问题（复盘模型未返回，保留初筛结果）。", "cases": raw_candidates[:12]}
-    else:
-        synthesis = {"overview": f"近 {days} 天共扫描 {sum(window_counts.values())} 段机器人互动窗口，未检出明显异常问题案例。", "cases": []}
+        accepted = curated.get("accepted") if isinstance(curated.get("accepted"), list) else []
+        if not accepted:
+            # Fallback to screened candidates if curation model returned empty
+            accepted = [
+                {
+                    "candidate_idx": i,
+                    "category": c["category"],
+                    "severity": c["severity"],
+                    "title": c["title"],
+                    "diagnosis": c["diagnosis"],
+                    "expected_behavior": c["expected_behavior"],
+                    "suggested_modules": [],
+                }
+                for i, c in enumerate(candidates[:15])
+            ]
+        for acc in accepted:
+            if not isinstance(acc, dict):
+                continue
+            try:
+                c_idx = int(acc.get("candidate_idx"))
+            except (TypeError, ValueError):
+                continue
+            if not 0 <= c_idx < len(candidates):
+                continue
+            base = candidates[c_idx]
+            cat = str(acc.get("category") or base["category"]).strip()
+            if cat not in CATEGORIES:
+                cat = "misunderstood_or_derailed"
+            sev = str(acc.get("severity") or base["severity"]).strip().lower()
+            if sev not in {"high", "medium", "low"}:
+                sev = "medium"
+            mods = [str(m).strip() for m in (acc.get("suggested_modules") or []) if str(m).strip()][:5]
+            curated_records.append({
+                "case_id": make_case_id(base["group_id"], base["time"], base["bot_response"]),
+                "collected_at": now_str,
+                "group_id": base["group_id"],
+                "time": base["time"],
+                "category": cat,
+                "category_zh": CATEGORIES[cat],
+                "severity": sev,
+                "title": str(acc.get("title") or base["title"]).strip()[:60],
+                "input_context": base["input_context"],
+                "bot_response": base["bot_response"],
+                "post_reactions": base["post_reactions"],
+                "diagnosis": str(acc.get("diagnosis") or base["diagnosis"]).strip()[:320],
+                "expected_behavior": str(acc.get("expected_behavior") or base["expected_behavior"]).strip()[:320],
+                "suggested_modules": mods,
+                "status": "open",
+                "source_model": curate_model or (sorted(screen_models)[0] if screen_models else ""),
+            })
 
-    now_str = datetime.now().isoformat(timespec="seconds")
-    md = render_markdown_report(
-        generated_at=now_str,
-        days=days,
-        groups=groups,
-        window_counts=window_counts,
-        synthesis=synthesis,
-        synth_model=synth_model,
-        screen_models=screen_models,
+    manifest = write_dataset_records(
+        dataset_dir,
+        curated_records,
+        meta={
+            "days": days,
+            "groups_scanned": len(groups),
+            "windows_scanned": total_windows,
+            "candidates_screened": len(candidates),
+            "screen_models": sorted(screen_models),
+            "curate_model": curate_model,
+        },
     )
-
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_file = out_dir / f"{now_str[:10]}.md"
-    out_file.write_text(md, encoding="utf-8")
-    os.chmod(out_file, 0o600)
-    latest = out_dir / "latest.md"
-    if latest.is_symlink() or latest.exists():
-        latest.unlink()
-    latest.symlink_to(out_file.name)
-
     print(
-        f"case_digest_done groups={len(groups)} windows={sum(window_counts.values())} "
-        f"candidates={len(raw_candidates)} final_cases={len(synthesis.get('cases') or [])} "
-        f"out={out_file}",
+        f"case_dataset_done groups={len(groups)} windows={total_windows} "
+        f"candidates={len(candidates)} added={manifest['last_run']['added_total']} "
+        f"total={manifest['total_cases']} dir={dataset_dir}",
         flush=True,
     )
-    return out_file
+    return manifest
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Collect typical EstiBot group-chat problem cases.")
+    parser = argparse.ArgumentParser(description="Collect categorized EstiBot problem-case dataset (JSONL).")
     parser.add_argument("--days", type=int, default=2, help="Number of recent days to scan (default: 2)")
     parser.add_argument("--groups", type=str, default="", help="Optional comma-separated group IDs")
-    parser.add_argument("--out-dir", type=str, default=str(REPO_ROOT / "reports" / "case-digest"))
+    parser.add_argument("--out-dir", type=str, default=str(REPO_ROOT / "reports" / "case-dataset"))
     args = parser.parse_args()
 
     load_dotenv_file(REPO_ROOT / ".env")
@@ -440,14 +568,14 @@ def main() -> int:
         groups = discover_active_groups(REPO_ROOT)
 
     if not groups:
-        print("case_digest_skipped reason=no_groups", flush=True)
+        print("case_dataset_skipped reason=no_groups", flush=True)
         return 0
 
-    asyncio.run(run_digest(
+    asyncio.run(run_collect(
         days=max(1, args.days),
         groups=groups,
         archive_root=archive_root,
-        out_dir=Path(args.out_dir),
+        dataset_dir=Path(args.out_dir),
     ))
     return 0
 
