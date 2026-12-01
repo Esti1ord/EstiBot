@@ -230,7 +230,7 @@ def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
 
     rt = SimpleNamespace(
         GROUP_CONFIG_DIR=tmp_path / "groups",
-        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root_dir=tmp_path / "archives"),
+        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root=tmp_path / "archives"),
         recent_messages_for_group=lambda gid: [],
         context_store=SimpleNamespace(is_pending_bot_context_item=lambda x: False),
         primary_text_http_config_for_group=lambda gid: {"base_url": "http://mock", "api_key_env": "K", "model": "fast-model"},
@@ -381,7 +381,7 @@ def test_backfill_history_nested_archives_and_style_profile(tmp_path: Path):
 
     rt = SimpleNamespace(
         GROUP_CONFIG_DIR=tmp_path / "groups",
-        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root_dir=tmp_path / "archives"),
+        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root=tmp_path / "archives"),
         recent_messages_for_group=lambda gid: [],
         context_store=SimpleNamespace(is_pending_bot_context_item=lambda x: False),
         primary_text_http_config_for_group=lambda gid: {"base_url": "http://mock", "api_key_env": "K", "model": "fast-model"},

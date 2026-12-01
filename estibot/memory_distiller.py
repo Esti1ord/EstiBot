@@ -105,7 +105,8 @@ def _list_daily_archive_files(rt: Any, group_id: int) -> list[Path]:
     Supports both flat ``YYYY-MM-DD.jsonl`` and nested ``YYYY-MM/YYYY-MM-DD.jsonl``.
     """
     try:
-        arch_root = Path(getattr(rt.CHAT_ARCHIVE_CONFIG, "root_dir", Path("logs/chat_archives")))
+        cfg = getattr(rt, "CHAT_ARCHIVE_CONFIG", None)
+        arch_root = Path(getattr(cfg, "root", None) or getattr(cfg, "root_dir", None) or Path("logs/chat_archives"))
         group_arch = arch_root / str(group_id)
         if not group_arch.is_dir():
             return []
@@ -149,7 +150,7 @@ def _format_archive_rows(
         txt = str(r.get("text") or r.get("content") or "").strip()
         if not txt or txt == "（非文本消息）":
             continue
-        is_bot = bool(r.get("is_bot") or r.get("self"))
+        is_bot = bool(r.get("is_bot") or r.get("self") or r.get("direction") == "outbound")
         if skip_bot and is_bot:
             continue
         raw_ts = r.get("ts") or r.get("timestamp") or ""
@@ -545,7 +546,7 @@ def _sample_style_transcript(rt: Any, group_id: int, *, max_days: int = 16, per_
         rows = _read_jsonl_rows(fp)
         human_rows = [
             r for r in rows
-            if not bool(r.get("is_bot") or r.get("self"))
+            if not bool(r.get("is_bot") or r.get("self") or r.get("direction") == "outbound")
             and str(r.get("text") or r.get("content") or "").strip() not in {"", "（非文本消息）"}
         ]
         if len(human_rows) < 4:
