@@ -710,6 +710,14 @@ def group_notes_for_prompt(rt: Any, group_id: int | None, *, user_text: str = ""
         return ""
     parts: list[str] = []
     try:
+        global_kb = rt.Path(rt.GROUP_CONFIG_DIR) / "global_knowledge.md"
+        if global_kb.is_file():
+            kb_text = global_kb.read_text(encoding="utf-8", errors="replace").strip()[:600]
+            if kb_text:
+                parts.append(f"【全局预设知识】\n{kb_text}")
+    except Exception:
+        pass
+    try:
         notes = rt.admin_memory.render_group_notes_for_prompt(
             group_id,
             group_config_dir=rt.GROUP_CONFIG_DIR,
