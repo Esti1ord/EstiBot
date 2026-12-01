@@ -1,0 +1,11 @@
+[Unit]
+Description=Run EstiBot group-chat problem case digest every 2 days at 05:00
+
+[Timer]
+OnCalendar=*-*-1/2 05:00:00
+RandomizedDelaySec=10min
+Persistent=true
+Unit=estibot-case-digest.service
+
+[Install]
+WantedBy=timers.target
