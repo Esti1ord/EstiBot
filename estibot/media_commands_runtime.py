@@ -248,8 +248,24 @@ async def prepare_draw_prompt(rt: Any, job: draw_command.Request, content: str) 
                                                       fetch=rt.quote_fetcher_for_group(job.group_id), timeout=1)
         items = list(rt.recent_messages_for_group(job.group_id))[-20:]
         def snapshot():
+            graph_text = ""
+            if hasattr(rt, "memory_graph") and hasattr(rt, "GROUP_CONFIG_DIR"):
+                try:
+                    recent_texts = [str(it.get("text") or "") for it in items[-6:] if isinstance(it, dict)]
+                    mentioned_qqs = rt.onebot.mentioned_account_ids(job.event.get("message"))
+                    store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, job.group_id)
+                    graph_text = store.render_prompt_context(
+                        content or "",
+                        sender_qq=job.event.get("user_id") or "",
+                        mentioned_qqs=mentioned_qqs,
+                        recent_texts=recent_texts,
+                        max_chars=1200,
+                    )
+                except Exception:
+                    graph_text = ""
             return rt.draw_context.render(job.event, items, rt.account_roster_for_event(job.event),
-                quote=status == "resolved", current_time=rt.datetime.now(rt.ZoneInfo("Asia/Shanghai")).isoformat())
+                quote=status == "resolved", current_time=rt.datetime.now(rt.ZoneInfo("Asia/Shanghai")).isoformat(),
+                memory_graph_text=graph_text)
         work = rt.DRAW_FLIGHT.for_group(job.group_id).context_work
         context = await work.run("draw", snapshot, timeout=max(.001, deadline - rt.time.monotonic()))
         if not rt.draw_request_available(job):
@@ -259,6 +275,12 @@ async def prepare_draw_prompt(rt: Any, job: draw_command.Request, content: str) 
             if not rt.draw_request_available(job):
                 raise rt.image_generation.GenerationError("source_changed")
             def read():
+                if name == "recall_memory" and hasattr(rt, "memory_graph"):
+                    store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, job.group_id)
+                    recalled = store.hybrid_recall(str(args.get("query") or ""), limit=6)
+                    if not recalled.get("entities") and not recalled.get("episodes"):
+                        return "本群长期记忆图谱中暂未检索到相关人物、黑话或情景记录。"
+                    return rt.json.dumps(recalled, ensure_ascii=False)
                 owner = rt.build_memory_tools_for_group(job.group_id)
                 return owner.execute({**args, "action": name})
             try:

@@ -205,3 +205,20 @@ def test_provider_parallel_calls_execute_only_first_and_report_skips(monkeypatch
     monkeypatch.setattr(client, '_post', post)
     assert asyncio.run(client.refine('画我俩', context='context', execute=execute)) == '两位卡通角色在书店看书'
     assert read == ['search_history'] and len(calls) == 2
+
+
+def test_draw_context_includes_group_memory_and_recall_memory_tool():
+    event = {'message_type': 'group', 'group_id': 1, 'user_id': 10, 'message_id': 9,
+             'sender': {'card': '阿明'}, 'message': [{'type': 'text', 'data': {'text': '/draw 画一下老强开香槟'}}]}
+    accounts = speaker_identity.GroupAccounts(1, '99')
+    raw = draw_context.render(
+        event, [], accounts, quote=False, current_time='2026-12-01',
+        memory_graph_text='【本群长期记忆图谱】\n- [黑话/梗] 开香槟：提前庆祝结果翻车',
+    )
+    data = json.loads(raw)
+    assert 'group_memory' in data
+    assert '开香槟' in data['group_memory']
+    assert 'recall_memory' in draw_context.TOOL_NAMES
+    assert draw_context.valid_arguments('recall_memory', {'query': '老强 开香槟'})
+    assert '保留锚点' in image_generation.EDIT_REFINE_POLICY
+    assert '视觉化转译' in image_generation.REFINE_POLICY
