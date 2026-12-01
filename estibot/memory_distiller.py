@@ -462,14 +462,14 @@ async def run_nightly_review(rt: Any, group_id: int | None = None) -> dict[str, 
                         "id": e["id"], "kind": e["kind"], "name": e["canonical_name"],
                         "status": e["status"], "mentions": e["mentions"],
                         "summary": e["summary"],
-                        "aliases": [a["alias"] for a in e["aliases"][:12]],
-                        "claims": [{"id": c["id"], "p": c["predicate"], "t": c["text"], "status": c["status"]} for c in e["claims"][:8]],
+                        "aliases": [a["alias"] for a in e["aliases"][:10]],
+                        "claims": [{"id": c["id"], "p": c["predicate"], "t": c["text"], "status": c["status"]} for c in e["claims"][:6]],
                     }
-                    for e in graph["entities"][:60]
+                    for e in graph["entities"][:50]
                 ],
                 "recent_episodes": [
                     {"date": ep["ts_start"][:16], "title": ep["title"], "summary": ep["summary"]}
-                    for ep in graph["episodes"][:15]
+                    for ep in graph["episodes"][:12]
                 ],
             }
             user_prompt = "以下是本群当前积累的长期记忆图谱与近期情景，请深度复盘整理并输出 JSON：\n\n" + json.dumps(compact_payload, ensure_ascii=False)
@@ -478,8 +478,8 @@ async def run_nightly_review(rt: Any, group_id: int | None = None) -> dict[str, 
                 system_prompt=_NIGHTLY_SYSTEM_PROMPT,
                 user_prompt=user_prompt,
                 prefer_smart=True,
-                timeout=90.0,
-                max_tokens=2400,
+                timeout=110.0,
+                max_tokens=4096,
             )
             if not parsed:
                 results.append({"group_id": gid, "ok": False, "error": "nightly_model_empty"})
