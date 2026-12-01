@@ -807,17 +807,18 @@ function renderGroupBanner(){
 function renderOverview(){
   const s=latestState;if(!s)return;
   const groups=s.groups||[];
-  const qqOn=Boolean(s.onebot?.online||s.onebot?.connected);
+  const conn=s.connection||{};
+  const qqOn=Boolean(conn.online||conn.connected);
   $('brand-dot').className=`brand-dot${qqOn?'':' err'}`;
   $('ov-qq-tag').textContent=`QQ 连接：${qqOn?'在线':'离线'}`;
   $('ov-qq-tag').className=`tag ${qqOn?'ok':'err'}`;
-  const tgOn=Boolean(s.telegram?.connected||s.telegram?.running);
-  $('ov-tg-tag').textContent=`Telegram：${s.telegram?.enabled?(tgOn?'已连接':'未连接'):'未启用'}`;
-  $('ov-tg-tag').className=`tag ${tgOn?'ok':''}`;
-  $('ov-uptime-tag').textContent=`运行 ${fmtDur(s.uptime_seconds)}`;
+  const hb=conn.heartbeat_age_seconds!=null?`心跳 ${Math.round(conn.heartbeat_age_seconds)}s 前`:'OneBot v11';
+  $('ov-tg-tag').textContent=`运行状态：${s.runtime?.status==='running'?'正常':'异常'}`;
+  $('ov-tg-tag').className=`tag ${s.runtime?.status==='running'?'ok':'warn'}`;
+  $('ov-uptime-tag').textContent=`运行 ${fmtDur(s.runtime?.uptime_seconds)}`;
   $('kpi-qq').textContent=qqOn?'在线':'离线';
-  $('kpi-qq-sub').textContent=s.onebot?.mode||'OneBot v11';
-  $('kpi-replies').textContent=fmt(s.counters?.replies_sent||s.counters?.direct_replies||0);
+  $('kpi-qq-sub').textContent=hb;
+  $('kpi-replies').textContent=fmt(s.runtime?.counters?.direct_replies_sent||0);
   $('kpi-groups').textContent=fmt(groups.length);
   const totalPending=groups.reduce((a,g)=>a+Number(g.pending_review_count||0),0);
   $('kpi-pending').textContent=fmt(totalPending);
@@ -834,7 +835,7 @@ function renderOverview(){
     meta.append(
       el('span',g.model?.model||'默认模型','tag accent'),
       el('span',`主动发言:${g.features?.proactive?'开':'关'}`,`tag ${g.features?.proactive?'ok':''}`),
-      el('span',`上下文 ${fmt(g.context_messages||0)}`,'small')
+      el('span',`上下文 ${fmt(g.context?.recent_message_count||0)}`,'small')
     );
     card.append(head,el('span',`群号 ${g.group_id}`,'small mono'),meta);
     card.addEventListener('click',()=>selectGroup(g.group_id,pcnt?'review':'memory'));
@@ -853,7 +854,7 @@ function renderOverview(){
       el('td',fullGroupName(g)),
       el('td',String(g.group_id),'num mono'),
       el('td',g.model?.model||'默认'),
-      el('td',fmt(g.context_messages||0),'num'),
+      el('td',fmt(g.context?.recent_message_count||0),'num'),
       el('td',String(pcnt),'num'),
       tdAct
     );
@@ -922,33 +923,49 @@ async function loadAvailability(){
   latestAvailability=d;
   renderAvailability(d);
 }
+function fmtTs(v){
+  if(v==null)return '进行中';
+  if(typeof v==='number'&&v>1e9)return new Date(v*1000).toLocaleString('zh-CN',{hour12:false});
+  return String(v).slice(0,19);
+}
 function renderAvailability(d){
-  const ratio=d?.summary?.online_ratio;
+  const ratio=d?.online_ratio;
   const pct=ratio!=null?`${(Number(ratio)*100).toFixed(1)}%`:'—';
   $('ov-avail-pct').textContent=pct;
   const c=2*Math.PI*48;
   $('hero-ring').style.strokeDashoffset=(c*(1-Math.max(0,Math.min(1,Number(ratio||0))))).toFixed(2);
-  const slices=d?.slices||[];
+
+  // Build 48-slice heatmap from window_start..window_end & intervals
   const hm=$('ov-heatmap');clear(hm);
-  const pad=Math.max(0,48-slices.length);
-  for(let i=0;i<pad;i++)hm.appendChild(el('div',undefined,'hm-cell'));
-  slices.slice(-48).forEach(sl=>{
-    const st=sl.online_ratio>=0.98?'ok':sl.online_ratio>=0.5?'warn':'err';
-    const cell=el('div',undefined,`hm-cell ${st}`);
-    cell.title=`${sl.label||''} ${(Number(sl.online_ratio||0)*100).toFixed(0)}%`;
+  const wStart=Number(d?.window_start||0),wEnd=Number(d?.window_end||Date.now()/1000);
+  const ivs=d?.intervals||[];
+  const span=Math.max(1,wEnd-wStart),step=span/48;
+  for(let i=0;i<48;i++){
+    const a=wStart+i*step,b=a+step;
+    let onSec=0,offSec=0;
+    ivs.forEach(iv=>{
+      const s=Number(iv.start||0),e=iv.end!=null?Number(iv.end):wEnd;
+      const ov=Math.max(0,Math.min(b,e)-Math.max(a,s));
+      if(ov>0){if(iv.state==='online')onSec+=ov;else offSec+=ov;}
+    });
+    const cov=onSec+offSec;
+    const cls=!cov?'hm-cell':(offSec===0?'hm-cell ok':onSec>offSec?'hm-cell warn':'hm-cell err');
+    const cell=el('div',undefined,cls);
+    cell.title=`${fmtTs(a)} · ${cov?`${Math.round((onSec/cov)*100)}% 在线`:'无记录'}`;
     hm.appendChild(cell);
-  });
+  }
   $('ov-hm-meta').textContent=`在线率 ${pct}`;
 
   const filt=$('availability-filter').value;
-  const rows=(d?.intervals||[]).filter(r=>filt==='all'||!r.online);
+  const rows=ivs.filter(r=>filt==='all'||r.state!=='online');
   const tb=$('availability-rows');clear(tb);
   if(!rows.length){const tr=document.createElement('tr');const td=el('td','当前筛选条件下暂无区间记录','small');td.colSpan=5;tr.appendChild(td);tb.appendChild(tr);return;}
   rows.slice(0,40).forEach(r=>{
     const tr=document.createElement('tr');
-    const st=el('span',r.online?'在线':'掉线',`tag ${r.online?'ok':'err'}`);
+    const isOn=r.state==='online';
+    const st=el('span',isOn?'在线':'掉线',`tag ${isOn?'ok':'err'}`);
     const td0=document.createElement('td');td0.appendChild(st);
-    tr.append(td0,el('td',String(r.start||'').slice(0,19),'mono'),el('td',String(r.end||'进行中').slice(0,19),'mono'),el('td',fmtDur(r.duration_seconds),'num'),el('td',r.reason||'—','small'));
+    tr.append(td0,el('td',fmtTs(r.start),'mono'),el('td',fmtTs(r.end),'mono'),el('td',fmtDur(r.duration_seconds),'num'),el('td',r.reason||'—','small'));
     tb.appendChild(tr);
   });
 }
@@ -957,22 +974,21 @@ async function loadUsage(){
   lastUsageRefresh=Date.now();
   const hours=$('usage-hours').value||'24';
   const d=await getJson(`/admin/model-usage?hours=${hours}`);
-  const tot=d?.totals||{};
   const kpis=$('usage-kpis');clear(kpis);
-  const hitRate=tot.prompt_tokens?`${((Number(tot.cached_input_tokens||0)/Number(tot.prompt_tokens))*100).toFixed(1)}%`:'—';
+  const hitRate=d?.cache_hit_ratio!=null?`${(Number(d.cache_hit_ratio)*100).toFixed(1)}%`:'—';
   [
-    ['总请求数',fmt(tot.requests||0)],
-    ['总输入 Token',fmt(tot.prompt_tokens||0)],
-    ['总输出 Token',fmt(tot.completion_tokens||0)],
+    ['总请求数',fmt(d?.calls||0)],
+    ['总输入 Token',fmt(d?.prompt_tokens||0)],
+    ['总输出 Token',fmt(d?.completion_tokens||0)],
     ['缓存命中率',hitRate],
   ].forEach(([k,v])=>{const b=el('div',undefined,'kpi');b.append(el('span',k),el('strong',v));kpis.appendChild(b);});
   const tb=$('usage-rows');clear(tb);
-  const models=d?.by_model||[];
-  if(!models.length){const tr=document.createElement('tr');const td=el('td','该时段暂无调用记录','small');td.colSpan=6;tr.appendChild(td);tb.appendChild(tr);return;}
-  models.forEach(m=>{
+  const byPurpose=d?.by_purpose&&typeof d.by_purpose==='object'?Object.entries(d.by_purpose):[];
+  if(!byPurpose.length){const tr=document.createElement('tr');const td=el('td','该时段暂无调用记录','small');td.colSpan=6;tr.appendChild(td);tb.appendChild(tr);return;}
+  byPurpose.forEach(([name,m])=>{
     const tr=document.createElement('tr');
     const cache=m.prompt_tokens?`${((Number(m.cached_input_tokens||0)/Number(m.prompt_tokens))*100).toFixed(0)}%`:'—';
-    tr.append(el('td',m.model||'—','mono'),el('td',fmt(m.requests),'num'),el('td',fmt(m.prompt_tokens),'num'),el('td',fmt(m.completion_tokens),'num'),el('td',cache,'num'),el('td',m.avg_duration_ms?`${Math.round(m.avg_duration_ms)}ms`:'—','num'));
+    tr.append(el('td',name,'mono'),el('td',fmt(m.calls),'num'),el('td',fmt(m.prompt_tokens),'num'),el('td',fmt(m.completion_tokens),'num'),el('td',cache,'num'),el('td',fmt(m.failed_calls||0)+' 失败','num'));
     tb.appendChild(tr);
   });
 }
@@ -1256,9 +1272,14 @@ $('api-probe-btn').addEventListener('click',async()=>{
     const q=selectedGroupId?`?group_id=${selectedGroupId}`:'';
     const d=await getJson(`/admin/api-status${q}`);
     const host=$('api-rows');clear(host);
-    (d.checks||[]).forEach(c=>{
+    const routes=d.routes||[];
+    if(!routes.length){empty(host,'暂无模型通道记录');}
+    else routes.forEach(c=>{
       const b=el('div',undefined,'kpi');
-      b.append(el('span',c.label||c.name),el('strong',c.ok?'正常':'异常'),el('small',c.latency_ms!=null?`${Math.round(c.latency_ms)}ms`:(c.detail||'')));
+      const ok=c.status==='available'||c.ready;
+      const sr=c.success_rate!=null?`成功率 ${(Number(c.success_rate)*100).toFixed(0)}%`:'待观测';
+      const lat=c.average_duration_ms!=null?` · ${Math.round(c.average_duration_ms)}ms`:'';
+      b.append(el('span',`${c.label||c.role} (${c.model||'—'})`),el('strong',ok?'正常':(c.status||'异常')),el('small',`${sr}${lat}`));
       host.appendChild(b);
     });
   }catch(err){showToast(`检测失败：${err.message}`,true);}
