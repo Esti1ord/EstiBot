@@ -519,13 +519,13 @@ def reply_opportunity_active(rt: Any, event, intent):
     gid = rt.group_id_from_event(event)
     return bool(intent.get("_atmosphere_entry")
                 and rt.ATMOSPHERE_SETTINGS.enabled and rt.ATMOSPHERE_SETTINGS.send_enabled
-                and rt.group_feature_enabled(gid, "proactive")
+                and rt.admin_routes.group_feature_enabled(rt, gid, "proactive")
                 and rt.conversation_controller_active(event))
 
 def atmosphere_dispatch(rt: Any, group_id, event, trigger):
     """Admit one source to the existing reply worker, never send from observation."""
     if (not rt.ATMOSPHERE_SETTINGS.enabled or not rt.ATMOSPHERE_SETTINGS.send_enabled
-            or not rt.group_feature_enabled(group_id, "proactive")
+            or not rt.admin_routes.group_feature_enabled(rt, group_id, "proactive")
             or rt.group_id_from_event(event) != group_id or not rt.is_allowed_group(event)
             or event.get("_reply_trace_epoch") != rt._reply_trace_epochs.get(group_id, 0)):
         return {"ok": True, "ignored": "atmosphere_source_changed"}
@@ -559,7 +559,7 @@ def atmosphere_runtime(rt: Any):
             rt.ATMOSPHERE_SETTINGS.model_config(rt.PRIMARY_MODEL_BASE_URL, rt.PRIMARY_MODEL_API_KEY_ENV),
             snapshot=rt.atmosphere_snapshot,
             available=lambda group, lease: (rt.ATMOSPHERE_SETTINGS.enabled and rt.group_access_enabled(group)
-                                            and rt.group_feature_enabled(group, "proactive")
+                                            and rt.admin_routes.group_feature_enabled(rt, group, "proactive")
                                             and rt.atmosphere_lease(group) == lease),
             busy=lambda group: bool(rt._direct_reply_inflight_groups.get(group) or rt.reply_queue_size(group)),
             record=lambda event, data: rt.trace_reply_event(event, "atmosphere_observation", **data),
