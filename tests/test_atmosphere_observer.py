@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import atmosphere_observer as ao, model_usage, native_chat, speaker_identity, transcript_prompt
+from estibot import atmosphere_observer as ao, model_usage, native_chat, speaker_identity, transcript_prompt
 
 
 def turn(urge=80, point="接一句。", anchor="message:1", note="两人在交流。"):
@@ -233,7 +233,7 @@ def test_observer_reuses_answer_source_identity_and_platform_notes():
     assert other[0]['author'] != observed[0]['author']
     assert items[0]['quote_preview']['author'] == '3'
     policy = ao.messages('群角色', observed, '')[0]['content']
-    from qq_hermes_bridge.answer_policy import SOURCE_POLICY, CONVERSATION_POLICY
+    from estibot.answer_policy import SOURCE_POLICY, CONVERSATION_POLICY
     assert SOURCE_POLICY in policy and SOURCE_POLICY in CONVERSATION_POLICY
     assert '只输出给群友的正文' not in policy  # The observer still produces JSON only.
 

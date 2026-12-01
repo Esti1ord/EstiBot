@@ -5,8 +5,8 @@ from datetime import datetime
 import httpx
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, model_client, native_chat
-from qq_hermes_bridge.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn
+from estibot import answer_agent, answer_tools, model_client, native_chat
+from estibot.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn
 
 
 def turn(text='', calls=(), *, tokens=50, truncated=False):

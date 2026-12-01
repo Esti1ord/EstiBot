@@ -1,4 +1,4 @@
-from qq_hermes_bridge import reply_queue
+from estibot import reply_queue
 
 
 def test_direct_queue_capacity_is_group_scoped():

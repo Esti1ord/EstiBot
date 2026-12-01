@@ -16,8 +16,8 @@ os.environ.setdefault("XDG_CACHE_HOME", str(ROOT / ".runtime/cache"))
 
 def main(long_sample=False):
     import torch
-    from qq_hermes_bridge.voice_service import load_engine
-    from qq_hermes_bridge.voice_output import validate_wav
+    from estibot.voice_service import load_engine
+    from estibot.voice_output import validate_wav
 
     if not torch.cuda.is_available():
         print(json.dumps({"status": "cuda_unavailable", "torch": torch.__version__}))

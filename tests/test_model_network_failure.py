@@ -8,7 +8,7 @@ import ssl
 import httpx
 import pytest
 
-from qq_hermes_bridge import model_client, model_usage, native_chat, openai_compat, reply_processing
+from estibot import model_client, model_usage, native_chat, openai_compat, reply_processing
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_fallback_timeout_policy import configured

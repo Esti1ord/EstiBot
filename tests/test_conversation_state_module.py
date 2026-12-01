@@ -3,7 +3,7 @@ import pickle
 
 import pytest
 
-from qq_hermes_bridge import conversation_state as cs
+from estibot import conversation_state as cs
 
 
 def signals(topic="topic", **kwargs):

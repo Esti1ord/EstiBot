@@ -5,7 +5,7 @@ import json
 import pytest
 import httpx
 
-from qq_hermes_bridge import model_client, native_chat, text_sending
+from estibot import model_client, native_chat, text_sending
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_three_model_fallback import configure, GROUP

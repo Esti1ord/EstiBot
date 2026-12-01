@@ -6,7 +6,7 @@ import time
 import httpx
 import pytest
 
-from qq_hermes_bridge import media, media_fetch, vision
+from estibot import media, media_fetch, vision
 
 
 def make_fetch_result(content=b"image-bytes"):

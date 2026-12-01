@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from qq_hermes_bridge import admin_memory
+from estibot import admin_memory
 
 
 def test_admin_and_model_mutations_preserve_each_other(tmp_path):

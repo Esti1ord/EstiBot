@@ -15,7 +15,7 @@ venv/bin/python scripts/evaluate-glm-chat.py --live --concurrency 2 --output log
 venv/bin/python scripts/evaluate-glm-chat.py --summarize logs/glm-run
 ```
 
-The runner is `qq_hermes_bridge.glm_chat_eval.main(argv=None)`; fixtures live in
+The runner is `estibot.glm_chat_eval.main(argv=None)`; fixtures live in
 `tests/fixtures/glm_chat_cases.json`. Optional `--case`, `--seed`, `--repeats`
 select diagnostic scope. Default repetitions are two, concurrency one.
 

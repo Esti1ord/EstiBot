@@ -2,8 +2,8 @@ import os
 
 import pytest
 
-from qq_hermes_bridge import persona_service
-from qq_hermes_bridge.persona_service import PersonaService
+from estibot import persona_service
+from estibot.persona_service import PersonaService
 
 
 def test_persona_replace_reset_and_private_atomic_file(tmp_path):

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from qq_hermes_bridge import song_cover, voice_output
+from estibot import song_cover, voice_output
 
 
 def test_character_song_prefers_full_length_vinyl_not_preview_or_mashup():

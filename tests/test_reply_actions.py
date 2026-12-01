@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, native_chat, reply_actions, speaker_identity
+from estibot import answer_agent, native_chat, reply_actions, speaker_identity
 from test_answer_agent import turn
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 
@@ -193,7 +193,7 @@ def test_legacy_tool_repair_retains_fixed_delivery_and_tool_evidence():
 
 def test_native_json_mode_keeps_thinking_and_automatic_tool_selection(monkeypatch):
     import httpx
-    from qq_hermes_bridge.model_client import OpenAICompatibleTextConfig
+    from estibot.model_client import OpenAICompatibleTextConfig
     monkeypatch.setenv("ACTION_TEST_KEY", "synthetic")
     seen = []
     def handler(request):

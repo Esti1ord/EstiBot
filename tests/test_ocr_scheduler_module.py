@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from qq_hermes_bridge import ocr_scheduler
+from estibot import ocr_scheduler
 
 
 @pytest.mark.parametrize('stage', ['preprocess', 'provider'])

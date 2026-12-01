@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from qq_hermes_bridge import log_retention
+from estibot import log_retention
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--log-dir", type=Path)

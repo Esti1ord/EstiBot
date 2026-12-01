@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import context_store, persona_prompt, prompt_time, transcript_prompt as tp
+from estibot import context_store, persona_prompt, prompt_time, transcript_prompt as tp
 from test_answer_agent import turn
 from test_dialogue_memory_context_repair import request
 from test_direct_reply_inflight import make_at_event

@@ -3,7 +3,7 @@ import io
 from PIL import Image
 import pytest
 
-from qq_hermes_bridge import daily_report
+from estibot import daily_report
 
 
 @pytest.mark.parametrize('persona,identity', [

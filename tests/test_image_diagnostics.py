@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import image_diagnostics as diag, image_generation as ig, model_usage
+from estibot import image_diagnostics as diag, image_generation as ig, model_usage
 
 
 @pytest.mark.parametrize("status,payload,category,shape,reason", [

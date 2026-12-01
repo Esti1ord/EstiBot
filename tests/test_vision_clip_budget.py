@@ -1,5 +1,5 @@
 import pytest
-from qq_hermes_bridge.vision import clip_result
+from estibot.vision import clip_result
 
 
 @pytest.mark.parametrize('budget', [1, 2, 8, 20])

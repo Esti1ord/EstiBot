@@ -7,7 +7,7 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from qq_hermes_bridge import media, media_fetch, meme_stickers as memes
+from estibot import media, media_fetch, meme_stickers as memes
 from test_action_tools import call
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP

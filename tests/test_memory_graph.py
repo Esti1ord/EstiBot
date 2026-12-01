@@ -9,7 +9,7 @@ import pytest
 from starlette.requests import Request
 
 import bridge
-from qq_hermes_bridge import admin_routes, memory_distiller, memory_graph, native_chat
+from estibot import admin_routes, memory_distiller, memory_graph, native_chat
 
 
 def _make_request(client_host: str = "127.0.0.1") -> Request:

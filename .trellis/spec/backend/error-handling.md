@@ -1260,7 +1260,7 @@ Every derivative delegates decode, resize, and encode behavior to
 
 ```bash
 source scripts/load_env.sh .env
-./venv/bin/python -m qq_hermes_bridge.ocr_payload_benchmark --live
+./venv/bin/python -m estibot.ocr_payload_benchmark --live
 ```
 
 #### 7. Wrong vs Correct
@@ -1817,7 +1817,7 @@ arm produce exactly 36 alternating calls after one engine warmup per arm.
 - The real installed-engine command is run exactly once after that commit:
 
 ~~~bash
-./venv/bin/python -m qq_hermes_bridge.ocr_local_angle_benchmark
+./venv/bin/python -m estibot.ocr_local_angle_benchmark
 ~~~
 
 #### 7. Wrong vs Correct
@@ -1932,7 +1932,7 @@ exactly 36 alternating measured calls after one warmup per arm.
 - Run the installed-engine command exactly once after that commit:
 
 ~~~bash
-./venv/bin/python -m qq_hermes_bridge.ocr_local_det_side_benchmark
+./venv/bin/python -m estibot.ocr_local_det_side_benchmark
 ~~~
 
 #### 7. Wrong vs Correct
@@ -3275,7 +3275,7 @@ ready_for_separate_experiment = result["passed"]
 - Admin routing contains no process, CLI, or model-session controls.
 - Runtime counters use `model_calls` and `model_errors`.
 - Runtime stats use `model_call`; Prometheus exports
-  `qq_hermes_model_call_duration_seconds` (the `qq_hermes_` prefix is the
+  `estibot_model_call_duration_seconds` (the `estibot_` prefix is the
   retained project namespace).
 
 ## Required tests
@@ -3297,7 +3297,7 @@ ready_for_separate_experiment = result["passed"]
 
   ```bash
   GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py
   git diff --check
   ```
 

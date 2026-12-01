@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from qq_hermes_bridge.blocking_work import BoundedWork
+from estibot.blocking_work import BoundedWork
 from test_blocking_work import entered
 from test_conversation_controller_runtime import configure
 from test_conversation_controller import submit

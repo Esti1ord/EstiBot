@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import reply_processing
+from estibot import reply_processing
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 
 

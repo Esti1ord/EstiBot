@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, message_content, native_chat, onebot, reply_resolution, shared_messages
+from estibot import answer_agent, answer_tools, message_content, native_chat, onebot, reply_resolution, shared_messages
 
 
 def seg(kind, **data):

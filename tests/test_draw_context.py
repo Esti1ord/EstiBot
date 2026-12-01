@@ -6,7 +6,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from qq_hermes_bridge import draw_context, draw_command, image_generation, speaker_identity
+from estibot import draw_context, draw_command, image_generation, speaker_identity
 from test_draw_command import configure
 from test_reply_actions import GROUP
 

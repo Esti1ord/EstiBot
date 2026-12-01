@@ -5,8 +5,8 @@ import time
 
 import httpx
 
-from qq_hermes_bridge import context_store, page_fetch, prompt_service, search_config, transcript_prompt
-from qq_hermes_bridge.search import contracts, rendering
+from estibot import context_store, page_fetch, prompt_service, search_config, transcript_prompt
+from estibot.search import contracts, rendering
 from test_dialogue_memory_context_repair import request
 from test_page_fetch_module import public_resolver
 
@@ -107,7 +107,7 @@ def test_visible_direct_truncation_is_honest_and_bounded(monkeypatch):
 
 def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp_path):
     from test_memory_tools import setup_store,add_turn
-    from qq_hermes_bridge import speaker_identity
+    from estibot import speaker_identity
     keyer,archive,owner=setup_store(tmp_path)
     text='原始讨论背景。'*1000+'LATE_HISTORY_RULE：更正后必须先确认运输温度，不能仅凭包装判断。'
     stored=add_turn(keyer,archive,text=text)
@@ -123,7 +123,7 @@ def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp
 
 def test_history_multiple_long_hits_do_not_cut_attribution_or_budget(tmp_path):
     from test_memory_tools import setup_store,add_turn
-    from qq_hermes_bridge import speaker_identity
+    from estibot import speaker_identity
     keyer,archive,owner=setup_store(tmp_path)
     for i in range(8):stored=add_turn(keyer,archive,text='MATCH_PHRASE '+('合成历史说明。'*800)+str(i),mid=i+1,name=f'合成人物{i}')
     result=owner.execute({'action':'search_history','query':'MATCH_PHRASE'})
@@ -135,8 +135,8 @@ def test_history_multiple_long_hits_do_not_cut_attribution_or_budget(tmp_path):
 
 def test_long_model_query_keeps_final_requirements_without_projection():
     from datetime import datetime
-    from qq_hermes_bridge import answer_tools
-    from qq_hermes_bridge.search.contracts import SearchTurn,SearchOutcome,SearchIntent,SearchResponse
+    from estibot import answer_tools
+    from estibot.search.contracts import SearchTurn,SearchOutcome,SearchIntent,SearchResponse
     captured=[]
     class Runtime:
         async def search_tool(self,turn,query,timeout):
@@ -168,8 +168,8 @@ def test_native_entry_does_not_send_two_hundred_character_subject_as_full_questi
 def test_question_and_query_truncation_cannot_hide_credential_label():
     import json
     from datetime import datetime
-    from qq_hermes_bridge import answer_tools
-    from qq_hermes_bridge.search.contracts import SearchTurn
+    from estibot import answer_tools
+    from estibot.search.contracts import SearchTurn
     calls=[]
     class Runtime:
         async def search_tool(self,*args):calls.append(args)

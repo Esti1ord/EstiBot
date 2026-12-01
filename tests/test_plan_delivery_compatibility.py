@@ -4,8 +4,8 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge.conversation_controller import Controller
-from qq_hermes_bridge.conversation_expression import ExpressionContextController
+from estibot.conversation_controller import Controller
+from estibot.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
 from test_conversation_controller_runtime import configure

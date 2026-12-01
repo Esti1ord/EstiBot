@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
-from qq_hermes_bridge import (
+from estibot import (
     media,
     media_fetch,
     vision,

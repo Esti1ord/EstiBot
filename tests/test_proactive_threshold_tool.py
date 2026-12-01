@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import atmosphere_observer as ao
+from estibot import atmosphere_observer as ao
 from test_action_tools import call, executor
 from test_answer_agent import turn
 from test_atmosphere_observer import rows, turn as observation

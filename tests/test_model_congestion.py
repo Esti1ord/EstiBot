@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from qq_hermes_bridge.model_congestion import Gate, congested
+from estibot.model_congestion import Gate, congested
 
 
 def gate():
@@ -83,7 +83,7 @@ def test_only_observed_transient_failures_count(reason,status,expected):
 
 
 def test_configuration_default_off_and_explicit_enable(monkeypatch):
-    from qq_hermes_bridge.model_routing import load_model_routing_config
+    from estibot.model_routing import load_model_routing_config
     monkeypatch.delenv('PRIMARY_CHAT_CONGESTION_ENABLED', raising=False)
     monkeypatch.delenv('PRIMARY_CHAT_CONGESTION_MAX_INFLIGHT', raising=False)
     cfg = load_model_routing_config()

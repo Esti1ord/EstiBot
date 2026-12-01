@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import model_client, native_chat
+from estibot import model_client, native_chat
 
 
 @pytest.mark.parametrize('native', [True, False])
@@ -51,7 +51,7 @@ def test_native_tools_request_serial_execution(monkeypatch):
             'message': {'role': 'assistant', 'content': '', 'tool_calls': [{
                 'id': 'call1', 'type': 'function', 'function': {
                     'name': 'send_text', 'arguments': '{"text":"收到"}'}}]}}]})
-    from qq_hermes_bridge.text_sending import schemas
+    from estibot.text_sending import schemas
     config = model_client.OpenAICompatibleTextConfig('https://example.invalid/v1',
         'GLM-5.3-Flash', 'TEST_GLM_KEY', 2)
     result = asyncio.run(native_chat.complete([{'role': 'user', 'content': '虚构测试'}], schemas(),

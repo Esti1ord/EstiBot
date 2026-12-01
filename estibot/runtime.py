@@ -31,13 +31,13 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
-from qq_hermes_bridge import history_query, memory_tools, history_recovery, telegram_adapter
-from qq_hermes_bridge import model_congestion, meme_stickers
-from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
-from qq_hermes_bridge import voice_output, voice_private_smoke
-from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_exit_state
-from qq_hermes_bridge.reply_output import plain_text_reply
+from estibot import history_query, memory_tools, history_recovery, telegram_adapter
+from estibot import model_congestion, meme_stickers
+from estibot import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
+from estibot import voice_output, voice_private_smoke
+from estibot import answer_agent, answer_tools, chat_arrivals, native_chat, reply_actions, reply_trace, reply_images
+from estibot import turn_understanding, speech_exit_state
+from estibot.reply_output import plain_text_reply
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket
@@ -46,31 +46,31 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import group_file_reader, scheduled_speech
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
-from qq_hermes_bridge import dialogue_frame
-from qq_hermes_bridge import glm_group_reply
-from qq_hermes_bridge import conversation_candidate, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
-from qq_hermes_bridge import image_recovery
-from qq_hermes_bridge import model_usage
-from qq_hermes_bridge import availability
-from qq_hermes_bridge import atmosphere_observer
-from qq_hermes_bridge import blocking_work
-from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
-from qq_hermes_bridge import group_moderation
-from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota
-from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers, group_wordcloud
-from qq_hermes_bridge import text_sending, action_tools
-from qq_hermes_bridge import loop_watchdog
-from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
-from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
-from qq_hermes_bridge import image_memory
-from qq_hermes_bridge.search import contracts as search_v2_contracts
-from qq_hermes_bridge.search import runtime as search_v2_runtime
-from qq_hermes_bridge.search import stack as search_v2_stack
-from qq_hermes_bridge.search import provenance as search_provenance, evidence_capsule
+from estibot import group_file_reader, scheduled_speech
+from estibot import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, text_utils, user_controls, vision
+from estibot import dialogue_frame
+from estibot import glm_group_reply
+from estibot import conversation_candidate, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
+from estibot import image_recovery
+from estibot import model_usage
+from estibot import availability
+from estibot import atmosphere_observer
+from estibot import blocking_work
+from estibot import stat_command, speak_command, voice_group_greeting
+from estibot import group_moderation
+from estibot import draw_command, image_generation, draw_context, draw_quota
+from estibot import fun_commands, daily_report, pjsk_stickers, group_wordcloud
+from estibot import text_sending, action_tools
+from estibot import loop_watchdog
+from estibot.onebot_reverse_ws import ReverseOneBot
+from estibot import speaker_identity, dialogue_focus, response_discipline
+from estibot import image_memory
+from estibot.search import contracts as search_v2_contracts
+from estibot.search import runtime as search_v2_runtime
+from estibot.search import stack as search_v2_stack
+from estibot.search import provenance as search_provenance, evidence_capsule
 
-from qq_hermes_bridge import (
+from estibot import (
     admin_routes,
     context_runtime,
     direct_agent_runtime,
@@ -158,7 +158,7 @@ def load_group_ids() -> set[int]:
 ALLOWED_GROUP_IDS = load_group_ids()
 GROUP_ALLOW_ALL = True  # Legacy environment switch is ignored; IDs are a registry.
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
-BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
+BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "estibot" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
 TELEGRAM_ENABLED = config_utils.parse_bool(os.getenv("TELEGRAM_ENABLED", "false"))
@@ -407,7 +407,7 @@ ATMOSPHERE_SETTINGS = atmosphere_observer.Settings.from_env()
 _atmosphere_observer = None
 RUNTIME_STATS_ENABLED = runtime_stats.enabled_from_env(os.getenv("RUNTIME_STATS_ENABLED", "true"))
 RUNTIME_STATS_FILE = Path(os.getenv("RUNTIME_STATS_FILE", str(LOG_DIR / "runtime_stats.jsonl")))
-RUNTIME_STATS_USER_HASH_SALT = os.getenv("RUNTIME_STATS_USER_HASH_SALT", BOT_QQ or "qq-hermes-local")
+RUNTIME_STATS_USER_HASH_SALT = os.getenv("RUNTIME_STATS_USER_HASH_SALT", BOT_QQ or "EstiBot-local")
 RUNTIME_STATS_SUMMARY_INTERVAL_SECONDS = config_utils.env_float("RUNTIME_STATS_SUMMARY_INTERVAL_SECONDS", 300.0, minimum=1.0)
 PROMETHEUS_ENABLED = config_utils.parse_bool(os.getenv("PROMETHEUS_ENABLED", "true"))
 PROMETHEUS_INCLUDE_GROUP_ID_LABEL = config_utils.parse_bool(os.getenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", "false"))
@@ -3076,7 +3076,7 @@ def require_inbound_auth(req: Request) -> None:
     raise HTTPException(status_code=401, detail="unauthorized")
 
 
-from qq_hermes_bridge.admin_routes import (AdminGroupRegistrationRequest, AdminMemoryAddRequest, AdminMemoryDeleteRequest, AdminMemoryStrengthenRequest, _StrictAdminModel, AdminHistoryRecoveryRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest)
+from estibot.admin_routes import (AdminGroupRegistrationRequest, AdminMemoryAddRequest, AdminMemoryDeleteRequest, AdminMemoryStrengthenRequest, _StrictAdminModel, AdminHistoryRecoveryRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest)
 
 def admin_request_is_allowed(req: Request) -> bool:
     return admin_routes.admin_request_is_allowed(_rt, req)

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import commands, prompt_service, speaker_identity
+from estibot import commands, prompt_service, speaker_identity
 
 
 DIRECT = dict(

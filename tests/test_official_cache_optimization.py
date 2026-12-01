@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_policy, persona_prompt, reply_actions
-from qq_hermes_bridge import transcript_prompt as tp
+from estibot import answer_agent, answer_policy, persona_prompt, reply_actions
+from estibot import transcript_prompt as tp
 from test_answer_agent import turn
 from test_cache_prefix_optimization import minimal_request
 from test_reply_actions import targets
@@ -64,7 +64,7 @@ def test_visible_targets_are_compact_ranges_and_hidden_targets_keep_preview_and_
 
 
 def test_directory_order_is_deterministic_without_changing_image_numbers():
-    from qq_hermes_bridge import answer_tools
+    from estibot import answer_tools
     selected = targets()
     other = replace(selected, people=tuple(reversed(selected.people)), messages=tuple(reversed(selected.messages)))
     # Mention/quote lists express source order; this fixture has no such lists.
@@ -110,7 +110,7 @@ def test_twenty_event_rollover_keeps_99_cap_and_every_removed_original(monkeypat
 
 
 def test_summary_templates_keep_fixed_system_and_actual_data_through_generation(monkeypatch):
-    from qq_hermes_bridge import generation_service as gs
+    from estibot import generation_service as gs
     from test_reply_actions import configure_native
     bridge = configure_native(monkeypatch)
     summaries = [bridge.summarization_prompt(group, [{"name": "甲", "user_id": group,

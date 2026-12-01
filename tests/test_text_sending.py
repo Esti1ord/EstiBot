@@ -5,7 +5,7 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge import native_chat, text_sending
+from estibot import native_chat, text_sending
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure
@@ -418,7 +418,7 @@ def test_real_sender_does_not_rearchive_invalidated_turn(monkeypatch):
 
 
 def test_escaped_unicode_text_arguments_fit_declared_schema():
-    from qq_hermes_bridge import answer_agent, conversation_controller
+    from estibot import answer_agent, conversation_controller
     raw = json.dumps({'text': '字' * 10000, 'end_turn': True})
     assert len(raw) > 8000
     args = conversation_controller.parse_arguments(raw, max_chars=70000)
@@ -609,7 +609,7 @@ def test_context_lookup_budget_is_checked_before_ack(monkeypatch):
 
 def test_context_native_request_allows_co_calls_and_full_escaped_batch(monkeypatch):
     import httpx
-    from qq_hermes_bridge import model_client
+    from estibot import model_client
     monkeypatch.setenv('BATCH_TEST_KEY', 'synthetic')
     bubbles = [{'text': char * 10000} for char in ('甲', '乙', '😀')]
     calls = [('send_text', {'messages': bubbles}), ('web_search', {'query': '测试'})]

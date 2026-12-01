@@ -2,8 +2,8 @@
 # Load simple KEY=VALUE lines from the project .env without overriding exported env.
 # Usage: source scripts/load_env.sh [/path/to/.env]
 
-qq_hermes_load_env() {
-  local env_file="${1:-/home/roxy/qq-hermes/.env}"
+estibot_load_env() {
+  local env_file="${1:-/home/roxy/EstiBot/.env}"
   local raw line key value
   [ -f "$env_file" ] || return 0
   while IFS= read -r raw || [ -n "$raw" ]; do
@@ -34,4 +34,4 @@ qq_hermes_load_env() {
   done < "$env_file"
 }
 
-qq_hermes_load_env "$@"
+estibot_load_env "$@"

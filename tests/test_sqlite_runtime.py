@@ -49,7 +49,7 @@ def test_bad_version_preflight_does_not_start_app(tmp_path):
     shim.write_text("sqlite_version_info=(3,51,0)\nsqlite_version='3.51.0'\n")
     (tmp_path / "scripts").mkdir()
     shutil.copy(ROOT / "scripts/check-sqlite-runtime.py", tmp_path / "scripts")
-    env = {**os.environ, "QQ_HERMES_BASE_DIR": str(tmp_path), "QQ_HERMES_PYTHON": sys.executable,
+    env = {**os.environ, "ESTIBOT_BASE_DIR": str(tmp_path), "ESTIBOT_PYTHON": sys.executable,
            "PYTHONPATH": str(tmp_path)}
     result = subprocess.run(["bash", str(ROOT / "start-bridge.sh")], env=env,
                             capture_output=True, text=True, timeout=10)
@@ -71,7 +71,7 @@ def test_start_loads_local_library_for_preflight_and_application(tmp_path):
                       f"with open({str(calls)!r}, 'a') as f:\n"
                       " f.write(json.dumps([sys.argv[1:],os.environ.get('LD_PRELOAD')])+'\\n')\n")
     python.chmod(0o755)
-    env = {**os.environ, "QQ_HERMES_BASE_DIR": str(tmp_path), "QQ_HERMES_PYTHON": str(python)}
+    env = {**os.environ, "ESTIBOT_BASE_DIR": str(tmp_path), "ESTIBOT_PYTHON": str(python)}
     result = subprocess.run(["bash", str(ROOT / "start-bridge.sh")], env=env,
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == 0

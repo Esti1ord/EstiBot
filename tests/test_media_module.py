@@ -1,4 +1,4 @@
-from qq_hermes_bridge import media, onebot
+from estibot import media, onebot
 
 
 def test_extract_media_refs_from_segment_array_preserves_image_metadata_and_order():

@@ -2,9 +2,9 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import context_store, model_client, transcript_prompt as tp
-from qq_hermes_bridge.search import provenance
-from qq_hermes_bridge.search.contracts import Evidence, SearchResponse
+from estibot import context_store, model_client, transcript_prompt as tp
+from estibot.search import provenance
+from estibot.search.contracts import Evidence, SearchResponse
 from test_dialogue_memory_context_repair import request
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 from test_chat_event_input import event_data

@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from qq_hermes_bridge import history_lexical, history_query
+from estibot import history_lexical, history_query
 from test_history_query import NOW, add, run, setup
 
 

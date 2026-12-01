@@ -3,7 +3,7 @@ import sqlite3
 import threading
 import time
 
-from qq_hermes_bridge.availability import AvailabilityRecorder
+from estibot.availability import AvailabilityRecorder
 from test_availability import ONLINE, OFFLINE, load_bridge, owner
 
 

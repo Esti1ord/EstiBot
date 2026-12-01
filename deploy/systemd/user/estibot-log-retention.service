@@ -1,0 +1,10 @@
+[Unit]
+Description=EstiBot fifteen-day operational log retention
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/roxy/EstiBot
+ExecStart=/home/roxy/EstiBot/venv/bin/python /home/roxy/EstiBot/scripts/maintain-logs.py
+UMask=0077
+TimeoutStartSec=10min
+Nice=10

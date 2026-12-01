@@ -6,14 +6,14 @@
 
 This repository is a single Python/FastAPI service for the QQ bot bridge. The
 root `bridge.py` is intentionally a compatibility entry point; runtime behavior
-belongs in focused modules under `qq_hermes_bridge/`.
+belongs in focused modules under `estibot/`.
 
 ## Directory layout
 
 ```text
-qq-hermes/
+EstiBot/
 ├── bridge.py                         # thin exec/globals deployment shim
-├── qq_hermes_bridge/
+├── estibot/
 │   ├── runtime.py                    # FastAPI app, routes, queues, runtime globals
 │   ├── availability.py               # durable content-free QQ online/offline/unknown intervals
 │   ├── group_registration.py         # safe atomic group defaults and registry persistence
@@ -144,7 +144,7 @@ versioned previous tracked artifact/config contract.
 
 ## Module organization
 
-- Put reusable business logic in focused `qq_hermes_bridge/*.py` modules.
+- Put reusable business logic in focused `estibot/*.py` modules.
 - Runtime model access is HTTP-only. Do not add external model CLI/session,
   subprocess fallback, or reads from an external model home directory.
 - `ModelRoutingConfig` remains the only typed whole-model-route configuration.
@@ -848,7 +848,7 @@ versioned previous tracked artifact/config contract.
 canonical evaluator for the frozen 270-case challenge. Its CLI is:
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
+./venv/bin/python -m estibot.participation_expanded_study \
   tests/fixtures/participation_expanded_rejection_challenge.json \
   tests/fixtures/participation_expanded_rejection_assignments.json
 ```
@@ -870,7 +870,7 @@ be mistaken for an approval.
 Deployment imports `bridge:app`. The root shim remains:
 
 ```python
-_RUNTIME_PATH = Path(__file__).resolve().parent / "qq_hermes_bridge" / "runtime.py"
+_RUNTIME_PATH = Path(__file__).resolve().parent / "estibot" / "runtime.py"
 exec(compile(_RUNTIME_PATH.read_text(encoding="utf-8"), str(_RUNTIME_PATH), "exec"), globals())
 ```
 
@@ -894,14 +894,14 @@ BASE_DIR = (
 - Tests may mutate supported root runtime globals and route functions must see
   the replacement.
 - `BASE_DIR` resolves to the repository root both through `bridge:app` and direct
-  `qq_hermes_bridge.runtime` import.
+  `estibot.runtime` import.
 - Do not replace `exec(..., globals())` with a normal import while this external
   namespace contract exists.
 
 ### Required tests
 
 ```bash
-./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
+./venv/bin/python -m py_compile bridge.py estibot/*.py estibot/search/*.py estibot/search/providers/*.py
 ./venv/bin/python -m pytest tests -q
 ```
 

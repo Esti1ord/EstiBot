@@ -1,4 +1,4 @@
-from qq_hermes_bridge import user_controls
+from estibot import user_controls
 
 
 def test_user_cooldown_key_rate_limit_and_mark_replied():

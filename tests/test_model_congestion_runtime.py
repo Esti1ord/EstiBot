@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import model_congestion, native_chat
+from estibot import model_congestion, native_chat
 from test_answer_agent import turn
 from test_three_model_fallback import configure, GROUP
 from test_direct_reply_inflight import make_at_event

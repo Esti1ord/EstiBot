@@ -2,7 +2,7 @@ import importlib.util
 import os
 from pathlib import Path
 
-from qq_hermes_bridge import config_utils, model_routing
+from estibot import config_utils, model_routing
 
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"

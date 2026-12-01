@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge import conversation_view as cv
+from estibot import conversation_view as cv
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native
@@ -112,7 +112,7 @@ def test_native_path_same_calls_obligation_silence_and_revocation(monkeypatch, r
 
 @pytest.mark.parametrize("naturalness", [False, True])
 def test_wrapping_does_not_duplicate_cached_image_material(monkeypatch, naturalness):
-    from qq_hermes_bridge import media
+    from estibot import media
     bridge = configure(monkeypatch)
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", naturalness)
     monkeypatch.setattr(bridge, "OCR_INCLUDE_IN_PROMPT", True)

@@ -1,9 +1,9 @@
 import httpx
 import pytest
 
-from qq_hermes_bridge import page_fetch
-from qq_hermes_bridge.search.contracts import SearchRequest
-from qq_hermes_bridge.search.providers import anysearch, deepseek, searxng, tavily
+from estibot import page_fetch
+from estibot.search.contracts import SearchRequest
+from estibot.search.providers import anysearch, deepseek, searxng, tavily
 from test_deepseek_search import config
 
 

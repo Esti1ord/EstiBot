@@ -1,4 +1,4 @@
-from qq_hermes_bridge import commands
+from estibot import commands
 
 
 def build_chat_prompt_for_test(**overrides):

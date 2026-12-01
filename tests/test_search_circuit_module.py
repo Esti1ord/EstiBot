@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-from qq_hermes_bridge.search import cache, circuit, contracts
+from estibot.search import cache, circuit, contracts
 
 
 class Clock:
@@ -304,7 +304,7 @@ def test_protocol_and_content_failures_do_not_open_closed_circuit():
 
 def test_key_rotation_and_revocation_are_observed_at_call_time(monkeypatch):
     clock = Clock()
-    env_name = "QQ_HERMES_FAKE_ROTATING_KEY"
+    env_name = "ESTIBOT_FAKE_ROTATING_KEY"
     old_value = "fake-revoked-value"
     new_value = "fake-rotated-value"
     monkeypatch.delenv(env_name, raising=False)

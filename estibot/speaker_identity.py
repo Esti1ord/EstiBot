@@ -62,7 +62,7 @@ def opaque_key(secret: bytes, group_id: int, namespace: str, value: object) -> s
         scalar = value
     else:
         return ""
-    payload = f"qq-hermes-episode-v1\0{group_id}\0{namespace}\0{scalar}".encode("utf-8")
+    payload = f"EstiBot-episode-v1\0{group_id}\0{namespace}\0{scalar}".encode("utf-8")
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()
 
 

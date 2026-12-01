@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, conversation_controller as cc, native_chat
+from estibot import answer_agent, conversation_controller as cc, native_chat
 from test_answer_agent import turn
 from test_reply_actions import targets
 

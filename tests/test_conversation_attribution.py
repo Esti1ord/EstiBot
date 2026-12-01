@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import conversation_controller as cc
-from qq_hermes_bridge.conversation_expression import ExpressionContextController
+from estibot import conversation_controller as cc
+from estibot.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
 from test_conversation_expression import targets

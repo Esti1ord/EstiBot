@@ -8,7 +8,7 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from qq_hermes_bridge import admin_view, model_client, model_usage, native_chat, openai_compat
+from estibot import admin_view, model_client, model_usage, native_chat, openai_compat
 
 BASE = "https://relay.example/v1"
 MODEL = "invented-model"

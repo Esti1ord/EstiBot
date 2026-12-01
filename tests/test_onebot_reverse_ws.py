@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 import pytest
 
-from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot, Session
+from estibot.onebot_reverse_ws import ReverseOneBot, Session
 
 
 def make_app():
@@ -91,10 +91,10 @@ def test_status_distinguishes_pending_heartbeat_and_stale_connection(monkeypatch
     channel.session.connected_at = 0
     channel.session.online = True
     channel.session.status_at = 100
-    monkeypatch.setattr("qq_hermes_bridge.onebot_reverse_ws.time.monotonic", lambda: 130)
+    monkeypatch.setattr("estibot.onebot_reverse_ws.time.monotonic", lambda: 130)
     assert channel.status()["online_confirmed"] is True
     assert channel.status()["online"] is True
-    monkeypatch.setattr("qq_hermes_bridge.onebot_reverse_ws.time.monotonic", lambda: 191)
+    monkeypatch.setattr("estibot.onebot_reverse_ws.time.monotonic", lambda: 191)
     assert channel.status()["online"] is False
     assert channel.status()["heartbeat_stale"] is True
 
@@ -102,9 +102,9 @@ def test_status_distinguishes_pending_heartbeat_and_stale_connection(monkeypatch
 def test_missing_first_heartbeat_eventually_expires(monkeypatch):
     channel = ReverseOneBot()
     channel.session = Session(None, connected_at=100)
-    monkeypatch.setattr("qq_hermes_bridge.onebot_reverse_ws.time.monotonic", lambda: 130)
+    monkeypatch.setattr("estibot.onebot_reverse_ws.time.monotonic", lambda: 130)
     assert channel.status()["heartbeat_stale"] is False
-    monkeypatch.setattr("qq_hermes_bridge.onebot_reverse_ws.time.monotonic", lambda: 191)
+    monkeypatch.setattr("estibot.onebot_reverse_ws.time.monotonic", lambda: 191)
     assert channel.status()["online_confirmed"] is False
     assert channel.status()["heartbeat_stale"] is True
 

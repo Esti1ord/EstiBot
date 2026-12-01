@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from qq_hermes_bridge import answer_agent, native_chat, reply_trace, admin_view
+from estibot import answer_agent, native_chat, reply_trace, admin_view
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native, finish, silent, targets
@@ -296,7 +296,7 @@ def test_coalesced_and_rejected_queue_traces_are_terminal(monkeypatch, tmp_path)
 
 def test_provider_error_is_available_only_to_redacted_local_trace(monkeypatch, tmp_path):
     import httpx
-    from qq_hermes_bridge.model_client import OpenAICompatibleTextConfig
+    from estibot.model_client import OpenAICompatibleTextConfig
     monkeypatch.setenv("TRACE_TEST_KEY", "synthetic-secret-credential")
     async def handler(request):
         return httpx.Response(400, json={"error": {"message": "bad synthetic-secret-credential", "type": "invalid_request"}})

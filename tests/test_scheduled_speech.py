@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from qq_hermes_bridge import scheduled_speech as ss
+from estibot import scheduled_speech as ss
 
 ZONE = ZoneInfo('Asia/Shanghai')
 TIMES = [f'{hour:02d}:30' for hour in range(9, 24)]

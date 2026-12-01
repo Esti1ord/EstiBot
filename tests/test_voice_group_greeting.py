@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from qq_hermes_bridge import voice_group_greeting
+from estibot import voice_group_greeting
 from test_voice_output import wav
 
 

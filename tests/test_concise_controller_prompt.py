@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import answer_policy, conversation_voice, persona_prompt
-from qq_hermes_bridge import transcript_prompt as tp, response_discipline as rd, dialogue_focus
+from estibot import answer_policy, conversation_voice, persona_prompt
+from estibot import transcript_prompt as tp, response_discipline as rd, dialogue_focus
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure

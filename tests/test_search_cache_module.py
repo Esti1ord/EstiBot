@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from qq_hermes_bridge.search import cache, contracts
+from estibot.search import cache, contracts
 
 
 def evidence(label: str = "one") -> contracts.Evidence:

@@ -11,7 +11,7 @@ os.environ.setdefault("XDG_CACHE_HOME", str(root / ".runtime/cache"))
 
 if __name__ == "__main__":
     import uvicorn
-    from qq_hermes_bridge.voice_service import create_app
+    from estibot.voice_service import create_app
 
     uvicorn.run(create_app(), host="127.0.0.1", port=9880, workers=1,
                 access_log=False, log_level="warning")

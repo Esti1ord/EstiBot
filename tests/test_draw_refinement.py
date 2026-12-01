@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import image_generation
+from estibot import image_generation
 from test_draw_command import GROUP, configure
 
 

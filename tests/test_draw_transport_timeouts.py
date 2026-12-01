@@ -10,7 +10,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from qq_hermes_bridge import draw_command, image_generation
+from estibot import draw_command, image_generation
 
 
 def image_payload():

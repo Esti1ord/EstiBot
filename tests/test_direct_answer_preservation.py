@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import text_utils
+from estibot import text_utils
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 
 

@@ -3,8 +3,8 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, conversation_voice, reply_actions, prompt_service, transcript_prompt
-from qq_hermes_bridge.reply_output import plain_text_reply
+from estibot import answer_agent, conversation_voice, reply_actions, prompt_service, transcript_prompt
+from estibot.reply_output import plain_text_reply
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native
 from test_prompt_service_module import DIRECT_PROMPT_KWARGS

@@ -3,7 +3,7 @@ import pickle
 
 import pytest
 
-from qq_hermes_bridge import model_output
+from estibot import model_output
 
 
 def context(**overrides):

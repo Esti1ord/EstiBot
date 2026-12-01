@@ -24,8 +24,8 @@ Tests cover real facade emission, JSONL enum filtering and exported metric label
 Runtime observability has two content-safe outputs:
 
 1. JSONL runtime stats in `logs/runtime_stats.jsonl` via
-   `qq_hermes_bridge/runtime_stats.py` sanitization helpers.
-2. Prometheus-compatible text from `qq_hermes_bridge/metrics.py` exposed at
+   `estibot/runtime_stats.py` sanitization helpers.
+2. Prometheus-compatible text from `estibot/metrics.py` exposed at
    `GET /metrics`.
 
 Both outputs must avoid raw chat content, prompts, model outputs, OCR text,
@@ -88,7 +88,7 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   snapshots must be dated and explicitly labelled as estimates; unknown relays
   cannot inherit official prices. See `docs/token-usage.md` for the full contract.
 
-- The operational `/admin` UI lives in `qq_hermes_bridge/admin_dashboard.html`,
+- The operational `/admin` UI lives in `estibot/admin_dashboard.html`,
   loaded by `admin_view.py` at import. Its state refresh uses the existing
   reverse-WebSocket in-memory connection snapshot, never a OneBot RPC or model
   probe. Poll only state and aggregate usage while visible; contentful reply
@@ -146,7 +146,7 @@ bound for every native operation.
 
 - Use `logging_utils.log()` for JSONL records.
 - Route runtime stats through `runtime_stat()` / `emit_perf_stat()` in
-  `qq_hermes_bridge/runtime.py` so `runtime_stats.sanitize_stat_fields()` can
+  `estibot/runtime.py` so `runtime_stats.sanitize_stat_fields()` can
   filter unsafe fields.
 - Content analysis logs are separate and sensitive; do not mix them with runtime
   stats or Prometheus metrics.
@@ -229,7 +229,7 @@ bound for every native operation.
   persistence false, thresholds, and fixed counters only.
 - Background semantic redundancy observations use the independent
   ocr_background_semantic_skip_shadow stat and
-  qq_hermes_ocr_background_semantic_skip_shadow_* metric family. Their fixed
+  estibot_ocr_background_semantic_skip_shadow_* metric family. Their fixed
   request class is only background; the direct surface permits only
   text_only, visual, or ambiguous. Cross-surface values normalize to unknown.
   The background admin panel exposes configured/effective-active booleans and its
@@ -237,7 +237,7 @@ bound for every native operation.
   local/semantic text, image identity, provider identity, timestamps, or IDs.
 - Paired background confidence observations use the independent
   `ocr_background_confidence_shadow` stat and
-  `qq_hermes_ocr_background_confidence_shadow_*` metric family. Allowed labels
+  `estibot_ocr_background_confidence_shadow_*` metric family. Allowed labels
   are only candidate/completed/error, `both_keep|treatment_only|both_eligible|control_only`,
   fixed control/treatment reasons, local buckets, semantic status/comparison and
   description boolean. Treatment-only comparison counts must remain separately
@@ -247,7 +247,7 @@ bound for every native operation.
   exact confidence, similarity, identity and per-event retention remain forbidden.
 - Phase-17 owner errors add only fixed
   `candidate_owner|completion_owner|unknown` `error_stage`. They use the separate
-  `qq_hermes_ocr_background_confidence_shadow_errors_total` family and must never
+  `estibot_ocr_background_confidence_shadow_errors_total` family and must never
   increment completion, duration or description metrics. The offline live-gate
   evaluator may read exact timestamps transiently from the sanitized JSONL only to
   emit elapsed seconds/days; exact timestamps, input paths and per-event records
@@ -296,7 +296,7 @@ bound for every native operation.
 
 ### 1. Scope / Trigger
 
-- Trigger: Adding/changing `/metrics`, `qq_hermes_bridge/metrics.py`, runtime
+- Trigger: Adding/changing `/metrics`, `estibot/metrics.py`, runtime
   stat names, queue/context gauges, or observability env vars.
 - Why: Metrics are scraped by operations tools and must remain content-safe and
   low-cardinality.
@@ -360,7 +360,7 @@ Environment keys:
 
 Metric contracts:
 
-- Metric names are prefixed with `qq_hermes_`.
+- Metric names are prefixed with `estibot_`.
 - OCR scheduling metrics are `ocr_scheduler_events_total`,
   `ocr_scheduler_queue_wait_seconds`, `ocr_scheduler_pending_tasks`, and
   `ocr_scheduler_context_result_age_seconds`; labels are limited to fixed
@@ -520,7 +520,7 @@ Metric contracts:
 ### 5. Good/Base/Bad Cases
 
 - Good: map existing `runtime_stat("route_decision", ...)` to
-  `qq_hermes_messages_total{route,result}`.
+  `estibot_messages_total{route,result}`.
 - Base: add a new low-cardinality `status` label for a new component.
 - Base: export a dispatched Tavily basic attempt as a local cost proxy while
   clearly avoiding any provider-billing claim.
@@ -560,7 +560,7 @@ Metric contracts:
   - semantic-skip Shadow candidate/completion metrics normalize hostile enums,
     keep direct/background metric families and request classes disjoint, and omit
     injected request/local/semantic/description/identifier content.
-- Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the
+- Runtime privacy tests must fresh-import both `estibot.runtime` and the
   root `bridge.py` exec/global module with sentinel PID/group values; capture
   startup and rendered logs and assert no sentinel/identifier field survives.
   Add nested/case/punctuation/field-name/hostile-key alias matrices, safe-hash
@@ -568,7 +568,7 @@ Metric contracts:
   and default-off versus explicit metrics opt-in coverage.
 - Runtime validation:
   ```bash
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py scripts/sync_people_from_qqdocs.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py scripts/sync_people_from_qqdocs.py
   GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
   ```
 
@@ -600,7 +600,7 @@ metrics.observe_runtime_stat("route_decision", {"route": "direct", "queued": Tru
 
 ### 2. Signatures
 
-- FastAPI endpoints live in `qq_hermes_bridge/runtime.py`:
+- FastAPI endpoints live in `estibot/runtime.py`:
   ```python
   @app.get("/admin", response_class=HTMLResponse)
   async def admin_page(req: Request) -> HTMLResponse: ...
@@ -609,7 +609,7 @@ metrics.observe_runtime_stat("route_decision", {"route": "direct", "queued": Tru
   async def admin_state(req: Request, group_id: int | None = None) -> dict[str, Any]: ...
   ```
 - Reusable HTML/sanitization helpers live in a focused module such as
-  `qq_hermes_bridge/admin_view.py`:
+  `estibot/admin_view.py`:
   ```python
   def safe_model_provider_details(model: Any, provider: Any) -> dict[str, Any]: ...
   def summarize_context(messages: Iterable[Mapping[str, Any]], summaries: Iterable[Any]) -> dict[str, Any]: ...
@@ -726,7 +726,7 @@ Admin access contract:
   - the HTML labels OCR as independent and uses model/API-neutral error wording.
 - Runtime validation:
   ```bash
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py
   ./venv/bin/python -m pytest tests/test_admin_routes.py tests/test_inbound_auth.py tests/test_metrics_module.py -q
   ```
 
@@ -787,7 +787,7 @@ async def admin_state(req: Request, group_id: int | None = None) -> dict[str, An
 
 ### 2. Signatures
 
-- FastAPI endpoints live in `qq_hermes_bridge/runtime.py` and must call
+- FastAPI endpoints live in `estibot/runtime.py` and must call
   `require_admin_access(req)` before reading or mutating storage:
   ```python
   @app.get("/admin/memory")
@@ -818,14 +818,14 @@ async def admin_state(req: Request, group_id: int | None = None) -> dict[str, An
   @app.post("/admin/memory/strengthen")
   async def admin_memory_strengthen(req: Request, payload: AdminMemoryStrengthenRequest) -> dict[str, Any]: ...
   ```
-- Admin helper API lives in `qq_hermes_bridge/admin_memory.py`:
+- Admin helper API lives in `estibot/admin_memory.py`:
   ```python
   def list_memory_entries(group_id: int, *, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]: ...
   def add_manual_entry(group_id: int, *, entry_type: str, text: str, weight: float, group_config_dir: Path, config: self_learning.SelfLearningConfig, now: float | None = None) -> dict[str, Any]: ...
   def delete_or_disable_entry(group_id: int, *, entry_id: str, mode: str, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]: ...
   def strengthen_entry(group_id: int, *, entry_id: str, amount: int, group_config_dir: Path, config: self_learning.SelfLearningConfig) -> dict[str, Any]: ...
   ```
-- Self-learning storage helpers in `qq_hermes_bridge/self_learning.py` expose the
+- Self-learning storage helpers in `estibot/self_learning.py` expose the
   existing per-group JSON store to admin code:
   ```python
   def load_learning_data_for_group(group_id: int, *, group_config_dir: Path, config: SelfLearningConfig) -> dict[str, Any]: ...
@@ -942,7 +942,7 @@ Response contract:
   - unrelated new samples still collect after a disabled sample exists.
 - Runtime validation:
   ```bash
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py
   ./venv/bin/python -m pytest tests/test_admin_routes.py tests/test_self_learning.py tests/test_bridge_self_learning.py -q
   ./venv/bin/python -m pytest tests/test_inbound_auth.py tests/test_metrics_module.py -q
   ```
@@ -1044,8 +1044,8 @@ Environment keys:
 
 Runtime stats and metrics contracts:
 
-- Metrics remain dependency-free in `qq_hermes_bridge/metrics.py` and names keep the
-  `qq_hermes_` prefix.
+- Metrics remain dependency-free in `estibot/metrics.py` and names keep the
+  `estibot_` prefix.
 - Allowed Prometheus labels remain low-cardinality: `route`, `result`, `type`,
   `status`, `component`, `error_type`, and optional `group_id` only when
   `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=true`.
@@ -1133,7 +1133,7 @@ Runtime stats and metrics contracts:
   direct coalescing integration, and OCR direct wait deadlines.
 - Runtime validation:
   ```bash
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py
   ./venv/bin/python -m pytest tests/test_metrics_module.py tests/test_runtime_stats_module.py tests/test_prompt_service_module.py tests/test_admin_routes.py tests/test_direct_reply_inflight.py tests/test_proactive_speaking.py tests/test_bridge_ocr.py -q
   ```
 
@@ -1444,7 +1444,7 @@ required/group-scoped helpers above.
   group-filtered and global waits still drain all outstanding OCR tasks.
 - Runtime validation:
   ```bash
-  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m py_compile bridge.py estibot/*.py
   ./venv/bin/python -m pytest tests/test_direct_reply_inflight.py tests/test_group_isolation_review.py tests/test_reply_queue_module.py tests/test_proactive_speaking.py tests/test_bridge_ocr.py tests/test_admin_routes.py -q
   ./venv/bin/python -m pytest tests -q
   ```

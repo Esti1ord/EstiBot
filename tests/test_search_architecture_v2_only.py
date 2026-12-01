@@ -7,11 +7,11 @@ from pathlib import Path
 
 import httpx
 
-from qq_hermes_bridge import search_config
-from qq_hermes_bridge.search import contracts
-from qq_hermes_bridge.search.providers import anysearch, searxng, tavily
-from qq_hermes_bridge.search.runtime import SearchRuntime
-from qq_hermes_bridge.search.stack import SearchV2Stack
+from estibot import search_config
+from estibot.search import contracts
+from estibot.search.providers import anysearch, searxng, tavily
+from estibot.search.runtime import SearchRuntime
+from estibot.search.stack import SearchV2Stack
 
 
 BRIDGE_PATH = Path(__file__).parents[1] / "bridge.py"
@@ -29,7 +29,7 @@ def _config() -> search_config.SearchConfig:
 
 
 def test_current_search_architecture_has_only_native_tool_modules():
-    root = Path(__file__).parents[1] / "qq_hermes_bridge"
+    root = Path(__file__).parents[1] / "estibot"
     assert not (root / "search_service.py").exists()
     assert not (root / "search_provider.py").exists()
     assert not (root / "search" / "compat.py").exists()

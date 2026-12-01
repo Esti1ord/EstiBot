@@ -1,6 +1,6 @@
 <div align="center">
 
-# qq-hermes
+# EstiBot
 
 **面向小群场景的独立 QQ / Telegram 智能群聊机器人服务**
 
@@ -82,8 +82,8 @@ flowchart TB
 ### 1. 安装依赖
 
 ```bash
-git clone https://github.com/Esti1ord/qq-hermes.git
-cd qq-hermes
+git clone https://github.com/Esti1ord/EstiBot.git
+cd EstiBot
 
 python3 -m venv venv
 ./venv/bin/pip install -e .
@@ -166,12 +166,12 @@ systemctl --user status qq-bot.service
 ## 📂 目录结构
 
 ```text
-qq-hermes/
+EstiBot/
 ├── bridge.py                              # 部署兼容入口（保留 bridge:app 命名空间）
 ├── start-bridge.sh                        # 启动脚本
 ├── check-status.sh                        # 一键全链路健康检查（Bridge / TG / NapCat / WS）
 ├── .env.example                           # 分组配置模板
-├── qq_hermes_bridge/
+├── estibot/
 │   ├── runtime.py                         # FastAPI 生命周期、OneBot 入口、队列与定时调度
 │   ├── memory_graph.py                    # 每群独立 SQLite 三层长期记忆图谱 + FTS5/向量检索
 │   ├── memory_distiller.py                # 实时增量蒸馏（~50条）与 04:00 强模型深度复盘
@@ -201,7 +201,7 @@ qq-hermes/
 
 ```bash
 # 语法编译检查
-./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+./venv/bin/python -m py_compile bridge.py estibot/*.py
 
 # 运行全部单元测试
 ./venv/bin/python -m pytest -q

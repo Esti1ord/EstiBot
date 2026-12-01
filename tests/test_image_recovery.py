@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import image_recovery, media, media_fetch, vision
+from estibot import image_recovery, media, media_fetch, vision
 
 
 @pytest.fixture

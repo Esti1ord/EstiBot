@@ -3,7 +3,7 @@ from collections import deque
 import httpx
 import pytest
 
-from qq_hermes_bridge import outbound
+from estibot import outbound
 
 
 def test_send_group_msg_succeeded_rejects_errors_bad_status_and_retcode():

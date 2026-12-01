@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import dialogue_focus as df, prompt_service as ps, response_discipline as rd
-from qq_hermes_bridge import transcript_prompt as tp
+from estibot import dialogue_focus as df, prompt_service as ps, response_discipline as rd
+from estibot import transcript_prompt as tp
 from test_cache_prefix_optimization import minimal_request
 from test_quote_input_projection import quote, quoted_request, quoted_body
 
@@ -145,7 +145,7 @@ def test_runtime_frame_reaches_one_native_request_and_one_send(monkeypatch):
     from test_reply_actions import GROUP, configure_native
     from test_direct_reply_inflight import make_at_event
     from test_answer_agent import turn
-    from qq_hermes_bridge import speaker_identity
+    from estibot import speaker_identity
 
     bridge = configure_native(monkeypatch)
     for name in ("DIALOGUE_FOCUS_PROMPT_ENABLED", "DIALOGUE_EVIDENCE_PROMPT_ENABLED", "DIALOGUE_REALIZATION_PROMPT_ENABLED"):

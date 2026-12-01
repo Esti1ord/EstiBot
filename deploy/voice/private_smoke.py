@@ -11,7 +11,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from qq_hermes_bridge.config_utils import load_dotenv
+from estibot.config_utils import load_dotenv
 
 
 async def run(args):
@@ -19,7 +19,7 @@ async def run(args):
     token = os.environ.get("ONEBOT_ACCESS_TOKEN", "").strip()
     if not token:
         return {"status": "missing_token"}
-    port = int(os.environ.get("QQ_HERMES_PORT", "18765"))
+    port = int(os.environ.get("ESTIBOT_PORT", "18765"))
     url = f"http://127.0.0.1:{port}/voice/private-smoke"
     async with httpx.AsyncClient(timeout=40, trust_env=False, follow_redirects=False,
                                  headers={"Authorization": "Bearer " + token}) as client:

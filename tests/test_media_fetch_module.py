@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from qq_hermes_bridge import media, media_fetch, page_fetch
+from estibot import media, media_fetch, page_fetch
 
 
 @pytest.mark.anyio

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import stat_command, blocking_work
+from estibot import stat_command, blocking_work
 from test_persona_and_commands import load_bridge_module, make_event
 
 
@@ -52,7 +52,7 @@ def test_model_phase_and_freshness(phase, tag, delta, age):
 
 
 def test_freshness_and_phase_come_from_same_success(monkeypatch, tmp_path):
-    from qq_hermes_bridge import model_usage
+    from estibot import model_usage
 
     monkeypatch.setattr(model_usage, '_path', tmp_path / 'usage.sqlite3')
     monkeypatch.setattr(model_usage, 'time', SimpleNamespace(time=lambda: 100))

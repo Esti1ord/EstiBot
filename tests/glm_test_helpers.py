@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import time
 
-from qq_hermes_bridge import (
+from estibot import (
     action_tools,
     answer_agent,
     answer_budget,
@@ -27,8 +27,8 @@ from qq_hermes_bridge import (
     text_sending,
     transcript_prompt,
 )
-from qq_hermes_bridge.reply_output import plain_text_reply, review_reply_format
-from qq_hermes_bridge.speaker_identity import GroupAccounts
+from estibot.reply_output import plain_text_reply, review_reply_format
+from estibot.speaker_identity import GroupAccounts
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests/fixtures/glm_chat_cases.json"

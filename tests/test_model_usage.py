@@ -7,9 +7,9 @@ import time
 import httpx
 import pytest
 
-from qq_hermes_bridge import metrics, model_client, model_usage, native_chat, openai_compat, runtime_stats, vision
-from qq_hermes_bridge.media import MediaRef
-from qq_hermes_bridge.media_fetch import MediaFetchResult
+from estibot import metrics, model_client, model_usage, native_chat, openai_compat, runtime_stats, vision
+from estibot.media import MediaRef
+from estibot.media_fetch import MediaFetchResult
 
 
 def payload(**extra):
@@ -236,7 +236,7 @@ def test_content_safe_stat_and_metrics_strictly_allow_counts_and_fixed_labels():
     metrics.configure(enabled=True, include_group_id_label=False)
     metrics.observe_runtime_stat("model_usage", raw)
     text = metrics.generate_latest()
-    assert "qq_hermes_model_usage_tokens_total" in text
+    assert "estibot_model_usage_tokens_total" in text
     assert "secret" not in text and "not-a-hash" not in text
 
 

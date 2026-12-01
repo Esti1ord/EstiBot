@@ -1,6 +1,6 @@
 import httpx
 import pytest
-from qq_hermes_bridge import model_client, model_routing
+from estibot import model_client, model_routing
 
 @pytest.mark.parametrize('host,model,tokens,effort,thinking', [
     ('api.deepseek.com', 'deepseek-flash', 8192, 'low', 'enabled'),

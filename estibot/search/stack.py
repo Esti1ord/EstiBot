@@ -7,8 +7,8 @@ from typing import Callable, Mapping
 
 import httpx
 
-from qq_hermes_bridge import page_fetch
-from qq_hermes_bridge.search_config import SearchConfig, SearchProviderConfig
+from estibot import page_fetch
+from estibot.search_config import SearchConfig, SearchProviderConfig
 
 from .cache import ProviderRouteStack, SearchCachePolicy, compose_provider_route
 from .providers import anysearch, deepseek, searxng, tavily

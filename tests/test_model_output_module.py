@@ -1,4 +1,4 @@
-from qq_hermes_bridge import model_output
+from estibot import model_output
 
 
 def test_direct_silence_guard_distinguishes_discussion_from_meta_output():

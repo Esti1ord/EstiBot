@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge.reply_resolution import hydrate_quotes
+from estibot.reply_resolution import hydrate_quotes
 
 
 @pytest.mark.parametrize('result,expected', [('valid', 'resolved'), ('foreign', 'scope_mismatch'),

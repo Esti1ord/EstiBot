@@ -7,7 +7,7 @@ from dataclasses import replace
 import time
 from typing import Callable
 
-from qq_hermes_bridge import search_config
+from estibot import search_config
 
 from . import policy, rendering
 from .contracts import (

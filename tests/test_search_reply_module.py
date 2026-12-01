@@ -1,5 +1,5 @@
-from qq_hermes_bridge import search_reply
-from qq_hermes_bridge.search import contracts
+from estibot import search_reply
+from estibot.search import contracts
 
 
 def evidence(url="https://project.example/news/item?utm_source=test#section", **kwargs):

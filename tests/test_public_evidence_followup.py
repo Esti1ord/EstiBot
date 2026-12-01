@@ -7,9 +7,9 @@ import pickle
 
 import pytest
 
-from qq_hermes_bridge import answer_tools, generation_service, transcript_prompt as tp
-from qq_hermes_bridge.search import evidence_capsule as ec
-from qq_hermes_bridge.search.contracts import Evidence, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
+from estibot import answer_tools, generation_service, transcript_prompt as tp
+from estibot.search import evidence_capsule as ec
+from estibot.search.contracts import Evidence, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
 from test_dialogue_memory_context_repair import request
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 
@@ -118,7 +118,7 @@ def test_actual_send_owns_persistence(monkeypatch, send_status):
 
 
 def test_cache_retrieval_time_and_read_page_priority_survive_later_failure():
-    from qq_hermes_bridge.search.contracts import PageVerification
+    from estibot.search.contracts import PageVerification
     old = datetime.fromtimestamp(1800000000)
     replies = [SearchResponse(True, (Evidence("page", "https://example.com/read", "snippet", page_verification=PageVerification("verified", "actual read page", verified_at=old)),)),
                SearchResponse(True, tuple(Evidence(f"snippet {i}", f"https://example.com/{i}", "short actual snippet") for i in range(8)) + (Evidence("later snippet", "https://example.com/read", "must not overwrite page"),)),

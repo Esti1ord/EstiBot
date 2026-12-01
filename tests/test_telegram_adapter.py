@@ -8,7 +8,7 @@ import wave
 import httpx
 import pytest
 
-from qq_hermes_bridge import media, message_content, reply_trace, telegram_adapter as tg, text_utils, voice_output
+from estibot import media, message_content, reply_trace, telegram_adapter as tg, text_utils, voice_output
 from test_direct_reply_inflight import configure_bridge, load_bridge_module
 
 

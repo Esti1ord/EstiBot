@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import admin_memory, answer_agent, answer_tools, chat_archive, memory_tools, speaker_identity
+from estibot import admin_memory, answer_agent, answer_tools, chat_archive, memory_tools, speaker_identity
 
 NOW = 1800000000.0
 SECRET = b"invented-memory-tool-secret"

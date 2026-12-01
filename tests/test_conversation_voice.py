@@ -5,8 +5,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import conversation_voice as cv, generation_service as gs
-from qq_hermes_bridge import prompt_envelope as pe, transcript_prompt as tp
+from estibot import conversation_voice as cv, generation_service as gs
+from estibot import prompt_envelope as pe, transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
 from test_reply_actions import configure_native
 

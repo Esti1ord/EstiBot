@@ -2,7 +2,7 @@ import re
 
 import pytest
 
-from qq_hermes_bridge import conversation_state, prompt_envelope, prompt_service
+from estibot import conversation_state, prompt_envelope, prompt_service
 
 
 DIRECT = dict(

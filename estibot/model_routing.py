@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from qq_hermes_bridge import config_utils
+from estibot import config_utils
 
 AUXILIARY_PURPOSES = frozenset({"context_summary", "group_daily_report"})
 

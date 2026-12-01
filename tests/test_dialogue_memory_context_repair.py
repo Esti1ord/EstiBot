@@ -3,8 +3,8 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge import conversation_state as cs, prompt_service as ps
-from qq_hermes_bridge import reply_resolution, user_controls
+from estibot import conversation_state as cs, prompt_service as ps
+from estibot import reply_resolution, user_controls
 
 
 def event():

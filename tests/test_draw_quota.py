@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from qq_hermes_bridge import draw_command, draw_quota, image_generation
+from estibot import draw_command, draw_quota, image_generation
 from test_draw_command import configure, png, GROUP
 
 

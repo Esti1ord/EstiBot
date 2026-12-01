@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge.model_client import run_openai_compatible_chat_completion
+from estibot.model_client import run_openai_compatible_chat_completion
 
 
 @pytest.mark.parametrize('host,model,disabled', [

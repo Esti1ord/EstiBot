@@ -96,7 +96,7 @@ quality. Current model behavior is evaluated through
 [GLM Chat Evaluation](./glm-chat-evaluation-guidelines.md), with actual provider
 responses, dense synthetic histories and independent semantic review.
 
-- `qq_hermes_bridge/chat_naturalness_eval.py` and
+- `estibot/chat_naturalness_eval.py` and
   `tests/fixtures/chat_naturalness_baseline.json` are the deterministic Phase 0
   baseline for prompt and social-style evolution.
 - The fixture contains invented, sanitized direct and proactive conversations;
@@ -124,7 +124,7 @@ responses, dense synthetic histories and independent semantic review.
   tradeable against style preference.
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.chat_naturalness_eval tests/fixtures/chat_naturalness_baseline.json
+./venv/bin/python -m estibot.chat_naturalness_eval tests/fixtures/chat_naturalness_baseline.json
 ```
 
 ## Offline group-style replay
@@ -201,7 +201,7 @@ responses, dense synthetic histories and independent semantic review.
 
 ## Offline feedback-learning replay
 
-- `qq_hermes_bridge/feedback_learning_eval.py` and
+- `estibot/feedback_learning_eval.py` and
   `tests/fixtures/feedback_learning_replay.json` are the deterministic Phase-8
   recovery gate. The fixture is synthetic and contains no real chat, IDs, URLs,
   prompts, replies, nicknames, or private paths.
@@ -218,7 +218,7 @@ responses, dense synthetic histories and independent semantic review.
   corruption/path safety, reset, and passive privacy.
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
+./venv/bin/python -m estibot.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
 ## Production textual-name trigger policy
@@ -337,34 +337,34 @@ participation_risk_construct_final_study.evaluate_files(...) -> dict[str, object
 CLI:
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.participation_eval \
+./venv/bin/python -m estibot.participation_eval \
   tests/fixtures/participation_ablation_baseline.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_study \
+./venv/bin/python -m estibot.participation_study \
   tests/fixtures/participation_ablation_baseline.json \
   tests/fixtures/participation_study_assignments.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_role_study \
+./venv/bin/python -m estibot.participation_role_study \
   tests/fixtures/participation_social_role_challenge.json \
   tests/fixtures/participation_social_role_assignments.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_factorial_study \
+./venv/bin/python -m estibot.participation_factorial_study \
   tests/fixtures/participation_social_role_challenge.json \
   tests/fixtures/participation_social_role_factorial_assignments.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_expanded_fixture
+./venv/bin/python -m estibot.participation_expanded_fixture
 
-./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
+./venv/bin/python -m estibot.participation_expanded_study \
   tests/fixtures/participation_expanded_rejection_challenge.json \
   tests/fixtures/participation_expanded_rejection_assignments.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_final_fixture
+./venv/bin/python -m estibot.participation_final_fixture
 
-./venv/bin/python -m qq_hermes_bridge.participation_role_robustness_study \
+./venv/bin/python -m estibot.participation_role_robustness_study \
   tests/fixtures/participation_expanded_rejection_challenge.json \
   tests/fixtures/participation_role_robustness_calibration_manifest.json
 
-./venv/bin/python -m qq_hermes_bridge.participation_probability_fixture
+./venv/bin/python -m estibot.participation_probability_fixture
 ```
 
 ### 3. Contracts
@@ -1437,7 +1437,7 @@ require_finite_float(value: object) -> float
 ```
 
 The sole implementation owner is
-`qq_hermes_bridge/language_mechanics_v2_canonical.py`. Other v2 modules call
+`estibot/language_mechanics_v2_canonical.py`. Other v2 modules call
 these APIs and may not implement a second serializer or parser policy.
 
 ### 3. Contracts
@@ -1512,7 +1512,7 @@ json.dumps(payload, ensure_ascii=True, sort_keys=True)
 Correct:
 
 ```python
-from qq_hermes_bridge.language_mechanics_v2_canonical import canonical_bytes
+from estibot.language_mechanics_v2_canonical import canonical_bytes
 
 data = canonical_bytes(payload)
 ```
@@ -2458,7 +2458,7 @@ retained Phase-16E receipt.
 
 ## Strict offline evaluator
 
-- `qq_hermes_bridge/search_eval.py` schema v2 is required.
+- `estibot/search_eval.py` schema v2 is required.
 - The authoritative fixture has at least 64 unique meaningful categories and no
   filler/duplicate behaviors.
 - Required dimensions are `intent`, `plan`, `privacy`, `freshness`,
@@ -2472,7 +2472,7 @@ retained Phase-16E receipt.
   mutation, model, OneBot, QQ, or runtime shadow execution.
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
+./venv/bin/python -m estibot.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
 ```
 
 ## Canary, deployment, and rollback
@@ -2501,12 +2501,12 @@ retained Phase-16E receipt.
 ```bash
 git diff --check
 bash -n start-bridge.sh scripts/*.sh
-./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
+./venv/bin/python -m py_compile bridge.py estibot/*.py estibot/search/*.py estibot/search/providers/*.py
 ./venv/bin/python -m pytest tests -q
-./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
-./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
-./venv/bin/python -m qq_hermes_bridge.participation_study tests/fixtures/participation_ablation_baseline.json tests/fixtures/participation_study_assignments.json
-./venv/bin/python -m qq_hermes_bridge.participation_role_study tests/fixtures/participation_social_role_challenge.json tests/fixtures/participation_social_role_assignments.json
+./venv/bin/python -m estibot.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
+./venv/bin/python -m estibot.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
+./venv/bin/python -m estibot.participation_study tests/fixtures/participation_ablation_baseline.json tests/fixtures/participation_study_assignments.json
+./venv/bin/python -m estibot.participation_role_study tests/fixtures/participation_social_role_challenge.json tests/fixtures/participation_social_role_assignments.json
 ```
 
 ## Prompt rollout release evidence

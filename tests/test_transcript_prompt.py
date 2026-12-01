@@ -2,8 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import generation_service as gs, model_client as mc, prompt_envelope as pe
-from qq_hermes_bridge import transcript_prompt as tp
+from estibot import generation_service as gs, model_client as mc, prompt_envelope as pe
+from estibot import transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
 from test_chat_event_input import event_data
 
@@ -48,7 +48,7 @@ def test_bounded_capacity_still_rejects_overflow():
 
 
 def test_admin_reports_actual_transcript_compiler_without_content():
-    from qq_hermes_bridge import admin_view
+    from estibot import admin_view
     result = admin_view._prompt_kind_overview(
         "direct", group_id=101, context_stats={}, max_prompt_chars=3500,
         ocr_enabled=True, direct_prompt_profile="fast",

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge.search import contracts, policy
+from estibot.search import contracts, policy
 
 
 def test_policy_module_is_pure_and_intents_are_frozen_and_repr_safe():
@@ -24,9 +24,9 @@ def test_policy_module_is_pure_and_intents_are_frozen_and_repr_safe():
     )
     assert not any(
         name.startswith((
-            "qq_hermes_bridge.runtime",
-            "qq_hermes_bridge.search_service",
-            "qq_hermes_bridge.search_provider",
+            "estibot.runtime",
+            "estibot.search_service",
+            "estibot.search_provider",
         ))
         for name in imported
     )

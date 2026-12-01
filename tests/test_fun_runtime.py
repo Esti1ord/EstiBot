@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import daily_report, fun_commands
+from estibot import daily_report, fun_commands
 from test_draw_command import configure, GROUP
 from test_fun_commands import owner, add, NOW
 

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, model_client, native_chat, outbound, reply_actions, reply_trace
+from estibot import answer_agent, model_client, native_chat, outbound, reply_actions, reply_trace
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native, handle, targets

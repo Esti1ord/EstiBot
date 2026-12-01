@@ -84,7 +84,7 @@ def test_draw_promise_is_corrected_before_either_text_path_sends():
 
 
 def test_empty_response_recovery_does_not_require_a_plan_in_context():
-    from qq_hermes_bridge.native_chat import Turn
+    from estibot.native_chat import Turn
     row, _, requests = run('beef_recommendation', [Turn(False, reason='empty_answer'), turn('洋葱炒牛肉。')])
     assert row['machine_pass'] and row['rounds'] == 2
     assert '已确认参与时可直接回复' in str(requests[-1][0])

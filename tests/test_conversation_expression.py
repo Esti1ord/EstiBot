@@ -3,11 +3,11 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import reply_actions
-from qq_hermes_bridge.conversation_expression import (
+from estibot import reply_actions
+from estibot.conversation_expression import (
     ExpressionContextController, DirectExpressionController, HANDOFF, LANGUAGE,
 )
-from qq_hermes_bridge.conversation_plan_repair import RepairController
+from estibot.conversation_plan_repair import RepairController
 from test_conversation_controller import run, submit, READ, SKIP
 from test_conversation_social_plan import proposal, choose
 from test_answer_agent import turn
@@ -114,7 +114,7 @@ def test_source_text_is_json_data_not_a_new_identity_or_control():
 @pytest.mark.parametrize('stage', ['context', 'language'])
 def test_fixed_plan_reaches_expression_without_resampling_social_decision(stage):
     import asyncio
-    from qq_hermes_bridge import answer_agent
+    from estibot import answer_agent
 
     cls = ExpressionContextController if stage == 'context' else DirectExpressionController
     state = cls(targets(), fixed_decision='speak')
@@ -152,7 +152,7 @@ def test_fixed_plan_reaches_expression_without_resampling_social_decision(stage)
 
 
 def test_name_entry_can_join_without_falsifying_address_and_still_can_silence():
-    from qq_hermes_bridge.conversation_candidate import build
+    from estibot.conversation_candidate import build
     state=build('participation',targets(),name_entry=True)
     value=proposal(addressed_to_me=False)
     result,seen,_,_=run([submit(value),turn('作为被讨论者接一句。')],state=state)
@@ -163,7 +163,7 @@ def test_name_entry_can_join_without_falsifying_address_and_still_can_silence():
 
 
 def test_name_entry_does_not_bypass_existing_opportunity_draw_or_enable_other_entries():
-    from qq_hermes_bridge.conversation_candidate import build
+    from estibot.conversation_candidate import build
     for stage,name in [('',True),('context',False)]:
         state=build(stage,targets(),name_entry=name)
         assert not state.allow_unaddressed

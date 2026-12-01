@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from qq_hermes_bridge import jrrp
+from estibot import jrrp
 
 
 FIXED_NOW = datetime(2026, 6, 2, 21, 5, 25)

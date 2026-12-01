@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import action_tools
+from estibot import action_tools
 from test_answer_agent import turn
 from glm_test_helpers import run
 

@@ -1,6 +1,6 @@
-# qq-hermes canonical code graph
+# EstiBot canonical code graph
 
-This document maps module ownership and runtime data flow for `qq-hermes`.
+This document maps module ownership and runtime data flow for `EstiBot`.
 
 ## 1. Top-level runtime graph
 
@@ -11,7 +11,7 @@ NapCat / OneBot v11 (HTTP /onebot & Reverse WS /onebot/v11/ws)
 bridge.py (executes runtime.py in module namespace for compatibility)
         |
         v
-qq_hermes_bridge/runtime.py (_rt namespace coordinator + lifespan + ingress)
+estibot/runtime.py (_rt namespace coordinator + lifespan + ingress)
         |
         +-- ingress & routing --------> onebot.py / onebot_reverse_ws.py / events.py / handlers.py
         +-- group queues & locks -----> reply_queue.py / outbound.py / group_moderation.py
@@ -31,7 +31,7 @@ qq_hermes_bridge/runtime.py (_rt namespace coordinator + lifespan + ingress)
 
 ### Compatibility seam (`bridge.py` + `_rt`)
 
-`bridge.py` executes `qq_hermes_bridge/runtime.py` in `bridge`'s module globals so existing deployments (`bridge:app`) and tests (`monkeypatch.setattr(bridge, ...)`) can read and patch runtime symbols directly. Extracted runtime modules (`context_runtime.py`, `ocr_runtime.py`, `model_execution.py`, `direct_agent_runtime.py`, `admin_routes.py`, `media_commands_runtime.py`) take `rt` (`_RuntimeNamespace(globals())`) as their explicit first argument rather than binding globals at import time.
+`bridge.py` executes `estibot/runtime.py` in `bridge`'s module globals so existing deployments (`bridge:app`) and tests (`monkeypatch.setattr(bridge, ...)`) can read and patch runtime symbols directly. Extracted runtime modules (`context_runtime.py`, `ocr_runtime.py`, `model_execution.py`, `direct_agent_runtime.py`, `admin_routes.py`, `media_commands_runtime.py`) take `rt` (`_RuntimeNamespace(globals())`) as their explicit first argument rather than binding globals at import time.
 
 ## 2. Direct reply & native tool flow
 

@@ -8,7 +8,7 @@ import json
 from PIL import Image
 import pytest
 
-from qq_hermes_bridge import fun_commands, pjsk_stickers as stickers
+from estibot import fun_commands, pjsk_stickers as stickers
 from test_fun_runtime import setup_runtime, GROUP
 
 

@@ -1,7 +1,7 @@
 """Fixed-policy checks with invented local text; no effect evaluator."""
 import pytest
 
-from qq_hermes_bridge import prompt_service, response_discipline
+from estibot import prompt_service, response_discipline
 
 
 def test_policy_only_accepts_exact_flags_and_revalidates_forged_values():

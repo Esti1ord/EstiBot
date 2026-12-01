@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from qq_hermes_bridge import log_retention as lr, logging_utils, reply_trace
+from estibot import log_retention as lr, logging_utils, reply_trace
 
 TODAY = date(2026, 11, 16)
 

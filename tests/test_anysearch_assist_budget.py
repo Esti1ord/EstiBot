@@ -5,8 +5,8 @@ import httpx
 import pytest
 
 from test_search_runtime_v2_integration import _config
-from qq_hermes_bridge.search.providers import anysearch
-from qq_hermes_bridge.search.contracts import SearchRequest
+from estibot.search.providers import anysearch
+from estibot.search.contracts import SearchRequest
 
 
 @pytest.mark.parametrize('limit', [1, 8, 20])

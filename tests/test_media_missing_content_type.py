@@ -4,7 +4,7 @@ from io import BytesIO
 import httpx
 import pytest
 from PIL import Image
-from qq_hermes_bridge import media, media_fetch
+from estibot import media, media_fetch
 
 
 @pytest.mark.parametrize('fmt,mime', [('PNG', 'image/png'), ('JPEG', 'image/jpeg'), ('GIF', 'image/gif'), ('WEBP', 'image/webp')])

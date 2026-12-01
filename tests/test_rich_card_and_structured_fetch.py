@@ -6,9 +6,9 @@ import time
 import httpx
 import pytest
 
-from qq_hermes_bridge import group_file_reader as files
-from qq_hermes_bridge.message_content import extract_public_urls
-from qq_hermes_bridge.page_fetch import PageFetchConfig, SafePageFetcher
+from estibot import group_file_reader as files
+from estibot.message_content import extract_public_urls
+from estibot.page_fetch import PageFetchConfig, SafePageFetcher
 
 
 def segment(kind, **data):

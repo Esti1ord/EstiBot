@@ -2,8 +2,8 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge.reply_output import review_reply_format
-from qq_hermes_bridge import text_utils, transcript_prompt as tp
+from estibot.reply_output import review_reply_format
+from estibot import text_utils, transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
 from test_chat_event_input import event_data
 

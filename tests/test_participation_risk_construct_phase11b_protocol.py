@@ -674,7 +674,7 @@ def test_protocol_test_module_has_no_measurement_probability_decide_or_evaluator
             imported_names.append(node.module)
     assert imported_names == ["__future__", "ast", "hashlib", "json", "sys", "pathlib"]
     forbidden = (
-        "qq_hermes_bridge",
+        "estibot",
         "participation",
         "probability",
         "decide",

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import action_tools, group_moderation, text_sending
+from estibot import action_tools, group_moderation, text_sending
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_text_sending import scenario, finish, bodies
@@ -170,7 +170,7 @@ def test_resend_tool_passes_explicit_flag_not_fake_slash_message(monkeypatch):
 
 
 def test_resend_missing_image_returns_real_receipt_without_background_send(monkeypatch):
-    from qq_hermes_bridge.draw_command import GroupFlights
+    from estibot.draw_command import GroupFlights
     b, _, _, outputs, sent, execute = executor(monkeypatch)
     monkeypatch.setattr(b, 'DRAW_ENABLED', True)
     flights = GroupFlights()
@@ -219,7 +219,7 @@ def test_recall_during_status_build_prevents_delivery(monkeypatch):
 
 
 def test_resend_reuses_pixels_and_quota_without_generation(monkeypatch):
-    from qq_hermes_bridge import draw_command
+    from estibot import draw_command
     b, event, _, outputs, sent, execute = executor(monkeypatch)
     monkeypatch.setattr(b, 'DRAW_ENABLED', True)
     flights = draw_command.GroupFlights()

@@ -6,7 +6,7 @@
 
 The bridge uses one stdlib SQLite database per configured group for aggregate
 group style, per-user interaction preferences, controls, and bounded feedback.
-The canonical owner is `qq_hermes_bridge/style_learning/repository.py`.
+The canonical owner is `estibot/style_learning/repository.py`.
 
 SQLite is not a chat archive. It must never store raw messages, bot replies,
 prompts, nicknames outside the explicitly allowed private user preference field,

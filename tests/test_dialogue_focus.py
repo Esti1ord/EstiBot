@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import dialogue_focus, dialogue_frame, prompt_service
+from estibot import dialogue_focus, dialogue_frame, prompt_service
 
 
 def frame():

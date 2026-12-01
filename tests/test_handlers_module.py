@@ -1,4 +1,4 @@
-from qq_hermes_bridge import handlers
+from estibot import handlers
 
 
 def test_event_log_record_keeps_route_relevant_fields_only():

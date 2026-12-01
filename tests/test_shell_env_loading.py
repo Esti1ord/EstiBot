@@ -29,7 +29,7 @@ def test_shell_load_env_ignores_missing_file():
 
     script = f"""
 set -euo pipefail
-source {helper} /tmp/definitely-missing-qq-hermes-env
+source {helper} /tmp/definitely-missing-EstiBot-env
 printf 'ok\n'
 """
     result = subprocess.run(["bash", "-c", script], text=True, capture_output=True, check=True)

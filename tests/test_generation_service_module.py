@@ -1,5 +1,5 @@
-from qq_hermes_bridge import generation_service, model_output
-from qq_hermes_bridge.prompt_envelope import PromptMessage
+from estibot import generation_service, model_output
+from estibot.prompt_envelope import PromptMessage
 
 
 def test_text_generation_service_passes_provider_neutral_request_to_adapter():

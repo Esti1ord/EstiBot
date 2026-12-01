@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import prompt_envelope as pe, reply_actions, transcript_prompt as tp
+from estibot import prompt_envelope as pe, reply_actions, transcript_prompt as tp
 from test_answer_agent import turn
 from test_cache_prefix_optimization import minimal_request
 from test_dialogue_memory_context_repair import request

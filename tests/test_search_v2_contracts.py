@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from qq_hermes_bridge.search import contracts
+from estibot.search import contracts
 
 
 def _provenance(provider: str, role: str, variant: str) -> contracts.EvidenceProvenance:
@@ -61,5 +61,5 @@ def test_contracts_are_frozen_bounded_repr_hidden_and_runtime_independent():
         assert unsafe not in combined_repr
     with pytest.raises(dataclasses.FrozenInstanceError):
         intent.subject = "changed"
-    assert "qq_hermes_bridge.runtime" not in contracts.__dict__
+    assert "estibot.runtime" not in contracts.__dict__
     assert "search_provider" not in contracts.__dict__

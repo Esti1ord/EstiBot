@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import outbound
+from estibot import outbound
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure

@@ -9,7 +9,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
-from qq_hermes_bridge import persona_service
+from estibot import persona_service
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 

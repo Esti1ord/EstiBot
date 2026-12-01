@@ -5,10 +5,10 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import conversation_view as cv, generation_service as gs
-from qq_hermes_bridge import transcript_prompt as tp
-from qq_hermes_bridge.conversation_expression import ExpressionContextController, HANDOFF, MAX_HANDOFF_CHARS
-from qq_hermes_bridge.conversation_plan_repair import RepairController
+from estibot import conversation_view as cv, generation_service as gs
+from estibot import transcript_prompt as tp
+from estibot.conversation_expression import ExpressionContextController, HANDOFF, MAX_HANDOFF_CHARS
+from estibot.conversation_plan_repair import RepairController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit, READ
 from test_conversation_controller_runtime import configure

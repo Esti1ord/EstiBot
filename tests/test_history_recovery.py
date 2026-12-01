@@ -6,7 +6,7 @@ from datetime import datetime
 import pytest
 from fastapi import HTTPException
 
-from qq_hermes_bridge import chat_archive, history_query, history_recovery
+from estibot import chat_archive, history_query, history_recovery
 from test_admin_routes import load_bridge_module, FakeRequest
 
 AFTER = "2026-10-15T12:07:26+08:00"

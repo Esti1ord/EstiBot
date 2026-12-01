@@ -7,7 +7,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from qq_hermes_bridge import draw_quota, draw_command, image_generation, outbound, chat_archive, blocking_work, speaker_identity
+from estibot import draw_quota, draw_command, image_generation, outbound, chat_archive, blocking_work, speaker_identity
 from test_reply_actions import configure_native, GROUP
 from test_direct_reply_inflight import make_at_event
 

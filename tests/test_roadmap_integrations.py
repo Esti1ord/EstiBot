@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from qq_hermes_bridge import scheduled_speech
+from estibot import scheduled_speech
 from test_draw_command import GROUP, configure
 from test_scheduled_speech import runtime_setup
 
@@ -88,7 +88,7 @@ def test_recall_purges_both_buffers_before_archive_work(monkeypatch):
 
 
 def test_malformed_event_labels_and_reminder_credentials():
-    from qq_hermes_bridge import handlers, text_utils
+    from estibot import handlers, text_utils
     record = handlers.event_log_record({'post_type': ['unexpected'], 'message_type': 'untrusted label'})
     assert record['post_type'] == record['message_type'] == 'unknown'
     assert text_utils.contains_authentication_secret('use tvly-0123456789_-')

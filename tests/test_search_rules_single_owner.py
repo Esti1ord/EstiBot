@@ -1,5 +1,5 @@
 import pytest
-from qq_hermes_bridge import prompt_service, persona_prompt
+from estibot import prompt_service, persona_prompt
 from test_prompt_service_module import DIRECT_PROMPT_KWARGS
 
 

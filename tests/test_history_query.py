@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, chat_archive, history_query, memory_tools, speaker_identity
+from estibot import answer_agent, answer_tools, chat_archive, history_query, memory_tools, speaker_identity
 
 
 NOW = datetime.fromisoformat('2026-10-14T12:00:00+08:00').timestamp()
@@ -79,7 +79,7 @@ def test_accounts_renames_names_mentions_and_self_are_distinct(tmp_path):
     add(archive,mid=4,user=33,segments=[{'type':'at','data':{'qq':'999'}},{'type':'text','data':{'text':'叫机器人'}}])
     assert len(run(tool,speaker='22')['results'])==2
     label=keyer(101,'speaker','22')
-    from qq_hermes_bridge.speaker_identity import account_label
+    from estibot.speaker_identity import account_label
     assert len(run(tool,speaker=account_label(label))['results'])==2
     assert len(run(tool,speaker='新名')['results'])==2
     assert len(run(tool,mention='999')['results'])==1
@@ -221,7 +221,7 @@ def test_fetched_forward_metadata_and_local_find(tmp_path):
                           {'type':'forward','data':{'id':'remote'}}])
     expanded=[{'type':'forward','data':{'id':'remote','content':[
         {'type':'node','data':{'user_id':44,'nickname':'原作者','content':'旧讨论。'*5000+'最终北门'}}]}}]
-    from qq_hermes_bridge import message_content
+    from estibot import message_content
     text,complete=message_content.render_inline(expanded,max_chars=200000)
     assert archive.enrich_shared(101,'1',text,complete,message=expanded)=='stored'
     ref=run(tool,forward_speaker='44',reply_to='88',mention='67',query='北门')['results'][0]['message']

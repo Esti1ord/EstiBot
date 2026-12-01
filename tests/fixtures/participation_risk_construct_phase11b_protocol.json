@@ -507,9 +507,9 @@
     "runtime_integration": false
   },
   "future_owner_separation": {
-    "measurement_owner_path": "qq_hermes_bridge/participation_risk_construct.py",
-    "study_owner_path": "qq_hermes_bridge/participation_risk_construct_study.py",
-    "final_evaluator_path": "qq_hermes_bridge/participation_risk_construct_final_study.py",
+    "measurement_owner_path": "estibot/participation_risk_construct.py",
+    "study_owner_path": "estibot/participation_risk_construct_study.py",
+    "final_evaluator_path": "estibot/participation_risk_construct_final_study.py",
     "paths_must_be_pairwise_disjoint": true,
     "protocol_imports_or_executes_any_owner": false
   }

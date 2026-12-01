@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, image_memory, image_memory_search, memory_tools, speaker_identity
+from estibot import answer_agent, image_memory, image_memory_search, memory_tools, speaker_identity
 from test_memory_tools import setup_store, add_turn, NOW
 
 
@@ -40,7 +40,7 @@ def test_joint_speaker_time_topic_and_visual_query(tmp_path):
 
 
 def test_recent_image_survives_large_index(tmp_path, monkeypatch):
-    from qq_hermes_bridge import history_query
+    from estibot import history_query
     keyer, archive, tool = prepare(tmp_path)
     add_image(keyer, archive, tool)
     index = history_query.HistoryIndex(archive.config, 101)

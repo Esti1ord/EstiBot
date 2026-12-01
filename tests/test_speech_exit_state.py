@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, atmosphere_observer, conversation_controller as cc, turn_understanding as tu
+from estibot import answer_agent, atmosphere_observer, conversation_controller as cc, turn_understanding as tu
 from test_answer_agent import turn
 from test_conversation_controller import submit as controller_submit
 from test_conversation_controller_runtime import configure as configure_controller
@@ -14,7 +14,7 @@ from test_turn_understanding import submit as understand
 
 
 def install_state(monkeypatch, bridge):
-    from qq_hermes_bridge.speech_exit_state import State
+    from estibot.speech_exit_state import State
     state = State()
     monkeypatch.setattr(bridge, "SPEECH_EXIT_STATE", state)
     return state
@@ -99,7 +99,7 @@ def prepare(monkeypatch, *, actual_at=False, enabled=True, quote=False):
 
 
 def test_state_expiry_isolation_and_restart():
-    from qq_hermes_bridge.speech_exit_state import State
+    from estibot.speech_exit_state import State
     state = State()
     state.set("a" * 16, 1, now=100)
     state.set("b" * 16, 60, now=100)
@@ -113,7 +113,7 @@ def test_state_expiry_isolation_and_restart():
 
 
 def test_new_at_invalidates_only_older_inflight_withdrawals():
-    from qq_hermes_bridge.speech_exit_state import State
+    from estibot.speech_exit_state import State
     state = State()
     state.set("a" * 16, 10, now=100)
     state.clear("a" * 16, now=110)

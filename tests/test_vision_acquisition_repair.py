@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import image_preprocess, media, media_fetch, ocr_scheduler, vision
+from estibot import image_preprocess, media, media_fetch, ocr_scheduler, vision
 from test_reply_to_bot import load_bridge_module
 
 
@@ -123,7 +123,7 @@ async def test_runtime_slow_successful_fetch_reaches_preprocess_and_provider(mon
     ('open_images', {'images': [1], 'question': 'q'}, 20, 12),
 ])
 def test_agent_image_budget_covers_download_and_inference(tool, args, turn_budget, expected):
-    from qq_hermes_bridge import answer_agent
+    from estibot import answer_agent
     from test_answer_agent import turn
     responses = iter([turn(calls=[(tool, args)]), turn('answer')])
     budgets = []

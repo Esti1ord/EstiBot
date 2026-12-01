@@ -1,4 +1,4 @@
-from qq_hermes_bridge import reply_processing
+from estibot import reply_processing
 
 
 def test_direct_reply_success_result_includes_queue():

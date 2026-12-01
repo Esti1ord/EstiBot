@@ -51,7 +51,7 @@ class Handler(BaseHTTPRequestHandler):
         status = 200
         group = int(params.get('group_id', [10001])[0])
         if parsed.path == '/admin':
-            body = (ROOT / 'qq_hermes_bridge/admin_dashboard.html').read_bytes()
+            body = (ROOT / 'estibot/admin_dashboard.html').read_bytes()
             kind = 'text/html; charset=utf-8'
         else:
             kind = 'application/json'

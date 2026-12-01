@@ -7,7 +7,7 @@ import textwrap
 
 import pytest
 
-from qq_hermes_bridge import loop_watchdog
+from estibot import loop_watchdog
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -59,7 +59,7 @@ def test_actual_timer_exits_only_for_stalled_loop(blocking):
     # pytest. Async wait models a slow provider; time.sleep blocks the loop.
     script = textwrap.dedent(f"""
         import asyncio, time
-        from qq_hermes_bridge.loop_watchdog import LoopWatchdog
+        from estibot.loop_watchdog import LoopWatchdog
         async def main():
             watchdog = LoopWatchdog(.4)
             watchdog.start()

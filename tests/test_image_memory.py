@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import image_memory, memory_tools, media, speaker_identity
+from estibot import image_memory, memory_tools, media, speaker_identity
 
 
 @pytest.fixture
@@ -79,7 +79,7 @@ def test_unsafe_paths_and_missing_read_do_not_create(store, tmp_path):
 
 
 def test_search_images_tool_uses_fresh_eligibility(store, tmp_path):
-    from qq_hermes_bridge import chat_archive
+    from estibot import chat_archive
     store.put(("a" * 64,), "天文图片", kind="basic", now=1000)
     config = chat_archive.config_from_values("true", "jsonl", str(tmp_path / "archive"), "12000")
     archive = chat_archive.ChatArchive(config)

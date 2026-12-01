@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import action_tools, glm_group_reply, text_sending, transcript_prompt as tp
+from estibot import action_tools, glm_group_reply, text_sending, transcript_prompt as tp
 from glm_test_helpers import plan, run
 from test_answer_agent import turn
 from test_glm_reply import config

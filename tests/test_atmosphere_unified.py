@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from qq_hermes_bridge import atmosphere_observer as ao, native_chat, speaker_identity
+from estibot import atmosphere_observer as ao, native_chat, speaker_identity
 from test_atmosphere_observer import rows, turn as observation
 from test_answer_agent import turn
 from test_conversation_controller_runtime import configure as configure_controller

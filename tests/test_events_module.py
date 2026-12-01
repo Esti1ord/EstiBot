@@ -1,6 +1,6 @@
 from collections import deque
 
-from qq_hermes_bridge import events
+from estibot import events
 
 
 def test_event_dedupe_key_prefers_message_id():

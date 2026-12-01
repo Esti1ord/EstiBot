@@ -9,11 +9,11 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config, runtime_stats, metrics
-from qq_hermes_bridge.search.contracts import Evidence, SearchRequest, SearchResponse, SearchTurn
-from qq_hermes_bridge.search.providers import deepseek
-from qq_hermes_bridge.search.runtime import SearchRuntime
-from qq_hermes_bridge.search.stack import build_v2_stack
+from estibot import search_config, runtime_stats, metrics
+from estibot.search.contracts import Evidence, SearchRequest, SearchResponse, SearchTurn
+from estibot.search.providers import deepseek
+from estibot.search.runtime import SearchRuntime
+from estibot.search.stack import build_v2_stack
 from test_search_runtime_v2_integration import _config
 
 
@@ -203,7 +203,7 @@ def test_cancellation_never_starts_another_source():
 
 @pytest.mark.parametrize('name', ['anysearch', 'searxng'])
 def test_existing_backup_preserves_authorized_native_query(name):
-    from qq_hermes_bridge.search.providers import anysearch, searxng
+    from estibot.search.providers import anysearch, searxng
     cfg = config()
     p = (anysearch.AnySearchProvider(cfg, route=cfg.assist) if name == 'anysearch'
          else searxng.SearxngProvider(cfg, route=cfg.fallback))

@@ -1,5 +1,5 @@
 import pytest
-from qq_hermes_bridge import native_chat, reply_actions
+from estibot import native_chat, reply_actions
 from test_answer_agent import turn
 from test_answer_agent_budget_recovery import run
 from test_reply_actions import targets

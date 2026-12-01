@@ -1,7 +1,7 @@
 """Invented rich-message continuity, source attribution and latency seams."""
 import asyncio
 import json
-from qq_hermes_bridge import chat_archive, media, message_content, native_chat, onebot, shared_messages
+from estibot import chat_archive, media, message_content, native_chat, onebot, shared_messages
 from test_shared_messages import event, owner, run, seg
 from test_memory_tools import NOW, add_turn, setup_store
 from test_direct_reply_inflight import configure_bridge, load_bridge_module

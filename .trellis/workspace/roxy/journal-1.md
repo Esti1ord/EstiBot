@@ -15,7 +15,7 @@
 
 ### Summary
 
-Split root bridge.py into a thin compatibility shim with runtime in qq_hermes_bridge/runtime.py; added typed config scaffold, dependency-free content-safe Prometheus /metrics endpoint, docs, tests, and backend specs.
+Split root bridge.py into a thin compatibility shim with runtime in estibot/runtime.py; added typed config scaffold, dependency-free content-safe Prometheus /metrics endpoint, docs, tests, and backend specs.
 
 ### Main Changes
 

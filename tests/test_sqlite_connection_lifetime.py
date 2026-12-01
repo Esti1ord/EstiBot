@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from qq_hermes_bridge import model_usage
+from estibot import model_usage
 from test_model_usage import payload
 
 

@@ -5,8 +5,8 @@ import time
 import httpx
 import pytest
 
-from qq_hermes_bridge import model_client
-from qq_hermes_bridge.prompt_envelope import PromptMessage
+from estibot import model_client
+from estibot.prompt_envelope import PromptMessage
 
 
 def test_direct_http_provider_aliases_are_owned_by_neutral_client_module():

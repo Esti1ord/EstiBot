@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import chat_archive
+from estibot import chat_archive
 
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
@@ -55,7 +55,7 @@ def test_config_formats_and_invalid_or_disabled_fail_closed(tmp_path):
 
 def test_index_waits_for_paired_archive_rollback(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
-    from qq_hermes_bridge import history_query
+    from estibot import history_query
 
     archive = chat_archive.ChatArchive(config(tmp_path / 'archive'))
     assert archive.archive_inbound(event()) == 'stored'

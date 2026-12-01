@@ -1,4 +1,4 @@
-"""Lightweight Prometheus text metrics for the qq-hermes bot service.
+"""Lightweight Prometheus text metrics for the EstiBot bot service.
 
 This module intentionally avoids the external ``prometheus_client`` dependency so
 production deployments can expose basic metrics without changing install steps.
@@ -15,7 +15,7 @@ from typing import Any, Iterable
 
 from . import model_usage
 
-METRIC_PREFIX = "qq_hermes_"
+METRIC_PREFIX = "estibot_"
 CONTENT_TYPE = "text/plain; version=0.0.4; charset=utf-8"
 
 _UNSAFE_LABEL_FRAGMENTS = frozenset({

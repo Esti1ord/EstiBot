@@ -5,10 +5,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config
-from qq_hermes_bridge.search import contracts
-from qq_hermes_bridge.search.providers import SearchProvider
-from qq_hermes_bridge.search.providers import tavily
+from estibot import search_config
+from estibot.search import contracts
+from estibot.search.providers import SearchProvider
+from estibot.search.providers import tavily
 
 
 def _config(
@@ -33,7 +33,7 @@ def _config(
 
 def test_canonical_tavily_module_has_no_runtime_or_legacy_transport_dependency():
     source = Path(tavily.__file__).read_text(encoding="utf-8")
-    assert "qq_hermes_bridge.runtime" not in source
+    assert "estibot.runtime" not in source
     assert "search_service" not in source
     assert "search_provider" not in source
 

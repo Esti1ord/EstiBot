@@ -316,7 +316,7 @@ async def generate_direct_agent_reply(rt: Any,
                 group_config_dir=rt.GROUP_CONFIG_DIR,
             )
         if name == "calculate" and controller_state is not None:
-            from qq_hermes_bridge import calculator
+            from estibot import calculator
             return calculator.calculate(args.get("expression"))
         if name in {"web_search", "read_url", "read_evidence"}:
             return await research.execute(name, args, timeout)

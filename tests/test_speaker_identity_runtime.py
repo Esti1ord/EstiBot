@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import speaker_identity
+from estibot import speaker_identity
 
 
 @pytest.fixture

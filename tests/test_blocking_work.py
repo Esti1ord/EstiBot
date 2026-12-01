@@ -4,7 +4,7 @@ import threading
 
 import pytest
 
-from qq_hermes_bridge.blocking_work import BoundedWork, Busy, TimedOut
+from estibot.blocking_work import BoundedWork, Busy, TimedOut
 
 
 async def entered(event):

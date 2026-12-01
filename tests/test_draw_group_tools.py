@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, draw_command, image_generation
+from estibot import answer_agent, answer_tools, draw_command, image_generation
 from test_draw_command import configure, GROUP
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
@@ -125,7 +125,7 @@ def test_actual_main_model_calls_draw_without_waiting_for_image(monkeypatch):
 
 
 def test_draw_is_opt_in_and_never_a_subagent_read_tool():
-    from qq_hermes_bridge import subagent, turn_understanding
+    from estibot import subagent, turn_understanding
     assert 'draw' not in subagent.READ_TOOLS | turn_understanding.READ_TOOLS
     assert not answer_tools.enabled_tools(web=False, memory=False, images=False)
     assert answer_tools.enabled_tools(web=False, memory=False, images=False, draw=True) == [answer_agent.DRAW_TOOL]
@@ -133,7 +133,7 @@ def test_draw_is_opt_in_and_never_a_subagent_read_tool():
 
 @pytest.mark.parametrize('required,early', [(False, False), (False, True), (True, True)])
 def test_controller_drawing_respects_participation_and_preserves_plan(required, early):
-    from qq_hermes_bridge import conversation_controller
+    from estibot import conversation_controller
     from test_reply_actions import targets
     from test_conversation_controller import submit, SKIP
     state = conversation_controller.Controller(targets())
@@ -205,7 +205,7 @@ def test_invalid_image_diagnostics_are_content_free(payload, stage):
 
 def test_invalid_image_is_not_misreported_as_invalid_json(monkeypatch):
     import httpx
-    from qq_hermes_bridge import model_usage
+    from estibot import model_usage
     monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
     observations = []
     def record(payload, **kwargs):

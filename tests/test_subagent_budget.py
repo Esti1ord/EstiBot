@@ -4,9 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge.answer_budget import Budget
-from qq_hermes_bridge import source_lifetime
-from qq_hermes_bridge.native_chat import Turn, parse_turn
+from estibot.answer_budget import Budget
+from estibot import source_lifetime
+from estibot.native_chat import Turn, parse_turn
 
 
 def test_atomic_child_reservations_preserve_parent_and_settle():

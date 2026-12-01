@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_budget, native_chat, subagent
+from estibot import answer_budget, native_chat, subagent
 from test_answer_agent import turn
 from test_subagent import finish
 from test_conversation_controller import submit, plan

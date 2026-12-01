@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import onebot, prompt_service as ps, speaker_identity as si
+from estibot import onebot, prompt_service as ps, speaker_identity as si
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native
@@ -24,7 +24,7 @@ def setup_event(monkeypatch, *, custom=False):
     monkeypatch.setattr(bridge, "PROMPT_RENDERER", "transcript_v1")
     monkeypatch.setattr(bridge, "PROACTIVE_NAME_TRIGGERS", ("esti",))
     if custom:
-        from qq_hermes_bridge import persona_prompt as pp
+        from estibot import persona_prompt as pp
         monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda *a:
             pp.bundle("按平台来源理解消息。", pp.GROUP_ROLE_HEADER + "\n管理员设定的虚构学徒。"))
     event = make_at_event(text="", message_id=81)

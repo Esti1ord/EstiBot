@@ -3,7 +3,7 @@ from io import BytesIO
 
 import pytest
 
-from qq_hermes_bridge import image_preprocess, media, media_fetch
+from estibot import image_preprocess, media, media_fetch
 
 PIL = pytest.importorskip("PIL")
 from PIL import Image, ImageDraw

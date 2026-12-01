@@ -1,6 +1,6 @@
 ---
 name: esti-development
-description: 在 qq-hermes 中按维护者的协作与产品偏好设计、排查和改进 Esti。适用于群聊发言、模型与工具链路、运行评测，以及从方案评审推进到上线的工作。
+description: 在 EstiBot 中按维护者的协作与产品偏好设计、排查和改进 Esti。适用于群聊发言、模型与工具链路、运行评测，以及从方案评审推进到上线的工作。
 ---
 
 # 按维护者的习惯改进 Esti

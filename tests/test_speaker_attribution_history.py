@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import transcript_prompt as tp, reply_actions as ra, conversation_view as cv
-from qq_hermes_bridge.speaker_identity import GroupAccounts
+from estibot import transcript_prompt as tp, reply_actions as ra, conversation_view as cv
+from estibot.speaker_identity import GroupAccounts
 from test_chat_event_input import event_data
 from test_transcript_focus_wiring import focused, anchors
 from test_cache_prefix_optimization import minimal_request

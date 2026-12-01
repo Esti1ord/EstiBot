@@ -6,7 +6,7 @@ import gzip
 import httpx
 import pytest
 
-from qq_hermes_bridge import page_fetch
+from estibot import page_fetch
 
 
 def public_resolver(host, port, **kwargs):

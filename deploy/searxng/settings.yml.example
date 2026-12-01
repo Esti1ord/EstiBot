@@ -5,7 +5,7 @@ use_default_settings:
       - yandex
 
 general:
-  instance_name: "qq-hermes local search"
+  instance_name: "EstiBot local search"
 
 search:
   safe_search: 0
@@ -28,7 +28,7 @@ server:
   image_proxy: false
 
 outgoing:
-  verify: /etc/ssl/certs/qq-hermes-host-ca.crt
+  verify: /etc/ssl/certs/EstiBot-host-ca.crt
 
 ui:
   static_use_hash: true

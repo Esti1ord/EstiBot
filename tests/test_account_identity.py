@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import onebot, reply_resolution, speaker_identity
+from estibot import onebot, reply_resolution, speaker_identity
 from test_memory_tools import setup_store, add_turn
 from test_chat_event_input import event_data
 

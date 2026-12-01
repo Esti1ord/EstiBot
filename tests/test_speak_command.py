@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from qq_hermes_bridge import speak_command, voice_output
+from estibot import speak_command, voice_output
 from test_reply_actions import configure_native, GROUP
 from test_direct_reply_inflight import make_at_event
 from test_voice_output import SCRIPT, SPOKEN, WRITTEN, VOICE_CONTROL, wav

@@ -9,10 +9,10 @@ import pickle
 
 import pytest
 
-from qq_hermes_bridge import answer_tools, generation_service, model_routing, reply_actions
-from qq_hermes_bridge import transcript_prompt as tp
-from qq_hermes_bridge.search import evidence_capsule as ec
-from qq_hermes_bridge.search.contracts import SearchTurn
+from estibot import answer_tools, generation_service, model_routing, reply_actions
+from estibot import transcript_prompt as tp
+from estibot.search import evidence_capsule as ec
+from estibot.search.contracts import SearchTurn
 from test_admin_routes import load_bridge_module
 from test_dialogue_memory_context_repair import request
 from test_public_evidence_followup import capsule

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import group_moderation as gm
+from estibot import group_moderation as gm
 from test_draw_command import configure, GROUP, png
 from test_direct_reply_inflight import make_at_event
 
@@ -33,7 +33,7 @@ def setup(monkeypatch, tmp_path):
 
 
 async def invoke_moderation(bridge, event):
-    from qq_hermes_bridge import action_tools
+    from estibot import action_tools
     action, uid = gm.command(event)
     targets = bridge.reply_action_targets_for_event(event, '虚构管理员请求')
     token = next((p[0] for p in targets.people if str(p[1]) == str(uid)), 'missing')

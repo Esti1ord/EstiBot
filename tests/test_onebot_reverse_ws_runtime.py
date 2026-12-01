@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 
-from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
+from estibot.onebot_reverse_ws import ReverseOneBot
 
 
 def test_replacement_socket_retains_new_session_and_receives_rpc():

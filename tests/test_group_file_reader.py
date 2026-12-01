@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import group_file_reader
+from estibot import group_file_reader
 from test_direct_reply_inflight import load_bridge_module
 from test_rich_card_and_structured_fetch import pdf_bytes
 from test_telegram_adapter import GROUP, runtime, update

@@ -57,7 +57,7 @@ active filename before replacing them with another verified compatible build;
 restart only after the replacement passes the same probe and storage tests.
 Removing the local library exposes the Conda regression again, so the startup
 preflight deliberately blocks that version. A known-good alternate interpreter
-can also be selected through the existing `QQ_HERMES_PYTHON` setting after
+can also be selected through the existing `ESTIBOT_PYTHON` setting after
 verification. Do not delete memories or silently resume the known-bad library.
 
 Public upstream references:

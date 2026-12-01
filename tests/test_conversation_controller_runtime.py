@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from qq_hermes_bridge import conversation_controller as cc, native_chat
+from estibot import conversation_controller as cc, native_chat
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_view_runtime import configure as configure_view

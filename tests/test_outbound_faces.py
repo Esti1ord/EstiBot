@@ -1,7 +1,7 @@
 """QQ face labels reach the common sender as native segments, without live I/O."""
 import pytest
 
-from qq_hermes_bridge import message_content, outbound
+from estibot import message_content, outbound
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_reply_actions import GROUP

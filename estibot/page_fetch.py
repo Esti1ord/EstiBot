@@ -502,7 +502,7 @@ class _BorrowedTransport(httpx.BaseTransport):
 
 
 def _bounded_public_get(url, *, transport, resolver, deadline, max_bytes, accept, max_redirects: int = 3, reject_secrets=False):
-    headers = {"Accept": accept, "Accept-Encoding": "identity", "User-Agent": "qq-hermes-search-fetch/1"}
+    headers = {"Accept": accept, "Accept-Encoding": "identity", "User-Agent": "EstiBot-search-fetch/1"}
     for hop in range(max_redirects + 1):
         if time.monotonic() >= deadline:
             raise TimeoutError
@@ -656,7 +656,7 @@ class SafePageFetcher:
                     # Read raw bytes below. Rejecting an origin that ignores
                     # identity encoding avoids a one-chunk decompression bomb.
                     "Accept-Encoding": "identity",
-                    "User-Agent": "qq-hermes-search-fetch/1",
+                    "User-Agent": "EstiBot-search-fetch/1",
                 },
             ) as client:
                 for hop in range(self.config.max_redirects + 1):

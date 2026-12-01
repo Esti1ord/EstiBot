@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import dialogue_frame
+from estibot import dialogue_frame
 
 
 MODULE_PATH = Path(dialogue_frame.__file__)

@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import group_moderation
+from estibot import group_moderation
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure

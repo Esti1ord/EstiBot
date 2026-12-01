@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import command_utils
+from estibot import command_utils
 from test_persona_and_commands import load_bridge_module, make_event
 
 

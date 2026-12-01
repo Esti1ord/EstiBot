@@ -21,15 +21,15 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from qq_hermes_bridge import (
+from estibot import (
     action_tools as production_actions, answer_agent, answer_budget, answer_tools, calculator, conversation_candidate,
     conversation_view, dialogue_focus, dialogue_frame, glm_group_reply, model_client, native_chat,
     openai_compat, outbound, prompt_service, prompt_time, reply_actions, response_discipline,
     search_reply, text_sending, transcript_prompt,
 )
-from qq_hermes_bridge.reply_output import plain_text_reply, review_reply_format
-from qq_hermes_bridge.search.contracts import Evidence, PageVerification
-from qq_hermes_bridge.speaker_identity import GroupAccounts
+from estibot.reply_output import plain_text_reply, review_reply_format
+from estibot.search.contracts import Evidence, PageVerification
+from estibot.speaker_identity import GroupAccounts
 
 DEFAULT_SUITE = ROOT / "tests/fixtures/group_logic_benchmark.json"
 DEFAULT_MODEL = "GLM-5.3-Flash"

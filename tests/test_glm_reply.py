@@ -3,7 +3,7 @@ import asyncio
 import json
 import time
 
-from qq_hermes_bridge import answer_budget, glm_group_reply as glm_reply, model_client, native_chat
+from estibot import answer_budget, glm_group_reply as glm_reply, model_client, native_chat
 from glm_test_helpers import evaluate, synthetic_glm_case
 
 
@@ -205,7 +205,7 @@ def test_native_text_binding_uses_the_same_public_answer_and_preserves_schema():
 
 
 def test_model_followup_keeps_the_subject_it_selected_after_delivery():
-    from qq_hermes_bridge import text_sending
+    from estibot import text_sending
 
     view = glm_reply.View({"实际提及": []}, {}, {}, "")
     calls = []

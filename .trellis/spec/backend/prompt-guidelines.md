@@ -257,7 +257,7 @@ the complete accepted body through the existing delivery owners.
 
 Use this scenario when changing search configuration, policy, planning, provider
 requests, ranking, assessment, prompt evidence, or visible search-backed replies.
-Search is a qq-hermes capability, not a model tool/skill/session capability.
+Search is a EstiBot capability, not a model tool/skill/session capability.
 
 ### Canonical signatures
 
@@ -364,7 +364,7 @@ role alias, provider factory, conversion layer, or combined final-response cache
   `1.0`, with qualified-evidence false refusal as a hard failure.
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
+./venv/bin/python -m estibot.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
 GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
 ```
 
@@ -404,7 +404,7 @@ diagnostics.
 
 ## Typed prompt envelope and role transport
 
-- `qq_hermes_bridge.prompt_envelope` owns pure immutable prompt-part, message,
+- `estibot.prompt_envelope` owns pure immutable prompt-part, message,
   precedence, diagnostic, and rendered-envelope contracts. It must not import
   runtime, storage, provider, transport, or Hermes state.
 - The only precedence order is: hard invariant, current task/facts, conversation
@@ -438,7 +438,7 @@ naturalness baseline, and strict search evaluator tests.
 
 ## Conversation state and ReplyBrief
 
-- `qq_hermes_bridge.conversation_state` is the pure deterministic owner for
+- `estibot.conversation_state` is the pure deterministic owner for
   bounded turn signals, conversation state, `ReplyBrief`, proactive silence, and
   reply-act-aware style guidance. It imports only the standard library and never
   reads runtime, provider, storage, model, network, OneBot, QQ, or Hermes state.
@@ -483,7 +483,7 @@ pickle/repr safety.
 - `social_v2` is the production-default prompt compiler. `legacy` and `envelope`
   remain explicit rollback/comparison renderers; missing or invalid renderer
   values select the production default.
-- The tracked `qq_hermes_bridge/base_persona.md` is the canonical default stable
+- The tracked `estibot/base_persona.md` is the canonical default stable
   identity. Render stable identity once. Per-group persona is a neutralized
   administrator preference below current task/facts, never a second identity or
   a way to override hard invariants.
@@ -526,7 +526,7 @@ dynamic untrusted/admin injection path.
 
 ## Group culture style learning
 
-- `qq_hermes_bridge.style_learning` owns pure immutable contracts, sanitized
+- `estibot.style_learning` owns pure immutable contracts, sanitized
   aggregate extraction, repository/service policy, qualification, decay, approved
   tokens, and abstract style-card rendering. Pure modules do not import runtime,
   provider, model, OneBot, QQ, network, or Hermes state.
@@ -614,7 +614,7 @@ suite.
 
 ## Ephemeral session rhythm
 
-- `qq_hermes_bridge.session_rhythm` owns pure immutable aggregate signals/state/
+- `estibot.session_rhythm` owns pure immutable aggregate signals/state/
   cards, bounded LRU tracking, TTL/topic reset, style resolution, proactive
   suppress-only clamps, and content-safe diagnostics. It imports only stdlib and
   never persists state or imports runtime/storage/provider/model/OneBot/QQ/Hermes.

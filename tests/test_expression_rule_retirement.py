@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import conversation_voice, persona_prompt, prompt_service, transcript_prompt
-from qq_hermes_bridge.conversation_expression import ExpressionContextController
+from estibot import conversation_voice, persona_prompt, prompt_service, transcript_prompt
+from estibot.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
 from test_conversation_social_plan import proposal, targets
@@ -28,7 +28,7 @@ RETIRED = (
 @pytest.mark.parametrize("renderer", ["legacy", "envelope", "social", "transcript"])
 @pytest.mark.parametrize("custom", [False, True])
 def test_live_prompt_paths_do_not_instruct_unsolicited_disclaimers(renderer, custom):
-    base = (Path(__file__).resolve().parents[1] / "qq_hermes_bridge/base_persona.md").read_text()
+    base = (Path(__file__).resolve().parents[1] / "estibot/base_persona.md").read_text()
     role = persona_prompt.GROUP_ROLE_HEADER + "\n虚构管理员角色。" if custom else ""
     options = {**DIRECT_PROMPT_KWARGS, "persona": persona_prompt.bundle(base, role),
                "total_budget_chars": 48000}
@@ -61,7 +61,7 @@ def test_unresolved_is_retained_as_data_without_body_or_word_filter(body):
 
 @pytest.mark.parametrize("status", ["disabled", "failed"])
 def test_search_status_does_not_prescribe_a_disclaimer_or_question(status):
-    from qq_hermes_bridge.search.rendering import render_context
+    from estibot.search.rendering import render_context
     text = render_context(status=status, response=None)
     assert not any(rule in text for rule in RETIRED)
     assert "不虚构核查结果" in text

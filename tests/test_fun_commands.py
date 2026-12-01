@@ -7,7 +7,7 @@ import json
 from PIL import Image
 import pytest
 
-from qq_hermes_bridge import daily_report, fun_commands, history_query, source_lifetime
+from estibot import daily_report, fun_commands, history_query, source_lifetime
 from test_history_query import setup, add, NOW
 
 

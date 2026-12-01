@@ -3,7 +3,7 @@ import asyncio
 import json
 from types import SimpleNamespace
 
-from qq_hermes_bridge import history_query
+from estibot import history_query
 from test_answer_agent import turn
 from test_direct_reply_inflight import configure_bridge, load_bridge_module, make_at_event
 from test_history_query import add, setup

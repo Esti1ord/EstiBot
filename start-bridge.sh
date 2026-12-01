@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASE_DIR="${QQ_HERMES_BASE_DIR:-/home/roxy/qq-hermes}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE_DIR="${ESTIBOT_BASE_DIR:-$SCRIPT_DIR}"
 if [ -f "$BASE_DIR/scripts/load_env.sh" ]; then
-  # shellcheck source=/home/roxy/qq-hermes/scripts/load_env.sh
+  # shellcheck source=scripts/load_env.sh
   source "$BASE_DIR/scripts/load_env.sh" "$BASE_DIR/.env"
 fi
-BASE_DIR="${QQ_HERMES_BASE_DIR:-$BASE_DIR}"
-PYTHON_BIN="${QQ_HERMES_PYTHON:-$BASE_DIR/venv/bin/python}"
-HOST="${QQ_HERMES_HOST:-0.0.0.0}"
-PORT="${QQ_HERMES_PORT:-18765}"
-APP="${QQ_HERMES_APP:-bridge:app}"
+BASE_DIR="${ESTIBOT_BASE_DIR:-$BASE_DIR}"
+PYTHON_BIN="${ESTIBOT_PYTHON:-$BASE_DIR/venv/bin/python}"
+HOST="${ESTIBOT_HOST:-0.0.0.0}"
+PORT="${ESTIBOT_PORT:-18765}"
+APP="${ESTIBOT_APP:-bridge:app}"
 
 cd "$BASE_DIR"
 

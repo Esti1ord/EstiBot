@@ -1,8 +1,8 @@
 """Invented C contracts; semantic/action suitability is reserved for humans."""
 import pytest
 
-from qq_hermes_bridge import reply_actions, conversation_controller as cc
-from qq_hermes_bridge import conversation_social_plan as social
+from estibot import reply_actions, conversation_controller as cc
+from estibot import conversation_social_plan as social
 from test_answer_agent import turn
 from test_conversation_controller import run, plan, submit, SKIP
 

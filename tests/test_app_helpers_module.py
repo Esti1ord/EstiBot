@@ -1,4 +1,4 @@
-from qq_hermes_bridge import app_helpers
+from estibot import app_helpers
 
 
 def test_health_response_is_minimal_by_default():

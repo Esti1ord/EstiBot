@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, reply_actions
+from estibot import answer_agent, reply_actions
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP, configure_native, targets

@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import native_chat, runtime_stats
+from estibot import native_chat, runtime_stats
 from test_conversation_controller_runtime import configure
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP

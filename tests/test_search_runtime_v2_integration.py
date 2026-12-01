@@ -10,17 +10,17 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from qq_hermes_bridge import answer_tools, page_fetch, search_config
-from qq_hermes_bridge.search.cache import compose_provider_route
-from qq_hermes_bridge.search.contracts import (
+from estibot import answer_tools, page_fetch, search_config
+from estibot.search.cache import compose_provider_route
+from estibot.search.contracts import (
     Evidence,
     SearchExecutionSummary,
     SearchResponse,
     SearchTurn,
 )
-from qq_hermes_bridge.search.rendering import evidence_context, render_context, render_evidence
-from qq_hermes_bridge.search.runtime import SearchRuntime
-from qq_hermes_bridge.search.stack import (
+from estibot.search.rendering import evidence_context, render_context, render_evidence
+from estibot.search.runtime import SearchRuntime
+from estibot.search.stack import (
     RouteReadiness,
     SearchV2Stack,
     build_v2_stack,
@@ -364,7 +364,7 @@ def test_stack_factory_fails_closed_for_missing_auth_or_duplicate_identity(monke
     assert stack.assist is None
 
     monkeypatch.setenv("TEST_ANYSEARCH_KEY", "fake-assist-secret")
-    from qq_hermes_bridge.search import stack as stack_module
+    from estibot.search import stack as stack_module
     monkeypatch.setattr(stack_module.tavily, "route_identity", lambda _route: ("same", "identity"))
     monkeypatch.setattr(stack_module.anysearch, "route_identity", lambda _route: ("same", "identity"))
     monkeypatch.setattr(stack_module.searxng, "route_identity", lambda _route: ("same", "identity"))

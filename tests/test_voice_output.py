@@ -12,7 +12,7 @@ from dataclasses import replace
 import httpx
 import pytest
 
-from qq_hermes_bridge import answer_agent, chat_archive, outbound, reply_trace, song_cover, voice_output, voice_service
+from estibot import answer_agent, chat_archive, outbound, reply_trace, song_cover, voice_output, voice_service
 from test_answer_agent import turn
 from test_reply_actions import GROUP, configure_native, targets
 from test_direct_reply_inflight import make_at_event
@@ -701,7 +701,7 @@ def test_sing_song_single_round_and_standalone_record(monkeypatch, intro):
 
 def test_sing_song_quotes_requesting_message_with_formatted_title_and_artist(monkeypatch):
     from test_text_sending import scenario
-    from qq_hermes_bridge import media_commands_runtime
+    from estibot import media_commands_runtime
     assert media_commands_runtime._format_song_caption('《晴天》 周杰伦') == '《晴天》 - 周杰伦'
     assert media_commands_runtime._format_song_caption('周杰伦 《晴天》') == '《晴天》 - 周杰伦'
     assert media_commands_runtime._format_song_caption('《晴天》 - 周杰伦') == '《晴天》 - 周杰伦'

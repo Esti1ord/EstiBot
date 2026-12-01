@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import speak_command, voice_output, voice_service
+from estibot import speak_command, voice_output, voice_service
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_direct_reply_inflight import make_at_event

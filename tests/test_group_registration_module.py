@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import group_registration
+from estibot import group_registration
 
 
 def register(tmp_path: Path, group_id: int = 123456789):

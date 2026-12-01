@@ -6,10 +6,10 @@ services:
       - "127.0.0.1:${SEARXNG_HOST_PORT:-18888}:8080"
     environment:
       SEARXNG_BASE_URL: http://127.0.0.1:${SEARXNG_HOST_PORT:-18888}/
-      SSL_CERT_FILE: /etc/ssl/certs/qq-hermes-host-ca.crt
+      SSL_CERT_FILE: /etc/ssl/certs/EstiBot-host-ca.crt
     volumes:
       - ./settings.yml:/etc/searxng/settings.yml:ro
-      - ./host-ca-certificates.crt:/etc/ssl/certs/qq-hermes-host-ca.crt:ro
+      - ./host-ca-certificates.crt:/etc/ssl/certs/EstiBot-host-ca.crt:ro
     security_opt:
       - no-new-privileges:true
     tmpfs:

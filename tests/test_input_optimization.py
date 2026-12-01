@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, conversation_voice, reply_actions
+from estibot import answer_agent, conversation_voice, reply_actions
 from test_answer_agent import turn
 
 
@@ -73,7 +73,7 @@ def test_native_policy_is_reused_and_trigger_does_not_change_system(required):
 
 
 def test_empty_directories_are_absent_and_nonempty_sources_keep_their_origin():
-    from qq_hermes_bridge import answer_tools
+    from estibot import answer_tools
     empty = answer_tools.turn_context(current_time="fixture time", images=[], observations=(), links=[], shared=[])
     assert empty == "当前时间：fixture time"
     full = answer_tools.turn_context(current_time="fixture time",
@@ -106,8 +106,8 @@ def test_capability_names_survive_closed_retrieval_without_inventing_tools():
 
 def test_long_current_evidence_can_be_expanded_locally_without_refetch_or_loss():
     from datetime import datetime
-    from qq_hermes_bridge import answer_tools
-    from qq_hermes_bridge.search.contracts import Evidence, PageVerification, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
+    from estibot import answer_tools
+    from estibot.search.contracts import Evidence, PageVerification, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
     text = "原始网页正文。" * 900 + "仅在特定条件下可用，不能保证成功。"
     calls = []
     class Runtime:
@@ -133,8 +133,8 @@ def test_long_current_evidence_can_be_expanded_locally_without_refetch_or_loss()
 
 def test_current_evidence_local_read_preserves_prior_success_after_failed_recheck():
     from datetime import datetime
-    from qq_hermes_bridge import answer_tools
-    from qq_hermes_bridge.search.contracts import Evidence, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
+    from estibot import answer_tools
+    from estibot.search.contracts import Evidence, SearchOutcome, SearchIntent, SearchResponse, SearchTurn
     outcomes = [SearchResponse(True, (Evidence("fixture", "https://example.com/fixture", "原始成功资料"),)),
                 SearchResponse(False, error_type="timeout")]
     class Runtime:
@@ -149,7 +149,7 @@ def test_current_evidence_local_read_preserves_prior_success_after_failed_rechec
 
 
 def test_image_context_deduplicates_only_same_numbered_observation(monkeypatch):
-    from qq_hermes_bridge import media
+    from estibot import media
     from test_reply_actions import configure_native, GROUP
     from test_direct_reply_inflight import make_at_event
     bridge = configure_native(monkeypatch)
@@ -176,7 +176,7 @@ def test_image_context_deduplicates_only_same_numbered_observation(monkeypatch):
 
 
 def test_direct_reply_uses_backup_after_failed_primary(monkeypatch):
-    from qq_hermes_bridge import native_chat
+    from estibot import native_chat
     from test_reply_actions import configure_native, GROUP
     from test_direct_reply_inflight import make_at_event
     bridge = configure_native(monkeypatch)
@@ -205,8 +205,8 @@ def test_direct_reply_uses_backup_after_failed_primary(monkeypatch):
 
 def test_saved_result_pagination_accounts_for_escaped_json_before_native_cap():
     from datetime import datetime
-    from qq_hermes_bridge import answer_tools
-    from qq_hermes_bridge.search.contracts import Evidence, SearchTurn
+    from estibot import answer_tools
+    from estibot.search.contracts import Evidence, SearchTurn
     owner = answer_tools.PublicResearch("query", SearchTurn("", "direct", datetime.now()), search_runtime=object())
     owner.sources.append(Evidence("fixture", "https://example.com/fixture", ""))
     text = '\\"\n' * 6000

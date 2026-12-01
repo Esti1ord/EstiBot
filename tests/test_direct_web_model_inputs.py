@@ -7,10 +7,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, native_chat
-from qq_hermes_bridge.search import provenance
-from qq_hermes_bridge.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn, SearchRequest
-from qq_hermes_bridge.search.providers import tavily
+from estibot import answer_agent, answer_tools, native_chat
+from estibot.search import provenance
+from estibot.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn, SearchRequest
+from estibot.search.providers import tavily
 from test_tavily_provider_v2 import _config
 
 
@@ -89,7 +89,7 @@ def test_long_query_reaches_actual_provider_without_200_char_cutoff(monkeypatch)
 
 
 def test_evidence_query_storage_reports_omission_without_empty_pop():
-    from qq_hermes_bridge.search import evidence_capsule
+    from estibot.search import evidence_capsule
     raw={'version':1,'queries':['public '+str(i)+' '+'x'*6000 for i in range(3)],'sources':[{'title':'fixture','url':'https://example.com/','text':'actual public excerpt','published_at':'','retrieved_at':1800000000,'truncated':False}]}
     normalized=evidence_capsule.normalize(raw)
     assert normalized['sources'] and normalized['omitted_queries']>0
@@ -105,10 +105,10 @@ def test_selected_query_preserves_public_numeric_terms_and_handles(monkeypatch):
         seen.append(json.loads(request.content)['query'])
         return httpx.Response(200,json={'results':[]})
     provider=tavily.TavilyProvider(_config(),transport=httpx.MockTransport(handle))
-    from qq_hermes_bridge.search import policy
-    from qq_hermes_bridge.search.runtime import SearchRuntime
+    from estibot.search import policy
+    from estibot.search.runtime import SearchRuntime
     from dataclasses import replace
-    from qq_hermes_bridge.search.stack import SearchV2Stack
+    from estibot.search.stack import SearchV2Stack
     runtime=SearchRuntime(config=replace(_config(),enabled=True),v2_stack=SearchV2Stack(True,primary=provider))
     result=asyncio.run(runtime.search_tool(SearchTurn('', 'direct', datetime(2026,10,11)),policy.normalize_model_query(query),3))
     assert seen == [query]

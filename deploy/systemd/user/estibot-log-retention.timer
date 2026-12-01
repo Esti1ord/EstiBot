@@ -1,11 +1,11 @@
 [Unit]
-Description=Daily QQ Hermes log rotation and expiry
+Description=Daily EstiBot log rotation and expiry
 
 [Timer]
 OnCalendar=*-*-* 00:05:00
 OnStartupSec=5min
 Persistent=true
-Unit=qq-hermes-log-retention.service
+Unit=estibot-log-retention.service
 
 [Install]
 WantedBy=timers.target

@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, native_chat, subagent, subagent_context as sc
-from qq_hermes_bridge.answer_budget import Budget
+from estibot import answer_agent, native_chat, subagent, subagent_context as sc
+from estibot.answer_budget import Budget
 from test_answer_agent import turn
 
 
@@ -212,7 +212,7 @@ def test_materials_only_host_view_refs_exclude_system():
 
 
 def test_parent_small_context_keeps_valid_task_continuation_and_replans():
-    from qq_hermes_bridge import conversation_controller as cc
+    from estibot import conversation_controller as cc
     from test_reply_actions import targets
     from test_conversation_controller import submit, plan
     budget=Budget(time.monotonic()+150)
@@ -255,7 +255,7 @@ def test_optional_name_cannot_delegate_before_participation():
 
 
 def test_hidden_delegation_during_optional_understanding_is_not_executed():
-    from qq_hermes_bridge import turn_understanding
+    from estibot import turn_understanding
     from test_reply_actions import targets
     budget=Budget(time.monotonic()+150)
     chosen=targets()

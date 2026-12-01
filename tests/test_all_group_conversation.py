@@ -4,7 +4,7 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge.group_registration import MAX_GROUP_ID
+from estibot.group_registration import MAX_GROUP_ID
 from test_answer_agent import turn
 from test_conversation_controller import submit
 from test_conversation_controller_runtime import configure

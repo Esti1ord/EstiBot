@@ -4,12 +4,12 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=%h/qq-hermes
-Environment=VOICE_ENGINE_CONFIG=%h/qq-hermes/deploy/voice/.runtime/config.json
+WorkingDirectory=%h/EstiBot
+Environment=VOICE_ENGINE_CONFIG=%h/EstiBot/deploy/voice/.runtime/config.json
 Environment=PYTHONUNBUFFERED=1
 Environment=HF_HUB_DISABLE_TELEMETRY=1
 Environment=TOKENIZERS_PARALLELISM=false
-ExecStart=%h/qq-hermes/deploy/voice/.runtime/python-env/bin/python %h/qq-hermes/deploy/voice/run.py
+ExecStart=%h/EstiBot/deploy/voice/.runtime/python-env/bin/python %h/EstiBot/deploy/voice/run.py
 Restart=on-failure
 RestartSec=15
 TimeoutStopSec=15

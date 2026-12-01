@@ -3,9 +3,9 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import persona_prompt as pp
-from qq_hermes_bridge import model_client, prompt_envelope as pe
-from qq_hermes_bridge import transcript_prompt as tp
+from estibot import persona_prompt as pp
+from estibot import model_client, prompt_envelope as pe
+from estibot import transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
 from test_reply_actions import finish, targets
 from test_chat_event_input import event_data

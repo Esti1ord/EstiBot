@@ -1,6 +1,6 @@
 import json
 
-from qq_hermes_bridge import logging_utils
+from estibot import logging_utils
 
 
 def test_pick_template_is_stable_within_same_minute_and_varies_by_key():

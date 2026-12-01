@@ -7,7 +7,7 @@
 ## Overview
 
 This repository currently has no frontend application. It is a Python QQ / OneBot
-bridge service with runtime modules under `qq_hermes_bridge/`, operational docs,
+bridge service with runtime modules under `estibot/`, operational docs,
 Trellis metadata, group configuration, logs, and tests.
 
 A repository scan found no frontend package manifests or source files such as

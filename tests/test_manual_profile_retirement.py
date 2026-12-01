@@ -64,6 +64,6 @@ def test_display_names_use_only_platform_event_and_same_group_history(monkeypatc
 
 
 def test_live_admin_overview_does_not_advertise_removed_profile_sections():
-    from qq_hermes_bridge import admin_view
+    from estibot import admin_view
     request = admin_view._request_for_kind('direct', group_id=101, max_prompt_chars=1000)
     assert not any(section.source == 'group_profile' for section in request.sections)

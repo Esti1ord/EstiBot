@@ -61,14 +61,14 @@ def evaluate_lines(lines: object) -> dict[str, Any]: ...
 def evaluate_file(path: object) -> dict[str, Any]: ...
 def validate_result(value: object) -> dict[str, Any]: ...
 
-python -m qq_hermes_bridge.dialogue_planner_study \
+python -m estibot.dialogue_planner_study \
   packet <challenge> <assignments> <annotator-a|annotator-b> <output>
 
-python -m qq_hermes_bridge.dialogue_planner_study \
+python -m estibot.dialogue_planner_study \
   adjudication <challenge> <assignments> \
   <packet-a> <sha-a> <packet-b> <sha-b> <output>
 
-python -m qq_hermes_bridge.dialogue_planner_study \
+python -m estibot.dialogue_planner_study \
   evaluate <challenge> <assignments> \
   <packet-a> <sha-a> <packet-b> <sha-b> \
   <adjudication> <adjudication-sha>

@@ -2,7 +2,7 @@
 import asyncio
 import json
 
-from qq_hermes_bridge import atmosphere_observer as ao, native_chat, reply_trace
+from estibot import atmosphere_observer as ao, native_chat, reply_trace
 from test_direct_reply_inflight import load_bridge_module, make_at_event
 
 

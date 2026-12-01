@@ -1,4 +1,4 @@
-from qq_hermes_bridge import matching
+from estibot import matching
 
 
 def test_normalize_spaces_collapses_whitespace():

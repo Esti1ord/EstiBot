@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from qq_hermes_bridge.availability import AvailabilityStore, connection_state
+from estibot.availability import AvailabilityStore, connection_state
 
 
 ONLINE = {"enabled": True, "connected": True, "online": True, "online_confirmed": True}

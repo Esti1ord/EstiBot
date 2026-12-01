@@ -4,7 +4,7 @@ The shared speech rules describe how to converse. Esti's character, preferences,
 catchphrases and relationships belong to the administrator, not to automatic
 prompt generation or the final editor.
 
-- Global identity/persona: `qq_hermes_bridge/base_persona.md`, or the existing
+- Global identity/persona: `estibot/base_persona.md`, or the existing
   `BASE_PERSONA_FILE` override when configured. This existing file is kept intact
   until the user supplies revised content.
 - Group-specific expression preferences: `groups/<group_id>/persona.md`, subject

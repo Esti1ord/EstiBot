@@ -6,7 +6,7 @@ import io
 from PIL import Image
 import pytest
 
-from qq_hermes_bridge import fun_commands, group_wordcloud
+from estibot import fun_commands, group_wordcloud
 from test_fun_commands import owner, add, NOW
 from test_action_tools import executor
 
@@ -103,7 +103,7 @@ def test_tool_admission_defaults_dedupe_and_no_command_alias(monkeypatch):
 @pytest.mark.parametrize('change', [None, 'recall', 'block', 'disable'])
 def test_background_ack_image_and_source_guard(monkeypatch, change):
     from test_fun_runtime import setup_runtime
-    from qq_hermes_bridge import group_moderation
+    from estibot import group_moderation
     b, event = setup_runtime(monkeypatch, '看看今天的词云')
     monkeypatch.setattr(b, 'WORDCLOUD_ENABLED', True)
     monkeypatch.setattr(b, 'GROUP_MODERATION', group_moderation.Store(None))

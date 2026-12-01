@@ -2,7 +2,7 @@
 import asyncio
 import json
 
-from qq_hermes_bridge import native_chat, message_content
+from estibot import native_chat, message_content
 from test_direct_reply_inflight import configure_bridge, load_bridge_module
 from test_shared_messages import event, seg
 

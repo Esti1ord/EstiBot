@@ -16,7 +16,7 @@ RAW_PID = "99887766"
 @pytest.mark.parametrize(
     "statement",
     [
-        f"import os; os.getpid=lambda: {RAW_PID}; import qq_hermes_bridge.runtime as m; m.LOG_FILE=__import__('pathlib').Path(os.environ['PRIVACY_LOG_FILE']); m.log({{'type':'probe','group_id':{RAW_TARGET},'nested':{{'thread_id':{RAW_PID}}}}})",
+        f"import os; os.getpid=lambda: {RAW_PID}; import estibot.runtime as m; m.LOG_FILE=__import__('pathlib').Path(os.environ['PRIVACY_LOG_FILE']); m.log({{'type':'probe','group_id':{RAW_TARGET},'nested':{{'thread_id':{RAW_PID}}}}})",
         f"import os, importlib.util; os.getpid=lambda: {RAW_PID}; p='bridge.py'; s=importlib.util.spec_from_file_location('fresh_bridge_privacy', p); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); m.LOG_FILE=__import__('pathlib').Path(os.environ['PRIVACY_LOG_FILE']); m.log({{'type':'probe','targetGroupId':{RAW_TARGET},'nested':{{'process_id':{RAW_PID}}}}})",
     ],
 )

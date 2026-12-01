@@ -1,4 +1,4 @@
-from qq_hermes_bridge.conversation_expression import DirectExpressionController
+from estibot.conversation_expression import DirectExpressionController
 from test_conversation_expression import targets
 from test_conversation_controller import run, submit, SKIP
 from test_conversation_social_plan import proposal
@@ -64,8 +64,8 @@ def test_failed_final_read_is_not_treated_as_empty_success():
 
 
 def test_actual_arrival_reader_reports_budget_omission_for_final_check():
-    from qq_hermes_bridge.chat_arrivals import Reader, OMITTED
-    from qq_hermes_bridge.speaker_identity import GroupAccounts
+    from estibot.chat_arrivals import Reader, OMITTED
+    from estibot.speaker_identity import GroupAccounts
     reader=Reader(101,GroupAccounts(101,'999'),[])
     rows=[{'group_id':101,'user_id':222,'message_id':'1','name':'虚构甲','text':'新条件'}]
     assert reader.collect(rows,1,report_omitted=True)==OMITTED.strip()

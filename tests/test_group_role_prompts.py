@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import conversation_voice as cv, group_files, persona_prompt as pp
-from qq_hermes_bridge import prompt_service as ps, transcript_prompt as tp
+from estibot import conversation_voice as cv, group_files, persona_prompt as pp
+from estibot import prompt_service as ps, transcript_prompt as tp
 from test_answer_agent import turn
 from test_dialogue_memory_context_repair import request
 from test_direct_reply_inflight import make_at_event

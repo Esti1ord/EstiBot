@@ -2,7 +2,7 @@
 
 The existing two files now have distinct responsibilities:
 
-- `qq_hermes_bridge/base_persona.md` (`BASE_PERSONA_FILE` override): common reply
+- `estibot/base_persona.md` (`BASE_PERSONA_FILE` override): common reply
   rules followed by `# 默认角色（仅未配置完整群角色时使用）`. Everything
   below that exact heading is the default Esti character, including its examples.
   Keep common rules above the heading; do not put them below it.

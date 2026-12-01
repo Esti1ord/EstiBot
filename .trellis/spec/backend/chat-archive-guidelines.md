@@ -59,7 +59,7 @@ reconstructed from summaries. See `docs/history-query-tools.md` for active usage
 
 ## Ownership and configuration
 
-- `qq_hermes_bridge/chat_archive.py` is the sole owner of archive configuration,
+- `estibot/chat_archive.py` is the sole owner of archive configuration,
   record construction, rendering, path validation, append safety, and rollback.
 - Archiving is disabled by default. Supported formats are exactly `jsonl`,
   `txt`, and `both`; invalid settings fail closed without creating files.
@@ -120,7 +120,7 @@ reconstructed from summaries. See `docs/history-query-tools.md` for active usage
 
 ## Offline legacy migration
 
-- `qq_hermes_bridge/chat_archive_migration.py` solely owns conversion of legacy
+- `estibot/chat_archive_migration.py` solely owns conversion of legacy
   monthly `messages.jsonl`; its thin script has no runtime import or service
   lifecycle side effects. Operators must stop the bridge before invoking it.
 - Complete bounded preflight precedes every write: numeric group, valid month,

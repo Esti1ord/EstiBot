@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -u
 
-BASE_DIR="${QQ_HERMES_BASE_DIR:-/home/roxy/qq-hermes}"
+BASE_DIR="${ESTIBOT_BASE_DIR:-/home/roxy/EstiBot}"
 if [ -f "$BASE_DIR/scripts/load_env.sh" ]; then
-  # shellcheck source=/home/roxy/qq-hermes/scripts/load_env.sh
+  # shellcheck source=/home/roxy/EstiBot/scripts/load_env.sh
   . "$BASE_DIR/scripts/load_env.sh" "$BASE_DIR/.env"
 fi
-BASE_DIR="${QQ_HERMES_BASE_DIR:-$BASE_DIR}"
+BASE_DIR="${ESTIBOT_BASE_DIR:-$BASE_DIR}"
 TOKEN="${ONEBOT_ACCESS_TOKEN:-}"
 API_URL="${ONEBOT_HTTP_URL:-http://127.0.0.1:3000}"
 BRIDGE_URL="${BRIDGE_URL:-http://127.0.0.1:18765/health}"

@@ -1,4 +1,4 @@
-from qq_hermes_bridge import runtime_stats
+from estibot import runtime_stats
 
 
 def test_segment_counts_use_only_known_types():

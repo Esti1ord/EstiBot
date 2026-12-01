@@ -6,7 +6,7 @@
 
 ## Overview
 
-This directory captures executable backend contracts for the QQ Hermes bridge.
+This directory captures executable backend contracts for the EstiBot bridge.
 The most important current contracts are runtime module organization,
 content-safe observability, and command fallback quality.
 
@@ -17,7 +17,7 @@ content-safe observability, and command fallback quality.
 Before changing backend runtime, configuration, logging, or metrics:
 
 1. Read [Directory Structure](./directory-structure.md) if touching `bridge.py`,
-   `qq_hermes_bridge/runtime.py`, module layout, or deployment imports.
+   `estibot/runtime.py`, module layout, or deployment imports.
 2. Read [Logging Guidelines](./logging-guidelines.md) if touching runtime stats,
    content analysis logs, `/metrics`, or observability env vars.
 3. Read [Quality Guidelines](./quality-guidelines.md) for testing expectations

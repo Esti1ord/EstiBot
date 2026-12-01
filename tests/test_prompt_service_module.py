@@ -1,5 +1,5 @@
-from qq_hermes_bridge import conversation_voice
-from qq_hermes_bridge import prompt_service
+from estibot import conversation_voice
+from estibot import prompt_service
 
 
 def test_render_prompt_preserves_section_order_and_metadata():
@@ -219,7 +219,7 @@ def test_direct_search_evidence_is_bounded_and_treated_as_untrusted():
         assert "相邻平台/场景数据不足为证" in rendered.text
 
 
-from qq_hermes_bridge import commands
+from estibot import commands
 
 
 def rendered_section_by_key(rendered, key):

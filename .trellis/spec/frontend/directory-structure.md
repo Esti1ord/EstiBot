@@ -12,7 +12,7 @@ frontend application or frontend source tree.
 Current source layout is backend/service oriented:
 
 ```text
-qq_hermes_bridge/   # Python bridge runtime modules
+estibot/   # Python bridge runtime modules
 bridge.py           # Compatibility shim for legacy bridge:app imports
 tests/              # Python pytest suite
 scripts/            # Local helper scripts

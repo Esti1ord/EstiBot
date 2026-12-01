@@ -8,7 +8,7 @@ import textwrap
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE_ROOT = ROOT / "qq_hermes_bridge"
+PACKAGE_ROOT = ROOT / "estibot"
 
 
 def _package_sources() -> dict[Path, str]:
@@ -50,7 +50,7 @@ def _runtime_import_sources(sources: dict[Path, str]) -> dict[Path, str]:
                     names.add(name)
                     names.update(name + "." + alias.name for alias in node.names)
         for name in names:
-            if name != "qq_hermes_bridge" and not name.startswith("qq_hermes_bridge."):
+            if name != "estibot" and not name.startswith("estibot."):
                 continue
             candidate = ROOT.joinpath(*name.split("."))
             for imported in (candidate.with_suffix(".py"), candidate / "__init__.py"):
@@ -127,7 +127,7 @@ def test_runtime_imports_without_dotenv_or_hermes_environment(tmp_path):
         }
     )
     runtime_path = PACKAGE_ROOT / "runtime.py"
-    synthetic_path = tmp_path / "qq_hermes_bridge" / "runtime.py"
+    synthetic_path = tmp_path / "estibot" / "runtime.py"
     code = textwrap.dedent(
         f"""
         import runpy

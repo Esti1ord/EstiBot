@@ -51,17 +51,17 @@
 - [paper-innovation-social-role-participation.md](paper-innovation-social-role-participation.md)
   — paper-oriented innovation memo for role-conditioned, risk-sensitive group-chat
   participation and abstention.
-- `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A5
+- `estibot/participation.py` — pure candidate eligibility, A0–A5
   feature snapshots, frozen baselines and deterministic ablation arms.
-- `qq_hermes_bridge/participation_shadow.py` — default-off, explicitly
+- `estibot/participation_shadow.py` — default-off, explicitly
   allowlisted runtime adapter that compares threshold-16 A4 with the revised
   role-only A5 treatment from one bounded snapshot. It exports aggregate-only
   admin/Prometheus evidence and never controls production routing.
-- `qq_hermes_bridge/social_action_shadow.py` — independently gated fixed-A5-
+- `estibot/social_action_shadow.py` — independently gated fixed-A5-
   speak comparison between the current generic proactive brief and the frozen
   participation-derived mode/addressee/stance/detail treatment. It reuses the
   exact upstream objects, emits aggregates only, and never reaches prompts.
-- `qq_hermes_bridge/role_action_shadow.py` — independently gated comparison
+- `estibot/role_action_shadow.py` — independently gated comparison
   between the exact Phase-02 action and a precommitted immediate-role constraint.
   It preserves unclear-role negative evidence, represents observer as an
   aggregate-only no-action outcome, and never changes A5 speak or production.
@@ -72,29 +72,29 @@
 - `.trellis/tasks/07-23-runtime-role-action-reconciliation-shadow/research/` —
   preimplementation freeze, implementation, independent-check, and checkpoint
   records for the role/action reconciliation phase.
-- `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
+- `estibot/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixtures, including schema-v5 structural
   validation with a fixed unopened result and no arm execution.
-- `qq_hermes_bridge/participation_role_study.py` — fixed-threshold paired A4/A5
+- `estibot/participation_role_study.py` — fixed-threshold paired A4/A5
   role challenge.
-- `qq_hermes_bridge/participation_factorial_study.py` — fixed-threshold 2×2
+- `estibot/participation_factorial_study.py` — fixed-threshold 2×2
   attribution of social-role and recent-rejection factors.
-- `qq_hermes_bridge/participation_expanded_fixture.py` — deterministic byte
+- `estibot/participation_expanded_fixture.py` — deterministic byte
   generation/check for the frozen 270-case schema-v3 challenge.
-- `qq_hermes_bridge/participation_expanded_study.py` — exact-hash blind-open
+- `estibot/participation_expanded_study.py` — exact-hash blind-open
   evaluation with four conditions, five contrasts, factor/family diagnostics,
   failed preregistered gates and held-out group/session clustered intervals.
-- `qq_hermes_bridge/participation_final_fixture.py` — deterministic generation
+- `estibot/participation_final_fixture.py` — deterministic generation
   and byte verification for the untouched 180-case schema-v4 final test. Its
   authoring check calls only A4 at threshold 16 for rejection/observer targets;
   the six later conditions and four contrasts remain unopened.
-- `qq_hermes_bridge/participation_role_robustness_study.py` — exact-hash,
+- `estibot/participation_role_robustness_study.py` — exact-hash,
   train/calibration-only six-condition selection. Its byte-prefix loader stops
   before the Phase-08 held-out cases and fails on held-out assignments/candidates.
-- `qq_hermes_bridge/participation_final_study.py` — preregistered schema-v4 hash,
+- `estibot/participation_final_study.py` — preregistered schema-v4 hash,
   manifest, six-condition, gate and clustered-interval evaluator. Its Phase-09C
   result is now immutable read-only evidence.
-- `qq_hermes_bridge/participation_probability_fixture.py` — deterministic,
+- `estibot/participation_probability_fixture.py` — deterministic,
   standard-library-only generation and byte verification for the four schema-v5
   probability partitions and their frozen manifest. Phase-10A executes no model,
   calibrator, condition, probability output or participation decision.
@@ -104,17 +104,17 @@
   two-commit parameter flow and no-final-access allowlist. Its SHA-256 is
   `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`;
   it produces no probability or model output.
-- `qq_hermes_bridge/participation_probability.py` — pure immutable probability,
+- `estibot/participation_probability.py` — pure immutable probability,
   model, calibrator, action, metric, bootstrap and parameter-serialization owners
   implementing the amendment without runtime dependencies.
-- `qq_hermes_bridge/participation_probability_study.py` — exact-hash development
+- `estibot/participation_probability_study.py` — exact-hash development
   loader and C0-C7 orchestration restricted to manifest, amendment, train,
   calibration-fit and selection. Importing it never fits or selects.
-- `qq_hermes_bridge/participation_probability_final_study.py` — Phase-10C gate
+- `estibot/participation_probability_final_study.py` — Phase-10C gate
   skeleton. The valid Phase-10B negative selection keeps
   `AUTHORITATIVE_PARAMETER_HASH=None`, so it returns `parameter_unpinned` before
   any final filesystem access and Phase-10C remains blocked.
-- `qq_hermes_bridge/participation_risk_construct_fixture.py` — standard-library-
+- `estibot/participation_risk_construct_fixture.py` — standard-library-
   only schema-v6 Phase-11A generator/validator for 864 invented cases, 36
   complete groups, 108 globally unique nested sessions and 432 matched pairs.
   It freezes six structural axes, 12 exact axis/scenario intervention contracts,
@@ -207,7 +207,7 @@
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.
-- `qq_hermes_bridge/human_annotation_governance_rehearsal.py` — Phase-13 tracked
+- `estibot/human_annotation_governance_rehearsal.py` — Phase-13 tracked
   evidence envelope around the canonical invented G0–G9 governance owner. It
   binds source HEAD and Phase-13 commits, embeds the complete nested aggregate
   with its bytes hash/signature, rejects synchronized re-sign forgery, and can
@@ -218,8 +218,8 @@
   its read-only regression pins complete outer/nested evidence without rerunning.
   This is invented mechanics evidence, not ethics approval, consent, physical
   deletion proof or pilot authorization.
-- `qq_hermes_bridge/participation_power.py` and
-  `qq_hermes_bridge/participation_power_rehearsal.py` — Phase-14 invented,
+- `estibot/participation_power.py` and
+  `estibot/participation_power_rehearsal.py` — Phase-14 invented,
   complete-group power planning and its source-bound one-shot envelope. The
   retained `0600`, 73584-byte result passed 12/12 mechanical gates but every
   P0-P6 recommendation remained `not_reached`; P0 joint power at 20 groups is

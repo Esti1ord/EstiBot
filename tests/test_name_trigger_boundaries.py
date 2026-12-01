@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import matching
+from estibot import matching
 
 
 ALIASES = ["Esti", "Estilord", "Esti1ord", "小E"]

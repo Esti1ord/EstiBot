@@ -1,7 +1,7 @@
 from datetime import datetime, timezone, timedelta
 
 import pytest
-from qq_hermes_bridge import prompt_time
+from estibot import prompt_time
 
 
 @pytest.mark.parametrize('instant,today,yesterday', [

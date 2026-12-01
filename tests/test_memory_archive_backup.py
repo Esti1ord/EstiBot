@@ -1,4 +1,4 @@
-from qq_hermes_bridge import chat_archive
+from estibot import chat_archive
 
 
 def _setup_archive(tmp_path):

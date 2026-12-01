@@ -6,9 +6,9 @@ from dataclasses import replace
 
 import pytest
 
-from qq_hermes_bridge import reply_actions
-from qq_hermes_bridge.answer_policy import CONVERSATION_POLICY
-from qq_hermes_bridge.conversation_expression import ExpressionContextController
+from estibot import reply_actions
+from estibot.answer_policy import CONVERSATION_POLICY
+from estibot.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
 from test_conversation_expression import targets

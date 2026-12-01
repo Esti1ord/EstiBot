@@ -15,7 +15,7 @@ def test_bridge_boot_has_no_docker_clock_or_login_precondition():
     unit = configparser.ConfigParser(interpolation=None)
     unit.read(ROOT / "deploy/systemd/user/qq-bot.service")
     assert unit["Install"]["WantedBy"] == "default.target"
-    assert unit["Service"]["ExecStart"] == "%h/qq-hermes/start-bridge.sh"
+    assert unit["Service"]["ExecStart"] == "%h/EstiBot/start-bridge.sh"
     assert unit["Service"]["Restart"] == "always"
     assert unit["Unit"]["StartLimitIntervalSec"] == "0"
     assert not any(key.lower().startswith("execstartpre") for key in unit["Service"])
@@ -63,7 +63,7 @@ elif name == 'timedatectl':
     env = {
         **os.environ,
         "PATH": str(bin_dir) + ":" + os.environ["PATH"],
-        "QQ_HERMES_BASE_DIR": str(tmp_path),
+        "ESTIBOT_BASE_DIR": str(tmp_path),
         "ONEBOT_REVERSE_WS_ENABLED": "true" if reverse else "false",
         "ONEBOT_ACCESS_TOKEN": "fake-private-token",
         "ONEBOT_HTTP_URL": "http://127.0.0.1:3000",

@@ -1,5 +1,5 @@
 import pytest
-from qq_hermes_bridge.memory_tools import matches
+from estibot.memory_tools import matches
 
 
 @pytest.mark.parametrize('query', ['OR', 'foo OR', 'foo OR ', ' OR foo', 'foo OR OR bar', '-', 'AND', 'and', ' - AND '])

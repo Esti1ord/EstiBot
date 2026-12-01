@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import answer_tools, shared_messages, source_lifetime, subagent_tools
-from qq_hermes_bridge.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn
+from estibot import answer_tools, shared_messages, source_lifetime, subagent_tools
+from estibot.search.contracts import Evidence, SearchIntent, SearchOutcome, SearchResponse, SearchTurn
 
 
 def test_web_source_one_is_bound_to_each_owner_not_parent():
@@ -74,7 +74,7 @@ def test_shared_text_owner_preserves_inner_authors_without_parent_image_mutation
 
 
 def test_source_file_delete_invalidates_completed_task_and_selected_evidence(tmp_path):
-    from qq_hermes_bridge.subagent_context import Task
+    from estibot.subagent_context import Task
     source_file=tmp_path/'history.jsonl'
     source_file.write_text('{"message_id":"1"}\n',encoding='utf-8')
     lease=source_lifetime.file_watch(source_file)

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import conversation_view as cv, transcript_prompt as tp, prompt_envelope as pe
+from estibot import conversation_view as cv, transcript_prompt as tp, prompt_envelope as pe
 from test_dialogue_memory_context_repair import request
 
 
@@ -143,7 +143,7 @@ def test_quote_pointers_and_old_search_records_keep_existing_namespace():
 
 
 def test_full_transport_and_invalid_time_preserve_json_and_message_reserve():
-    from qq_hermes_bridge import model_client
+    from estibot import model_client
     turns = tuple(tp.TranscriptTurn("甲", "原话", timestamp=float("nan")) for _ in range(100))
     result = tp.render(request(100000), turns, view_context=context())
     payload = model_client.build_openai_compatible_chat_request(model="invented", messages=result.messages)

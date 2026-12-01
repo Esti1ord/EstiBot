@@ -18,8 +18,8 @@ def test_local_searxng_deployment_is_loopback_only_and_secret_free():
     assert '127.0.0.1:${SEARXNG_HOST_PORT:-18888}:8080' in compose
     assert "0.0.0.0:${SEARXNG_HOST_PORT" not in compose
     assert "no-new-privileges:true" in compose
-    assert "SSL_CERT_FILE: /etc/ssl/certs/qq-hermes-host-ca.crt" in compose
-    assert "host-ca-certificates.crt:/etc/ssl/certs/qq-hermes-host-ca.crt:ro" in compose
+    assert "SSL_CERT_FILE: /etc/ssl/certs/EstiBot-host-ca.crt" in compose
+    assert "host-ca-certificates.crt:/etc/ssl/certs/EstiBot-host-ca.crt:ro" in compose
     assert "SEARXNG_SECRET:" not in compose
     assert "env_file:" not in compose
     assert "- json" in settings
@@ -27,7 +27,7 @@ def test_local_searxng_deployment_is_loopback_only_and_secret_free():
     for engine in ("naver", "yandex"):
         assert f"- {engine}" in settings
     assert settings.count("disabled: false") == 2
-    assert "verify: /etc/ssl/certs/qq-hermes-host-ca.crt" in settings
+    assert "verify: /etc/ssl/certs/EstiBot-host-ca.crt" in settings
     assert 'secret_key: "__SEARXNG_SECRET__"' in settings
     assert env_example.rstrip().endswith("SEARXNG_SECRET=")
     assert "searxng:latest" not in env_example

@@ -3,7 +3,7 @@ import asyncio
 
 import pytest
 
-from qq_hermes_bridge import generation_service, prompt_envelope, reply_actions
+from estibot import generation_service, prompt_envelope, reply_actions
 from test_answer_agent import turn
 from test_reply_actions import configure_native
 

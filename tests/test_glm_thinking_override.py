@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from qq_hermes_bridge import model_client, native_chat
+from estibot import model_client, native_chat
 
 
 @pytest.mark.parametrize('native', [False, True])

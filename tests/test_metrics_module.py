@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from qq_hermes_bridge import metrics
+from estibot import metrics
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
@@ -31,7 +31,7 @@ def test_send_error_metrics_use_only_known_onebot_statuses(stat):
     rendered = metrics.generate_latest()
     assert "upstream_private_value" not in rendered
     for status, count in [("ok", 1), ("async", 1), ("failed", 1), ("http_error", 2), ("unknown", 1)]:
-        assert f'qq_hermes_errors_total{{component="onebot",error_type="{status}"}} {count}' in rendered
+        assert f'estibot_errors_total{{component="onebot",error_type="{status}"}} {count}' in rendered
 
 
 def test_metrics_export_prometheus_text_and_omit_group_id_by_default():
@@ -41,11 +41,11 @@ def test_metrics_export_prometheus_text_and_omit_group_id_by_default():
 
     rendered = metrics.generate_latest()
 
-    assert "# TYPE qq_hermes_messages_total counter" in rendered
-    assert 'qq_hermes_messages_total{result="queued",route="direct"} 1' in rendered
-    assert 'qq_hermes_replies_total{status="sent",type="direct"} 1' in rendered
-    assert "qq_hermes_reply_duration_seconds_bucket" in rendered
-    assert 'qq_hermes_queue_size{type="direct"} 2' in rendered
+    assert "# TYPE estibot_messages_total counter" in rendered
+    assert 'estibot_messages_total{result="queued",route="direct"} 1' in rendered
+    assert 'estibot_replies_total{status="sent",type="direct"} 1' in rendered
+    assert "estibot_reply_duration_seconds_bucket" in rendered
+    assert 'estibot_queue_size{type="direct"} 2' in rendered
     assert "group_id" not in rendered
 
 
@@ -81,14 +81,14 @@ def test_metrics_expose_latency_breakdowns_with_safe_labels():
 
     rendered = metrics.generate_latest()
 
-    assert "qq_hermes_queue_wait_seconds_bucket" in rendered
-    assert 'qq_hermes_reply_duration_seconds_count{status="sent",type="direct"} 1' in rendered
-    assert 'qq_hermes_queue_wait_seconds_count{type="direct"} 1' in rendered
-    assert 'qq_hermes_model_call_duration_seconds_count{status="ok",type="http_primary"} 1' in rendered
-    assert 'qq_hermes_model_call_duration_seconds_count{status="timeout",type="http_fallback"} 1' in rendered
-    assert 'qq_hermes_prompt_chars_count{type="direct"} 1' in rendered
-    assert 'qq_hermes_prompt_truncated_sections_count{type="direct"} 1' in rendered
-    assert 'qq_hermes_ocr_duration_seconds_count{status="ok",type="route_direct"} 1' in rendered
+    assert "estibot_queue_wait_seconds_bucket" in rendered
+    assert 'estibot_reply_duration_seconds_count{status="sent",type="direct"} 1' in rendered
+    assert 'estibot_queue_wait_seconds_count{type="direct"} 1' in rendered
+    assert 'estibot_model_call_duration_seconds_count{status="ok",type="http_primary"} 1' in rendered
+    assert 'estibot_model_call_duration_seconds_count{status="timeout",type="http_fallback"} 1' in rendered
+    assert 'estibot_prompt_chars_count{type="direct"} 1' in rendered
+    assert 'estibot_prompt_truncated_sections_count{type="direct"} 1' in rendered
+    assert 'estibot_ocr_duration_seconds_count{status="ok",type="route_direct"} 1' in rendered
     assert "975688631" not in rendered
 
 
@@ -112,15 +112,15 @@ def test_metrics_expose_send_ocr_deadline_and_skip_breakdowns_safely():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_sends_total{status="ok"} 1' in rendered
-    assert 'qq_hermes_sends_total{status="duplicate_suppressed"} 1' in rendered
-    assert 'qq_hermes_send_duration_seconds_count{status="ok"} 1' in rendered
-    assert 'qq_hermes_send_rate_limit_wait_seconds_count{status="ok"} 1' in rendered
-    assert 'qq_hermes_ocr_direct_prompt_waits_total{status="timeout"} 1' in rendered
-    assert 'qq_hermes_ocr_direct_prompt_wait_seconds_count{status="timeout"} 1' in rendered
-    assert 'qq_hermes_ocr_direct_prompt_timeout_seconds_count{status="timeout"} 1' in rendered
-    assert 'qq_hermes_direct_coalesced_total{status="duplicate_suppressed"} 1' in rendered
-    assert 'qq_hermes_reply_stage_duration_seconds_count{component="prompt_build",status="duplicate_suppressed",type="direct"} 1' in rendered
+    assert 'estibot_sends_total{status="ok"} 1' in rendered
+    assert 'estibot_sends_total{status="duplicate_suppressed"} 1' in rendered
+    assert 'estibot_send_duration_seconds_count{status="ok"} 1' in rendered
+    assert 'estibot_send_rate_limit_wait_seconds_count{status="ok"} 1' in rendered
+    assert 'estibot_ocr_direct_prompt_waits_total{status="timeout"} 1' in rendered
+    assert 'estibot_ocr_direct_prompt_wait_seconds_count{status="timeout"} 1' in rendered
+    assert 'estibot_ocr_direct_prompt_timeout_seconds_count{status="timeout"} 1' in rendered
+    assert 'estibot_direct_coalesced_total{status="duplicate_suppressed"} 1' in rendered
+    assert 'estibot_reply_stage_duration_seconds_count{component="prompt_build",status="duplicate_suppressed",type="direct"} 1' in rendered
     assert "975688631" not in rendered
     assert "output_len" not in rendered
     assert "message" not in rendered
@@ -144,8 +144,8 @@ def test_metrics_expose_queue_coalescing_events_safely():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_queue_events_total{status="coalesced",type="direct"} 1' in rendered
-    assert 'qq_hermes_queue_size{type="direct"} 1' in rendered
+    assert 'estibot_queue_events_total{status="coalesced",type="direct"} 1' in rendered
+    assert 'estibot_queue_size{type="direct"} 1' in rendered
     assert "group_id" not in rendered
     assert "SECRET_CHAT_TEXT" not in rendered
     assert "message" not in rendered
@@ -166,9 +166,9 @@ def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_web_searches_total{operation="unknown",status="failed"} 1' in rendered
-    assert 'qq_hermes_web_search_duration_seconds_count{operation="unknown",status="failed"} 1' in rendered
-    assert 'qq_hermes_errors_total{component="search",error_type="timeout"} 1' in rendered
+    assert 'estibot_web_searches_total{operation="unknown",status="failed"} 1' in rendered
+    assert 'estibot_web_search_duration_seconds_count{operation="unknown",status="failed"} 1' in rendered
+    assert 'estibot_errors_total{component="search",error_type="timeout"} 1' in rendered
     assert "SECRET SEARCH QUERY" not in rendered
     assert "secret.example" not in rendered
     assert "group_id" not in rendered
@@ -178,7 +178,7 @@ def test_read_url_errors_are_separate_from_search_errors():
     metrics.observe_runtime_stat("web_search_result", {
         "operation": "read_url", "status": "failed", "error_type": "unsafe_address", "duration_ms": 1})
     rendered = metrics.generate_latest()
-    assert 'qq_hermes_web_searches_total{operation="read_url",status="failed"} 1' in rendered
+    assert 'estibot_web_searches_total{operation="read_url",status="failed"} 1' in rendered
     assert 'component="page_fetch",error_type="unsafe_address"' in rendered
     assert 'component="search"' not in rendered
 
@@ -218,9 +218,9 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_web_search_stage_attempts_total{outcome="ok",stage="primary"} 3' in rendered
-    assert 'qq_hermes_web_search_stops_total{stop_reason="sufficient"} 1' in rendered
-    assert "qq_hermes_web_search_basic_credit_equivalent_attempts_total 3" in rendered
+    assert 'estibot_web_search_stage_attempts_total{outcome="ok",stage="primary"} 3' in rendered
+    assert 'estibot_web_search_stops_total{stop_reason="sufficient"} 1' in rendered
+    assert "estibot_web_search_basic_credit_equivalent_attempts_total 3" in rendered
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered
 
@@ -265,7 +265,7 @@ def test_metrics_expose_only_low_cardinality_search_reply_quality():
 
     rendered = metrics.generate_latest()
 
-    assert "qq_hermes_web_search_reply_quality_total" in rendered
+    assert "estibot_web_search_reply_quality_total" in rendered
     assert 'route="direct"' in rendered
     assert 'trace_mode="requested"' in rendered
     assert 'trace_attached="yes"' in rendered
@@ -339,7 +339,7 @@ def test_bridge_metrics_endpoint_returns_plaintext():
     body = response.body.decode("utf-8")
 
     assert response.media_type.startswith("text/plain")
-    assert "qq_hermes_messages_total" in body
+    assert "estibot_messages_total" in body
     assert "group_id" not in body
 
 
@@ -367,11 +367,11 @@ def test_naturalness_metrics_expose_only_fixed_reason_action_and_repair_bucket()
         },
     )
     rendered = metrics.generate_latest()
-    assert "qq_hermes_naturalness_guard_total" in rendered
+    assert "estibot_naturalness_guard_total" in rendered
     assert 'reason="report_framing"' in rendered
     assert 'action="retry"' in rendered
     assert 'stage="first"' in rendered
-    assert 'qq_hermes_naturalness_repair_rate_bucket{status="low"} 1' in rendered
+    assert 'estibot_naturalness_repair_rate_bucket{status="low"} 1' in rendered
     assert "PRIVATE" not in rendered
 
 
@@ -398,12 +398,12 @@ def test_metrics_expose_content_safe_ocr_scheduler_admission_and_drop_breakdowns
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="provider",status="admitted"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_events_total{route="background",stage="task",status="queue_full"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_events_total{route="background",stage="context_update",status="stale"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_queue_wait_seconds_count{route="direct",stage="provider",status="admitted"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_pending_tasks_count{route="background",status="queue_full"} 1' in rendered
-    assert 'qq_hermes_ocr_scheduler_context_result_age_seconds_count{route="background",status="stale"} 1' in rendered
+    assert 'estibot_ocr_scheduler_events_total{route="direct",stage="provider",status="admitted"} 1' in rendered
+    assert 'estibot_ocr_scheduler_events_total{route="background",stage="task",status="queue_full"} 1' in rendered
+    assert 'estibot_ocr_scheduler_events_total{route="background",stage="context_update",status="stale"} 1' in rendered
+    assert 'estibot_ocr_scheduler_queue_wait_seconds_count{route="direct",stage="provider",status="admitted"} 1' in rendered
+    assert 'estibot_ocr_scheduler_pending_tasks_count{route="background",status="queue_full"} 1' in rendered
+    assert 'estibot_ocr_scheduler_context_result_age_seconds_count{route="background",status="stale"} 1' in rendered
     assert "PRIVATE OCR" not in rendered
     assert "private.example" not in rendered
 
@@ -469,12 +469,12 @@ def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_ocr_preprocess_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
-    assert 'qq_hermes_ocr_preprocess_duration_seconds_count{route="direct",status="ok"} 1' in rendered
-    assert 'qq_hermes_ocr_preprocess_buckets_total{status="8-16m",type="source_bytes"} 1' in rendered
-    assert 'qq_hermes_ocr_cache_events_total{route="background",status="hit",type="source_content"} 1' in rendered
-    assert 'qq_hermes_ocr_cache_entries{type="source_content"} 12' in rendered
-    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="preprocess",status="admitted"} 1' in rendered
+    assert 'estibot_ocr_preprocess_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
+    assert 'estibot_ocr_preprocess_duration_seconds_count{route="direct",status="ok"} 1' in rendered
+    assert 'estibot_ocr_preprocess_buckets_total{status="8-16m",type="source_bytes"} 1' in rendered
+    assert 'estibot_ocr_cache_events_total{route="background",status="hit",type="source_content"} 1' in rendered
+    assert 'estibot_ocr_cache_entries{type="source_content"} 12' in rendered
+    assert 'estibot_ocr_scheduler_events_total{route="direct",stage="preprocess",status="admitted"} 1' in rendered
     assert "PRIVATE_HASH" not in rendered
     assert "PRIVATE OCR" not in rendered
     assert "private.example" not in rendered
@@ -502,8 +502,8 @@ def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_ocr_preprocess_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
-    assert 'qq_hermes_ocr_cache_events_total{route="unknown",status="unknown",type="unknown"} 1' in rendered
+    assert 'estibot_ocr_preprocess_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
+    assert 'estibot_ocr_cache_events_total{route="unknown",status="unknown",type="unknown"} 1' in rendered
     assert "private-route" not in rendered
     assert "private-level" not in rendered
     assert "private-kind" not in rendered

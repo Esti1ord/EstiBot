@@ -5,10 +5,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config
-from qq_hermes_bridge.search import contracts
-from qq_hermes_bridge.search.providers import SearchProvider
-from qq_hermes_bridge.search.providers import searxng
+from estibot import search_config
+from estibot.search import contracts
+from estibot.search.providers import SearchProvider
+from estibot.search.providers import searxng
 
 
 def _config(
@@ -42,7 +42,7 @@ def _payload():
 
 def test_canonical_searxng_module_has_no_runtime_or_legacy_transport_dependency():
     source = Path(searxng.__file__).read_text(encoding="utf-8")
-    assert "qq_hermes_bridge.runtime" not in source
+    assert "estibot.runtime" not in source
     assert "search_service" not in source
     assert "search_provider" not in source
     assert isinstance(searxng.SearxngProvider(_config()), SearchProvider)

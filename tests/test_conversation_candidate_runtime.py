@@ -5,8 +5,8 @@ from copy import deepcopy
 
 import pytest
 
-from qq_hermes_bridge import conversation_candidate as candidate
-from qq_hermes_bridge.conversation_expression import HANDOFF, LANGUAGE
+from estibot import conversation_candidate as candidate
+from estibot.conversation_expression import HANDOFF, LANGUAGE
 from test_conversation_controller_runtime import configure
 from test_direct_reply_inflight import make_at_event
 from test_reply_actions import GROUP

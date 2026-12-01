@@ -6,7 +6,7 @@ import wave
 import httpx
 from fastapi import FastAPI
 
-from qq_hermes_bridge.voice_private_smoke import Probe, router
+from estibot.voice_private_smoke import Probe, router
 
 
 class Transport:

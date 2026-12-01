@@ -1,4 +1,4 @@
-# qq-hermes project ignore
+# EstiBot project ignore
 # Used by humans/agents when auditing this directory; this project is not necessarily a git repo.
 
 .env

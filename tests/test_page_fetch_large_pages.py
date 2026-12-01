@@ -2,7 +2,7 @@ import time
 
 import httpx
 
-from qq_hermes_bridge import page_fetch, search_config
+from estibot import page_fetch, search_config
 
 
 def test_default_and_environment_limits_are_consistent(monkeypatch):

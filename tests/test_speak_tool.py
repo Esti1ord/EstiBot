@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import answer_agent, answer_tools, voice_output
+from estibot import answer_agent, answer_tools, voice_output
 from test_answer_agent import turn
 from test_direct_reply_inflight import make_at_event
 from test_speak_command import configure, GROUP
@@ -19,7 +19,7 @@ def setup(monkeypatch):
 
 
 def test_tool_is_opt_in_and_not_a_subagent_read():
-    from qq_hermes_bridge import subagent, turn_understanding
+    from estibot import subagent, turn_understanding
     assert 'speak' not in subagent.READ_TOOLS | turn_understanding.READ_TOOLS
     assert not answer_tools.enabled_tools(web=False, memory=False, images=False)
     assert answer_tools.enabled_tools(web=False, memory=False, images=False, speak=True) == [answer_agent.SPEAK_TOOL]
@@ -205,7 +205,7 @@ def test_speak_admission_reports_queued_only_without_a_delivery(monkeypatch, has
 @pytest.mark.parametrize('name,args', [('speak', ARGS), ('draw', {'description': '猫'})])
 @pytest.mark.parametrize('required,early', [(False, False), (False, True), (True, True)])
 def test_send_tools_preserve_controller_plan_and_participation(name, args, required, early):
-    from qq_hermes_bridge import conversation_controller
+    from estibot import conversation_controller
     from test_reply_actions import targets
     from test_conversation_controller import submit, SKIP
     state = conversation_controller.Controller(targets())
