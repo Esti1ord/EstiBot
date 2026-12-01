@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -u
 
-BASE_DIR="${ESTIBOT_BASE_DIR:-/home/roxy/EstiBot}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BASE_DIR="${ESTIBOT_BASE_DIR:-$SCRIPT_DIR}"
 if [ -f "$BASE_DIR/scripts/load_env.sh" ]; then
-  # shellcheck source=/home/roxy/EstiBot/scripts/load_env.sh
+  # shellcheck source=scripts/load_env.sh
   . "$BASE_DIR/scripts/load_env.sh" "$BASE_DIR/.env"
 fi
 BASE_DIR="${ESTIBOT_BASE_DIR:-$BASE_DIR}"
