@@ -31,10 +31,10 @@ _INCREMENTAL_SYSTEM_PROMPT = """你是 QQ 小群长期记忆蒸馏器。你的�
 请只输出严格合法的 JSON 对象（不要 Markdown 代码块，不要额外解释），格式如下：
 {
   "people": [
-    {"canonical_name": "最常用主称呼", "qq_ids": ["数字QQ号"], "aliases": ["外号/简称/谐音"], "summary": "一句话人物特点或身份", "confidence": 0.85}
+    {"canonical_name": "最常用主称呼", "qq_ids": ["数字QQ号"], "aliases": ["外号/简称/谐音"], "summary": "一句话人物特点或身份", "confidence": 0.85, "needs_review": false, "review_question": ""}
   ],
   "slang": [
-    {"term": "群内黑话/固定梗", "aliases": ["变体写法"], "meaning": "在本群里的真实含义与出处", "confidence": 0.85}
+    {"term": "群内黑话/固定梗", "aliases": ["变体写法"], "meaning": "在本群里的真实含义与出处", "confidence": 0.85, "needs_review": false, "review_question": ""}
   ],
   "claims": [
     {"subject": "对应的人物主称呼或黑话词", "predicate": "identity|alt_account|preference|relation|event|rule", "object": "简洁客观的长期事实", "supersedes": "如果明确推翻了旧说法则填旧关键词，否则空串", "confidence": 0.8}
@@ -47,8 +47,9 @@ _INCREMENTAL_SYSTEM_PROMPT = """你是 QQ 小群长期记忆蒸馏器。你的�
 严格规则：
 1. 固定外号、大小号（同一个人的多个 QQ 号或昵称）、常驻黑话/梗、明确偏好/雷区、重要澄清是最高优先级。
 2. 机器人自己的发言不要当作群友事实记录（除非是群友明确纠正了机器人的认知）。
-3. 纯属开玩笑、反讽、一次性表情包吐槽不要写入；不确定但有线索的给 confidence 0.55~0.70（进入候选），明确陈述或多次印证的给 0.78~0.95（自动生效）。
-4. 若本段聊天没有值得长期沉淀的新信息，返回四个空数组即可，宁缺毋滥。"""
+3. 明确陈述或多次印证的给 confidence 0.78~0.95（自动生效）；有一定线索但还需观察的给 0.63~0.71（进入候选）。
+4. **需要人工判断**：遇到疑似本群黑话/梗、外号或大小号，但**看不懂含义、缺乏出处、置信度低（< 0.63）或不确定是认真设定还是玩笑**时，不要硬猜也不要丢弃，请将 `needs_review` 设为 `true`，并在 `review_question` 中用一句话写明疑问（例如“群友多次提到但含义不明，需确认是否为群内黑话”），交给管理员在后台判断。
+5. 若本段聊天没有值得长期沉淀的新信息，返回四个空数组即可，宁缺毋滥。"""
 
 _NIGHTLY_SYSTEM_PROMPT = """你是 QQ 小群长期记忆的深度复盘整理官。请你认真审视当前群积累的全部人物实体、别名/大小号、黑话词典、事实声明与近期情景记录，进行统一去重、归并与纠偏。
 
@@ -56,12 +57,13 @@ _NIGHTLY_SYSTEM_PROMPT = """你是 QQ 小群长期记忆的深度复盘整理官
 1. 是否存在指向同一个人的重复实体（例如大小号、真名与外号分成了两个实体）？若有，放进 merge_entities 合并！
 2. 哪些黑话/梗的表述可以更精准简练，哪些只是过时的一次性玩笑应该 archived 或 supersede？
 3. 哪些 candidate（候选态）事实已被近期情景多次印证，可以晋升为 confirmed？
-4. 绝对不要修改或归档 status=="locked"（管理员已锁定）的实体或声明。
+4. 对于复盘后依然**拿不准、看不懂出处、或疑似大小号/黑话但证据不足**的条目，可将 status 设为 `needs_review`（并在 summary 里写明待确认的疑问），推送给管理员人工判断。
+5. 绝对不要修改或归档 status=="locked"（管理员已锁定）的实体或声明。
 
 请只输出严格合法的 JSON 对象（不要 Markdown 代码块）：
 {
   "merge_entities": [{"keep_id": "保留实体ID", "drop_id": "被合并实体ID", "reason": "简短原因"}],
-  "update_entities": [{"id": "实体ID", "canonical_name": "可选新主名", "summary": "可选精炼简介", "status": "confirmed|archived", "add_aliases": ["补充别名"]}],
+  "update_entities": [{"id": "实体ID", "canonical_name": "可选新主名", "summary": "可选精炼简介", "status": "confirmed|needs_review|archived", "add_aliases": ["补充别名"]}],
   "supersede_claims": [{"claim_id": "过时或玩笑声明ID", "reason": "原因"}],
   "add_claims": [{"subject_id": "实体ID", "predicate": "relation|identity|preference|event", "object": "跨天综合提炼出的高价值事实", "confidence": 0.9}],
   "review_note": "用一句话总结本次复盘整理了什么"
@@ -291,7 +293,12 @@ def _apply_incremental_parsed(
         if not isinstance(p, dict) or not str(p.get("canonical_name") or "").strip():
             continue
         conf = float(p.get("confidence") or 0.78)
-        status = "confirmed" if conf >= 0.72 else "candidate"
+        need_rev = bool(p.get("needs_review")) or conf < 0.63
+        status = "needs_review" if need_rev else ("confirmed" if conf >= 0.72 else "candidate")
+        summary = str(p.get("summary") or "").strip()
+        q_note = str(p.get("review_question") or "").strip()
+        if need_rev and q_note and q_note not in summary:
+            summary = f"{summary}（待人工判断：{q_note}）" if summary else f"待人工判断：{q_note}"
         aliases: list[tuple[str, str]] = []
         for q in p.get("qq_ids") or []:
             qs = re.sub(r"\D+", "", str(q or ""))
@@ -303,7 +310,7 @@ def _apply_incremental_parsed(
         eid = store.upsert_entity(
             kind="person",
             canonical_name=str(p["canonical_name"]),
-            summary=str(p.get("summary") or ""),
+            summary=summary,
             aliases=aliases,
             confidence=conf,
             status=status,
@@ -315,12 +322,17 @@ def _apply_incremental_parsed(
         if not isinstance(sl, dict) or not str(sl.get("term") or "").strip():
             continue
         conf = float(sl.get("confidence") or 0.78)
-        status = "confirmed" if conf >= 0.72 else "candidate"
+        need_rev = bool(sl.get("needs_review")) or conf < 0.63
+        status = "needs_review" if need_rev else ("confirmed" if conf >= 0.72 else "candidate")
+        meaning = str(sl.get("meaning") or "").strip()
+        q_note = str(sl.get("review_question") or "").strip()
+        if need_rev and q_note and q_note not in meaning:
+            meaning = f"{meaning}（待人工判断：{q_note}）" if meaning else f"待人工判断：{q_note}"
         aliases = [(str(a).strip(), "nickname") for a in (sl.get("aliases") or []) if str(a or "").strip()]
         eid = store.upsert_entity(
             kind="slang",
             canonical_name=str(sl["term"]),
-            summary=str(sl.get("meaning") or ""),
+            summary=meaning,
             aliases=aliases,
             confidence=conf,
             status=status,

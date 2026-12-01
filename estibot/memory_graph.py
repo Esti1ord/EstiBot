@@ -27,7 +27,7 @@ from typing import Any
 _SCHEMA_VERSION = 1
 _VEC_DIM = 192
 _VALID_KINDS = frozenset({"person", "slang", "event", "topic"})
-_VALID_ENTITY_STATUSES = frozenset({"candidate", "confirmed", "locked", "archived"})
+_VALID_ENTITY_STATUSES = frozenset({"candidate", "needs_review", "confirmed", "locked", "archived"})
 _VALID_CLAIM_STATUSES = frozenset({"candidate", "confirmed", "locked", "superseded"})
 _DB_LOCKS_GUARD = threading.Lock()
 _DB_LOCKS: dict[str, threading.Lock] = {}
@@ -789,7 +789,7 @@ class MemoryGraphStore:
         if not self.db_path.exists():
             return {
                 "entities": [], "edges": [], "episodes": [],
-                "stats": {"people": 0, "slang": 0, "claims": 0, "episodes": 0, "candidates": 0},
+                "stats": {"people": 0, "slang": 0, "claims": 0, "episodes": 0, "candidates": 0, "needs_review": 0},
                 "distill": {},
                 "style": {"profile": "", "locked": False, "updated_at": "", "model": ""},
             }
@@ -800,7 +800,7 @@ class MemoryGraphStore:
             ).fetchall()
             entities_out: list[dict[str, Any]] = []
             edges_out: list[dict[str, Any]] = []
-            people_cnt = slang_cnt = claim_cnt = cand_cnt = 0
+            people_cnt = slang_cnt = claim_cnt = cand_cnt = review_cnt = 0
             for e in ents:
                 eid = str(e["id"])
                 if e["kind"] == "person":
@@ -809,6 +809,8 @@ class MemoryGraphStore:
                     slang_cnt += 1
                 if e["status"] == "candidate":
                     cand_cnt += 1
+                elif e["status"] == "needs_review":
+                    review_cnt += 1
                 aliases = [
                     {"alias": r["alias"], "kind": r["alias_kind"], "source": r["source"]}
                     for r in conn.execute("SELECT alias, alias_kind, source FROM aliases WHERE entity_id = ?", (eid,)).fetchall()
@@ -860,7 +862,7 @@ class MemoryGraphStore:
                 "stats": {
                     "people": people_cnt, "slang": slang_cnt,
                     "claims": claim_cnt, "episodes": len(episodes_out),
-                    "candidates": cand_cnt,
+                    "candidates": cand_cnt, "needs_review": review_cnt,
                 },
                 "distill": distill,
                 "style": {

@@ -1604,6 +1604,17 @@
           </div>
         </section>
 
+        <section class="panel spotlight" id="graph-review-panel">
+          <div class="panel-head">
+            <div>
+              <h2>待人工判断 · 黑话 / 梗 / 人物评判台</h2>
+              <p>蒸馏遇到看不懂、置信度低或真假难辨的黑话与外号时会集中在此，未通过前不会注入机器人回复</p>
+            </div>
+            <span id="graph-review-badge" class="tag ok">0 条待判断</span>
+          </div>
+          <div id="graph-review-list" class="entity-grid"><p class="empty">当前群暂无需要人工判断的条目</p></div>
+        </section>
+
         <div class="two-col">
           <section class="panel spotlight">
             <div class="panel-head">
@@ -2742,6 +2753,90 @@ function renderGraph() {
     });
   });
 
+  // Render dedicated human-judgment review queue (needs_review + low-confidence candidates)
+  const reviewHost = $('graph-review-list');
+  const reviewBadge = $('graph-review-badge');
+  const reviewItems = ents
+    .filter(e => e.status === 'needs_review' || (e.status === 'candidate' && Number(e.confidence || 0) < 0.72))
+    .sort((a, b) => (a.status === 'needs_review' ? 0 : 1) - (b.status === 'needs_review' ? 0 : 1));
+  const explicitReviewCnt = reviewItems.filter(e => e.status === 'needs_review').length;
+  reviewBadge.textContent = reviewItems.length
+    ? `${explicitReviewCnt ? `${explicitReviewCnt} 条待判断 · ` : ''}共 ${reviewItems.length} 条待核验`
+    : '0 条待判断';
+  reviewBadge.className = `tag ${reviewItems.length ? 'warn' : 'ok'}`;
+  clear(reviewHost);
+  if (!reviewItems.length) {
+    empty(reviewHost, '当前群暂无需要人工判断的黑话、梗或人物条目');
+  } else {
+    const kindLabels = {person: '人物/外号', slang: '黑话/群梗', topic: '话题', event: '事件'};
+    reviewItems.forEach(e => {
+      const card = el('div', undefined, 'entity-card');
+      const head = el('div', undefined, 'note-card-head');
+      const left = el('div', undefined, 'inline');
+      left.append(
+        el('span', kindLabels[e.kind] || e.kind, 'tag'),
+        el('strong', e.canonical_name),
+        el('span', e.status === 'needs_review' ? '待人工判断' : '低置信候选', 'tag warn')
+      );
+      head.append(left, el('span', `置信度 ${Number(e.confidence || 0).toFixed(2)} · 提及 ${fmt(e.mentions)} 次`, 'small'));
+      card.appendChild(head);
+      const aliases = (e.aliases || []).filter(a => a.alias.toLowerCase() !== e.canonical_name.toLowerCase());
+      if (aliases.length) {
+        const wrap = el('div', undefined, 'alias-pills');
+        aliases.slice(0, 8).forEach(a => wrap.appendChild(el('span', a.alias, `alias-pill${a.kind === 'qq_id' ? ' qq' : ''}`)));
+        card.appendChild(wrap);
+      }
+      const editInput = document.createElement('input');
+      editInput.type = 'text';
+      editInput.maxLength = 280;
+      editInput.value = e.summary || '';
+      editInput.placeholder = '可在此补充或修正真实释义后确认生效…';
+      editInput.style.cssText = 'width:100%;margin-top:4px';
+      card.appendChild(editInput);
+
+      const acts = el('div', undefined, 'note-card-actions');
+      const approveBtn = el('button', '确认生效');
+      approveBtn.type = 'button';
+      approveBtn.addEventListener('click', async () => {
+        approveBtn.disabled = true;
+        try {
+          await postJson('/admin/controls/graph/entity', {
+            group_id: selectedGroupId, action: 'update', entity_id: e.id,
+            summary: editInput.value.trim(), status: 'confirmed',
+          });
+          showToast(`已确认「${e.canonical_name}」生效`);
+          await loadGraph();
+        } catch (err) { showToast(`操作失败：${err.message}`, true); approveBtn.disabled = false; }
+      });
+      const lockBtn = el('button', '确认并锁定', 'primary');
+      lockBtn.type = 'button';
+      lockBtn.addEventListener('click', async () => {
+        lockBtn.disabled = true;
+        try {
+          await postJson('/admin/controls/graph/entity', {
+            group_id: selectedGroupId, action: 'update', entity_id: e.id,
+            summary: editInput.value.trim(), status: 'locked',
+          });
+          showToast(`已锁定「${e.canonical_name}」，夜间复盘不再覆盖`);
+          await loadGraph();
+        } catch (err) { showToast(`操作失败：${err.message}`, true); lockBtn.disabled = false; }
+      });
+      const rejectBtn = el('button', '驳回删除', 'btn-danger');
+      rejectBtn.type = 'button';
+      rejectBtn.addEventListener('click', async () => {
+        rejectBtn.disabled = true;
+        try {
+          await postJson('/admin/controls/graph/entity', {group_id: selectedGroupId, action: 'delete', entity_id: e.id});
+          showToast(`已驳回并删除「${e.canonical_name}」`);
+          await loadGraph();
+        } catch (err) { showToast(`删除失败：${err.message}`, true); rejectBtn.disabled = false; }
+      });
+      acts.append(approveBtn, lockBtn, rejectBtn);
+      card.appendChild(acts);
+      reviewHost.appendChild(card);
+    });
+  }
+
   if (graphTab === 'manage' || graphTab === 'style') return;
   clear(listHost);
 
@@ -2764,7 +2859,7 @@ function renderGraph() {
     empty(listHost, graphTab === 'person' ? '暂无人物/大小号记录，点击“立即增量蒸馏”即可自动提取' : '暂无黑话/群梗记录，点击“立即增量蒸馏”或手动录入');
     return;
   }
-  const statusMap = {locked:'已锁定', confirmed:'已生效', candidate:'候选'};
+  const statusMap = {locked:'已锁定', confirmed:'已生效', candidate:'候选', needs_review:'待人工判断'};
   filtered.forEach(e => {
     const card = el('div', undefined, 'entity-card');
     const head = el('div', undefined, 'note-card-head');

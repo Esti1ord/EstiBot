@@ -405,3 +405,33 @@ def test_backfill_history_nested_archives_and_style_profile(tmp_path: Path):
     prompt_ctx = store.render_prompt_context("随便聊聊")
     assert "本群发言风格基线" in prompt_ctx
     assert "短句接梗" in prompt_ctx
+
+
+def test_needs_review_flag_and_prompt_isolation(tmp_path: Path):
+    store = memory_graph.MemoryGraphStore(tmp_path, 975688631)
+    parsed = {
+        "slang": [
+            {
+                "term": "神秘暗语X",
+                "aliases": [],
+                "meaning": "群友多次提到但含义不明",
+                "confidence": 0.52,
+                "needs_review": True,
+                "review_question": "看不懂出处，需管理员确认是否为本群黑话",
+            }
+        ],
+        "people": [],
+        "claims": [],
+        "episodes": [],
+    }
+    memory_distiller._apply_incremental_parsed(store, parsed, ts_start="2026-12-01 17:00", ts_end="2026-12-01 17:05")
+    exported = store.export_graph()
+    assert exported["stats"]["needs_review"] == 1
+    ent = exported["entities"][0]
+    assert ent["status"] == "needs_review"
+    assert "待人工判断" in ent["summary"]
+    # Must NOT leak into prompt before human approval
+    assert "神秘暗语X" not in store.render_prompt_context("神秘暗语X 是什么")
+    # Once human approves & locks it, it immediately enters prompt context
+    store.update_entity(ent["id"], summary="群里用来指代通宵打排位", status="locked")
+    assert "神秘暗语X" in store.render_prompt_context("今晚又要神秘暗语X吗")
