@@ -1546,6 +1546,7 @@
               <p id="graph-sub">每 50 条活跃群聊自动增量蒸馏，每日 04:00 强模型深度复盘去重</p>
             </div>
             <div class="inline">
+              <button id="graph-distill-backfill" type="button">历史全量回溯</button>
               <button id="graph-distill-inc" type="button">立即增量蒸馏</button>
               <button id="graph-distill-nightly" class="primary" type="button">立即深度复盘</button>
             </div>
@@ -1563,12 +1564,24 @@
               <button class="graph-tab" type="button" data-gtab="person" aria-pressed="true">人物与大小号</button>
               <button class="graph-tab" type="button" data-gtab="slang" aria-pressed="false">黑话与群梗</button>
               <button class="graph-tab" type="button" data-gtab="episodes" aria-pressed="false">情景记忆</button>
+              <button class="graph-tab" type="button" data-gtab="style" aria-pressed="false">群聊风格基线</button>
               <button class="graph-tab" type="button" data-gtab="manage" aria-pressed="false">手动录入 / 合并大小号</button>
             </div>
             <span id="graph-distill-meta" class="small">等待读取图谱状态</span>
           </div>
 
           <div id="graph-content-list" class="entity-grid"><p class="empty">正在读取长期记忆图谱…</p></div>
+
+          <div id="graph-style-box" class="hidden">
+            <div class="inline" style="justify-content:space-between;margin-bottom:8px">
+              <span id="graph-style-meta" class="small">尚未提炼本群发言风格基线</span>
+              <div class="inline">
+                <button id="graph-style-distill" type="button">重馏群风画像</button>
+                <button id="graph-style-save" class="primary" type="button">保存并锁定</button>
+              </div>
+            </div>
+            <textarea id="graph-style-text" class="persona-editor" style="min-height:130px" maxlength="600" placeholder="这里会展示从本群历史记录蒸馏出的发言风格基线（氛围、节奏、接梗习惯与边界），回复时自动作为群风参考注入…"></textarea>
+          </div>
 
           <div id="graph-manage-box" class="hidden">
             <form id="graph-add-form" class="merge-bar">
@@ -2697,9 +2710,20 @@ function renderGraph() {
   $('graph-distill-meta').textContent = metaParts.join(' · ') || '尚未运行蒸馏，可点击右上角立即触发';
 
   const manageBox = $('graph-manage-box');
+  const styleBox = $('graph-style-box');
   const listHost = $('graph-content-list');
   manageBox.classList.toggle('hidden', graphTab !== 'manage');
-  listHost.classList.toggle('hidden', graphTab === 'manage');
+  styleBox.classList.toggle('hidden', graphTab !== 'style');
+  listHost.classList.toggle('hidden', graphTab === 'manage' || graphTab === 'style');
+
+  const sty = d.style || {};
+  const styleInput = $('graph-style-text');
+  if (document.activeElement !== styleInput) styleInput.value = sty.profile || '';
+  const styMeta = [];
+  if (sty.locked) styMeta.push('已锁定（自动蒸馏不覆盖）');
+  if (sty.updated_at) styMeta.push(`更新于 ${sty.updated_at.slice(5, 16)}`);
+  if (sty.model) styMeta.push(`来源 ${sty.model}`);
+  $('graph-style-meta').textContent = styMeta.join(' · ') || '尚未提炼本群发言风格基线，可点击“重馏群风画像”';
 
   // Populate merge dropdowns
   const ents = d.entities || [];
@@ -2713,7 +2737,7 @@ function renderGraph() {
     });
   });
 
-  if (graphTab === 'manage') return;
+  if (graphTab === 'manage' || graphTab === 'style') return;
   clear(listHost);
 
   if (graphTab === 'episodes') {
@@ -2806,6 +2830,53 @@ document.querySelectorAll('.graph-tab[data-gtab]').forEach(btn => {
     document.querySelectorAll('.graph-tab[data-gtab]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
     renderGraph();
   });
+});
+$('graph-distill-backfill').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('graph-distill-backfill');
+  btn.disabled = true;
+  showToast('正在并行回溯历史聊天归档并提炼黑话/人物/群风，约需 30–60 秒…');
+  try {
+    const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'backfill'});
+    if (res.ok === false) {
+      showToast(`历史回溯失败（${res.error || 'error'}）`, true);
+    } else if (res.skipped) {
+      showToast(`已跳过历史回溯（${res.skipped}）`);
+    } else {
+      showToast(`回溯完成（${fmt(res.chunks_ok)}/${fmt(res.chunks_total)} 段）：人物 ${fmt(res.people)} · 黑话 ${fmt(res.slang)} · 情景 ${fmt(res.episodes)}`);
+    }
+    await loadGraph();
+  } catch (err) { showToast(`历史回溯失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
+$('graph-style-distill').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('graph-style-distill');
+  btn.disabled = true;
+  showToast('正在跨日期抽样提炼本群发言风格基线…');
+  try {
+    const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'style'});
+    if (res.ok === false) showToast(`群风提炼失败（${res.error || 'empty'}）`, true);
+    else if (res.skipped) showToast(`已跳过（${res.skipped}）`);
+    else showToast('本群发言风格基线已更新');
+    await loadGraph();
+  } catch (err) { showToast(`群风提炼失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
+});
+$('graph-style-save').addEventListener('click', async () => {
+  if (!selectedGroupId) return;
+  const btn = $('graph-style-save');
+  btn.disabled = true;
+  try {
+    await postJson('/admin/controls/graph/entity', {
+      group_id: selectedGroupId, action: 'style',
+      summary: $('graph-style-text').value.trim(),
+      status: 'locked',
+    });
+    showToast('群聊风格基线已保存并锁定');
+    await loadGraph();
+  } catch (err) { showToast(`保存失败：${err.message}`, true); }
+  finally { btn.disabled = false; }
 });
 $('graph-distill-inc').addEventListener('click', async () => {
   if (!selectedGroupId) return;

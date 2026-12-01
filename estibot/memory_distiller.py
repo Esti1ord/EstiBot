@@ -68,6 +68,18 @@ _NIGHTLY_SYSTEM_PROMPT = """你是 QQ 小群长期记忆的深度复盘整理官
 }"""
 
 
+_STYLE_SYSTEM_PROMPT = """你是 QQ 小群氛围与发言风格分析师。请根据提供的本群跨日期真实聊天抽样，总结一份简洁实用的「本群发言风格基线」，供群聊机器人作为融入群聊气氛的参考。
+
+请只输出严格合法的 JSON 对象（不要 Markdown 代码块）：
+{
+  "tone": "一句话概括本群整体语气与氛围（如轻松吐槽/二次元玩梗/技术闲聊/深夜树洞等）",
+  "rhythm": "一句话概括发言节奏与长度偏好（如短句高频接梗、偶尔长段认真讨论等）",
+  "banter_habits": "群友高频口癖、接话方式与互动习惯（简明列举3-5点）",
+  "boundaries": "需要避开的雷点或分寸提醒（绝不学习脏话、人身攻击或刷屏复读）",
+  "summary_block": "整合成一段不超过280字的中文提示词片段，直接面向机器人说明如何在保持自身性格的前提下自然融入本群气氛"
+}"""
+
+
 def _extract_json_object(raw: str) -> dict[str, Any]:
     text = str(raw or "").strip()
     if not text:
@@ -87,6 +99,77 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
         return {}
 
 
+def _list_daily_archive_files(rt: Any, group_id: int) -> list[Path]:
+    """Return chronologically sorted daily JSONL archive files for ``group_id``.
+
+    Supports both flat ``YYYY-MM-DD.jsonl`` and nested ``YYYY-MM/YYYY-MM-DD.jsonl``.
+    """
+    try:
+        arch_root = Path(getattr(rt.CHAT_ARCHIVE_CONFIG, "root_dir", Path("logs/chat_archives")))
+        group_arch = arch_root / str(group_id)
+        if not group_arch.is_dir():
+            return []
+        files = [
+            p for p in group_arch.rglob("*.jsonl")
+            if p.is_file() and p.name != "shared-recalled.jsonl"
+        ]
+        files.sort(key=lambda p: p.relative_to(group_arch).as_posix())
+        return files
+    except Exception:
+        return []
+
+
+def _read_jsonl_rows(fp: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    try:
+        for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                obj = json.loads(line)
+                if isinstance(obj, dict):
+                    rows.append(obj)
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return rows
+
+
+def _format_archive_rows(
+    rows: list[dict[str, Any]],
+    *,
+    since_ts: str = "",
+    skip_bot: bool = False,
+) -> tuple[str, str, str]:
+    lines: list[str] = []
+    ts_start = ts_end = ""
+    cursor = str(since_ts or "").strip()
+    for r in rows:
+        txt = str(r.get("text") or r.get("content") or "").strip()
+        if not txt or txt == "（非文本消息）":
+            continue
+        is_bot = bool(r.get("is_bot") or r.get("self"))
+        if skip_bot and is_bot:
+            continue
+        raw_ts = r.get("ts") or r.get("timestamp") or ""
+        if isinstance(raw_ts, (int, float)) and raw_ts > 0:
+            ts_str = datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M:%S")
+        else:
+            ts_str = str(raw_ts)[:19].replace("T", " ")
+        if cursor and ts_str and ts_str <= cursor:
+            continue
+        if ts_str:
+            if not ts_start:
+                ts_start = ts_str
+            ts_end = ts_str
+        uid = str(r.get("user_id") or r.get("author") or "").strip()
+        name = str(r.get("sender_name") or r.get("name") or uid or "群友").strip()
+        tag = "[Esti]" if is_bot else (f"{name}(qq:{uid})" if uid and uid.isdigit() else name)
+        lines.append(f"[{ts_str[:16]}] {tag}: {txt[:240]}")
+    return "\n".join(lines), ts_start, ts_end
+
+
 def _collect_recent_transcript(
     rt: Any,
     group_id: int,
@@ -96,26 +179,9 @@ def _collect_recent_transcript(
 ) -> tuple[str, str, str]:
     """Read up to ``limit`` recent messages for ``group_id`` from archives or in-memory buffer."""
     rows: list[dict[str, Any]] = []
-    # 1. Try chat archives (newest JSONL files first)
-    try:
-        arch_root = Path(getattr(rt.CHAT_ARCHIVE_CONFIG, "root_dir", Path("logs/chat_archives")))
-        group_arch = arch_root / str(group_id)
-        if group_arch.is_dir():
-            files = sorted(group_arch.glob("*.jsonl"))[-2:]
-            for fp in files:
-                for line in fp.read_text(encoding="utf-8", errors="replace").splitlines():
-                    if not line.strip():
-                        continue
-                    try:
-                        obj = json.loads(line)
-                        if isinstance(obj, dict):
-                            rows.append(obj)
-                    except Exception:
-                        continue
-    except Exception:
-        pass
+    for fp in _list_daily_archive_files(rt, group_id)[-2:]:
+        rows.extend(_read_jsonl_rows(fp))
 
-    # 2. Fallback / supplement with in-memory recent_messages_for_group
     if len(rows) < 12:
         try:
             for item in list(rt.recent_messages_for_group(group_id)):
@@ -136,32 +202,7 @@ def _collect_recent_transcript(
     rows = rows[-limit:]
     if not rows:
         return "", "", ""
-
-    lines: list[str] = []
-    ts_start = ts_end = ""
-    cursor = str(since_ts or "").strip()
-    for r in rows:
-        txt = str(r.get("text") or r.get("content") or "").strip()
-        if not txt or txt == "（非文本消息）":
-            continue
-        raw_ts = r.get("ts") or r.get("timestamp") or ""
-        if isinstance(raw_ts, (int, float)) and raw_ts > 0:
-            ts_str = datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M:%S")
-        else:
-            ts_str = str(raw_ts)[:19].replace("T", " ")
-        if cursor and ts_str and ts_str <= cursor:
-            continue
-        if ts_str:
-            if not ts_start:
-                ts_start = ts_str
-            ts_end = ts_str
-        uid = str(r.get("user_id") or r.get("author") or "").strip()
-        name = str(r.get("sender_name") or r.get("name") or uid or "群友").strip()
-        is_bot = bool(r.get("is_bot") or r.get("self"))
-        tag = "[Esti]" if is_bot else (f"{name}(qq:{uid})" if uid and uid.isdigit() else name)
-        lines.append(f"[{ts_str[:16]}] {tag}: {txt[:240]}")
-
-    return "\n".join(lines), ts_start, ts_end
+    return _format_archive_rows(rows, since_ts=since_ts)
 
 
 def _pick_model_configs(rt: Any, group_id: int, *, prefer_smart: bool) -> list[dict[str, str]]:
@@ -234,6 +275,106 @@ async def _call_distill_llm(
     return {}, ""
 
 
+def _apply_incremental_parsed(
+    store: memory_graph.MemoryGraphStore,
+    parsed: dict[str, Any],
+    *,
+    ts_start: str = "",
+    ts_end: str = "",
+) -> dict[str, int]:
+    added_people = added_slang = added_claims = added_episodes = 0
+    name_to_id: dict[str, str] = {}
+    ev_date = (ts_end or ts_start)[:10] or datetime.now().strftime("%Y-%m-%d")
+
+    for p in parsed.get("people") or []:
+        if not isinstance(p, dict) or not str(p.get("canonical_name") or "").strip():
+            continue
+        conf = float(p.get("confidence") or 0.78)
+        status = "confirmed" if conf >= 0.72 else "candidate"
+        aliases: list[tuple[str, str]] = []
+        for q in p.get("qq_ids") or []:
+            qs = re.sub(r"\D+", "", str(q or ""))
+            if qs:
+                aliases.append((f"qq:{qs}", "qq_id"))
+        for a in p.get("aliases") or []:
+            if str(a or "").strip():
+                aliases.append((str(a).strip(), "nickname"))
+        eid = store.upsert_entity(
+            kind="person",
+            canonical_name=str(p["canonical_name"]),
+            summary=str(p.get("summary") or ""),
+            aliases=aliases,
+            confidence=conf,
+            status=status,
+        )
+        name_to_id[memory_graph.normalize_alias(p["canonical_name"])] = eid
+        added_people += 1
+
+    for sl in parsed.get("slang") or []:
+        if not isinstance(sl, dict) or not str(sl.get("term") or "").strip():
+            continue
+        conf = float(sl.get("confidence") or 0.78)
+        status = "confirmed" if conf >= 0.72 else "candidate"
+        aliases = [(str(a).strip(), "nickname") for a in (sl.get("aliases") or []) if str(a or "").strip()]
+        eid = store.upsert_entity(
+            kind="slang",
+            canonical_name=str(sl["term"]),
+            summary=str(sl.get("meaning") or ""),
+            aliases=aliases,
+            confidence=conf,
+            status=status,
+        )
+        name_to_id[memory_graph.normalize_alias(sl["term"])] = eid
+        added_slang += 1
+
+    for cl in parsed.get("claims") or []:
+        if not isinstance(cl, dict):
+            continue
+        subj = str(cl.get("subject") or "").strip()
+        obj = str(cl.get("object") or "").strip()
+        if not subj or not obj:
+            continue
+        conf = float(cl.get("confidence") or 0.75)
+        status = "confirmed" if conf >= 0.72 else "candidate"
+        sid = name_to_id.get(memory_graph.normalize_alias(subj))
+        if not sid:
+            sid = store.upsert_entity(kind="topic", canonical_name=subj, confidence=conf, status=status)
+            name_to_id[memory_graph.normalize_alias(subj)] = sid
+        store.add_claim(
+            subject_id=sid,
+            predicate=str(cl.get("predicate") or "fact"),
+            object_text=obj,
+            confidence=conf,
+            evidence_date=ev_date,
+            status=status,
+            supersedes_text=str(cl.get("supersedes") or ""),
+        )
+        added_claims += 1
+
+    for ep in parsed.get("episodes") or []:
+        if not isinstance(ep, dict) or not str(ep.get("title") or "").strip() or not str(ep.get("summary") or "").strip():
+            continue
+        eids = [
+            name_to_id[memory_graph.normalize_alias(pt)]
+            for pt in (ep.get("participants") or [])
+            if memory_graph.normalize_alias(pt) in name_to_id
+        ]
+        store.add_episode(
+            title=str(ep["title"]),
+            summary=str(ep["summary"]),
+            ts_start=ts_start,
+            ts_end=ts_end,
+            entity_ids=eids,
+            keywords=ep.get("keywords") or [],
+        )
+        added_episodes += 1
+
+    return {
+        "people": added_people, "slang": added_slang,
+        "claims": added_claims, "episodes": added_episodes,
+    }
+
+
 async def distill_incremental(
     rt: Any,
     group_id: int,
@@ -279,101 +420,12 @@ async def distill_incremental(
             return {"ok": False, "error": "distill_model_empty", "group_id": gid}
 
         def _apply() -> dict[str, int]:
-            added_people = added_slang = added_claims = added_episodes = 0
-            name_to_id: dict[str, str] = {}
-            today = datetime.now().strftime("%Y-%m-%d")
-
-            for p in parsed.get("people") or []:
-                if not isinstance(p, dict) or not str(p.get("canonical_name") or "").strip():
-                    continue
-                conf = float(p.get("confidence") or 0.78)
-                status = "confirmed" if conf >= 0.72 else "candidate"
-                aliases: list[tuple[str, str]] = []
-                for q in p.get("qq_ids") or []:
-                    qs = re.sub(r"\D+", "", str(q or ""))
-                    if qs:
-                        aliases.append((f"qq:{qs}", "qq_id"))
-                for a in p.get("aliases") or []:
-                    if str(a or "").strip():
-                        aliases.append((str(a).strip(), "nickname"))
-                eid = store.upsert_entity(
-                    kind="person",
-                    canonical_name=str(p["canonical_name"]),
-                    summary=str(p.get("summary") or ""),
-                    aliases=aliases,
-                    confidence=conf,
-                    status=status,
-                )
-                name_to_id[memory_graph.normalize_alias(p["canonical_name"])] = eid
-                added_people += 1
-
-            for sl in parsed.get("slang") or []:
-                if not isinstance(sl, dict) or not str(sl.get("term") or "").strip():
-                    continue
-                conf = float(sl.get("confidence") or 0.78)
-                status = "confirmed" if conf >= 0.72 else "candidate"
-                aliases = [(str(a).strip(), "nickname") for a in (sl.get("aliases") or []) if str(a or "").strip()]
-                eid = store.upsert_entity(
-                    kind="slang",
-                    canonical_name=str(sl["term"]),
-                    summary=str(sl.get("meaning") or ""),
-                    aliases=aliases,
-                    confidence=conf,
-                    status=status,
-                )
-                name_to_id[memory_graph.normalize_alias(sl["term"])] = eid
-                added_slang += 1
-
-            for cl in parsed.get("claims") or []:
-                if not isinstance(cl, dict):
-                    continue
-                subj = str(cl.get("subject") or "").strip()
-                obj = str(cl.get("object") or "").strip()
-                if not subj or not obj:
-                    continue
-                conf = float(cl.get("confidence") or 0.75)
-                status = "confirmed" if conf >= 0.72 else "candidate"
-                sid = name_to_id.get(memory_graph.normalize_alias(subj))
-                if not sid:
-                    sid = store.upsert_entity(kind="topic", canonical_name=subj, confidence=conf, status=status)
-                    name_to_id[memory_graph.normalize_alias(subj)] = sid
-                store.add_claim(
-                    subject_id=sid,
-                    predicate=str(cl.get("predicate") or "fact"),
-                    object_text=obj,
-                    confidence=conf,
-                    evidence_date=today,
-                    status=status,
-                    supersedes_text=str(cl.get("supersedes") or ""),
-                )
-                added_claims += 1
-
-            for ep in parsed.get("episodes") or []:
-                if not isinstance(ep, dict) or not str(ep.get("title") or "").strip() or not str(ep.get("summary") or "").strip():
-                    continue
-                eids = [
-                    name_to_id[memory_graph.normalize_alias(pt)]
-                    for pt in (ep.get("participants") or [])
-                    if memory_graph.normalize_alias(pt) in name_to_id
-                ]
-                store.add_episode(
-                    title=str(ep["title"]),
-                    summary=str(ep["summary"]),
-                    ts_start=ts_start,
-                    ts_end=ts_end,
-                    entity_ids=eids,
-                    keywords=ep.get("keywords") or [],
-                )
-                added_episodes += 1
-
+            counts = _apply_incremental_parsed(store, parsed, ts_start=ts_start, ts_end=ts_end)
             store.set_state("last_incremental_at", datetime.now().isoformat(timespec="seconds"))
             store.set_state("last_incremental_model", used_model)
             if ts_end:
                 store.set_state("last_distilled_ts", ts_end)
-            return {
-                "people": added_people, "slang": added_slang,
-                "claims": added_claims, "episodes": added_episodes,
-            }
+            return counts
 
         counts = await asyncio.to_thread(_apply)
         return {"ok": True, "mode": "incremental", "group_id": gid, "model": used_model, **counts}
@@ -475,6 +527,198 @@ async def run_nightly_review(rt: Any, group_id: int | None = None) -> dict[str, 
 
             results.append(await asyncio.to_thread(_apply_review))
     return {"ok": True, "mode": "nightly", "results": results}
+
+
+def _sample_style_transcript(rt: Any, group_id: int, *, max_days: int = 16, per_day: int = 16) -> str:
+    """Sample representative bursts of non-bot human conversation across historical archive days."""
+    files = _list_daily_archive_files(rt, group_id)
+    if not files:
+        text, _, _ = _collect_recent_transcript(rt, group_id, limit=120)
+        return text
+    if len(files) > max_days:
+        step = (len(files) - 1) / float(max_days - 1)
+        picked = [files[round(i * step)] for i in range(max_days)]
+    else:
+        picked = files
+    sections: list[str] = []
+    for fp in picked:
+        rows = _read_jsonl_rows(fp)
+        human_rows = [
+            r for r in rows
+            if not bool(r.get("is_bot") or r.get("self"))
+            and str(r.get("text") or r.get("content") or "").strip() not in {"", "（非文本消息）"}
+        ]
+        if len(human_rows) < 4:
+            continue
+        # Pick a contiguous burst from the middle/active section of that day
+        start = max(0, (len(human_rows) - per_day) // 2)
+        chunk = human_rows[start : start + per_day]
+        txt, _, _ = _format_archive_rows(chunk, skip_bot=True)
+        if txt:
+            sections.append(f"--- {fp.stem} ---\n{txt}")
+    return "\n\n".join(sections)
+
+
+async def distill_group_style(rt: Any, group_id: int, *, force: bool = False) -> dict[str, Any]:
+    """Distill a concise group chatting style baseline from cross-day historical chat samples."""
+    gid = int(group_id)
+    store = memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+    cur = await asyncio.to_thread(store.get_style_profile)
+    if cur["locked"] and not force:
+        return {"ok": True, "skipped": "style_locked", "group_id": gid, "style": cur}
+
+    sample = await asyncio.to_thread(_sample_style_transcript, rt, gid)
+    if not sample or len(sample) < 120:
+        return {"ok": True, "skipped": "insufficient_history", "group_id": gid}
+
+    user_prompt = f"以下是本群跨越不同日期的真实聊天抽样，请提炼本群发言风格基线 JSON：\n\n{sample[:14000]}"
+    parsed, used_model = await _call_distill_llm(
+        rt, gid,
+        system_prompt=_STYLE_SYSTEM_PROMPT,
+        user_prompt=user_prompt,
+        prefer_smart=True,
+        timeout=75.0,
+        max_tokens=1400,
+    )
+    if not parsed:
+        return {"ok": False, "error": "style_model_empty", "group_id": gid}
+
+    summary_block = str(parsed.get("summary_block") or "").strip()
+    if not summary_block:
+        parts = [
+            f"氛围：{parsed.get('tone')}" if parsed.get("tone") else "",
+            f"节奏：{parsed.get('rhythm')}" if parsed.get("rhythm") else "",
+            f"习惯：{parsed.get('banter_habits')}" if parsed.get("banter_habits") else "",
+            f"分寸：{parsed.get('boundaries')}" if parsed.get("boundaries") else "",
+        ]
+        summary_block = " ".join(p for p in parts if p).strip()
+    if not summary_block:
+        return {"ok": False, "error": "style_empty_block", "group_id": gid}
+
+    saved = await asyncio.to_thread(store.set_style_profile, summary_block, model=used_model)
+    return {"ok": True, "mode": "style", "group_id": gid, "model": used_model, "style": saved}
+
+
+def _collect_backfill_chunks(
+    rt: Any,
+    group_id: int,
+    *,
+    days: int = 45,
+    max_chunks: int = 20,
+    chunk_size: int = 120,
+) -> tuple[list[tuple[str, str, str]], str]:
+    """Slice recent historical daily archives into evenly-spaced chunks for backfill distillation."""
+    files = _list_daily_archive_files(rt, group_id)
+    if not files:
+        return [], ""
+    files = files[-max(1, days):]
+    all_rows: list[dict[str, Any]] = []
+    for fp in files:
+        for r in _read_jsonl_rows(fp):
+            txt = str(r.get("text") or r.get("content") or "").strip()
+            if txt and txt != "（非文本消息）":
+                all_rows.append(r)
+    if len(all_rows) < 12:
+        return [], ""
+
+    raw_chunks: list[list[dict[str, Any]]] = [
+        all_rows[i : i + chunk_size]
+        for i in range(0, len(all_rows), chunk_size)
+        if len(all_rows[i : i + chunk_size]) >= 12
+    ]
+    if not raw_chunks:
+        raw_chunks = [all_rows]
+    if len(raw_chunks) > max_chunks:
+        step = (len(raw_chunks) - 1) / float(max_chunks - 1)
+        raw_chunks = [raw_chunks[round(i * step)] for i in range(max_chunks)]
+
+    formatted: list[tuple[str, str, str]] = []
+    newest_ts = ""
+    for ch in raw_chunks:
+        txt, ts_s, ts_e = _format_archive_rows(ch)
+        if txt and len(txt) >= 60:
+            formatted.append((txt, ts_s, ts_e))
+            if ts_e and ts_e > newest_ts:
+                newest_ts = ts_e
+    return formatted, newest_ts
+
+
+async def backfill_history(
+    rt: Any,
+    group_id: int,
+    *,
+    days: int = 45,
+    max_chunks: int = 18,
+    chunk_size: int = 120,
+    concurrency: int = 4,
+    include_style: bool = True,
+    include_review: bool = True,
+) -> dict[str, Any]:
+    """Backfill historical chat archives into memory_graph using concurrent unlimited fast models,
+    then distill group style profile and run smart-model consolidation review."""
+    gid = int(group_id)
+    chunks, newest_ts = await asyncio.to_thread(
+        _collect_backfill_chunks, rt, gid, days=days, max_chunks=max_chunks, chunk_size=chunk_size,
+    )
+    if not chunks:
+        return {"ok": True, "skipped": "no_archive_history", "group_id": gid}
+
+    store = memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+    sem = asyncio.Semaphore(max(1, concurrency))
+
+    async def _run_chunk(idx: int, chunk: tuple[str, str, str]) -> tuple[dict[str, Any], str, str, str]:
+        txt, ts_s, ts_e = chunk
+        async with sem:
+            user_prompt = f"以下是本群历史聊天记录片段（第 {idx + 1}/{len(chunks)} 段，时间 {ts_s[:16]} ~ {ts_e[:16]}），请按要求提炼长期人物/外号/大小号/黑话/梗/情景 JSON：\n\n{txt}"
+            parsed, model = await _call_distill_llm(
+                rt, gid,
+                system_prompt=_INCREMENTAL_SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                prefer_smart=False,
+                timeout=60.0,
+                max_tokens=1800,
+            )
+            return parsed, model, ts_s, ts_e
+
+    chunk_results = await asyncio.gather(*[_run_chunk(i, ch) for i, ch in enumerate(chunks)])
+
+    def _apply_all() -> dict[str, Any]:
+        totals = {"people": 0, "slang": 0, "claims": 0, "episodes": 0, "chunks_ok": 0}
+        used_models: set[str] = set()
+        for parsed, model, ts_s, ts_e in chunk_results:
+            if not parsed:
+                continue
+            totals["chunks_ok"] += 1
+            if model:
+                used_models.add(model)
+            c = _apply_incremental_parsed(store, parsed, ts_start=ts_s, ts_end=ts_e)
+            for k in ("people", "slang", "claims", "episodes"):
+                totals[k] += c[k]
+        now_str = datetime.now().isoformat(timespec="seconds")
+        store.set_state("last_backfill_at", now_str)
+        if newest_ts:
+            cur_cursor = store.get_state("last_distilled_ts")
+            if newest_ts > cur_cursor:
+                store.set_state("last_distilled_ts", newest_ts)
+        totals["models"] = sorted(used_models)
+        return totals
+
+    totals = await asyncio.to_thread(_apply_all)
+    style_res: dict[str, Any] = {}
+    if include_style:
+        style_res = await distill_group_style(rt, gid, force=False)
+    review_res: dict[str, Any] = {}
+    if include_review and totals["chunks_ok"] > 0:
+        review_res = await run_nightly_review(rt, gid)
+    return {
+        "ok": True,
+        "mode": "backfill",
+        "group_id": gid,
+        "chunks_total": len(chunks),
+        **totals,
+        "style_ok": bool(style_res.get("ok")),
+        "review_ok": bool(review_res.get("ok")),
+    }
 
 
 def note_group_message_for_distill(rt: Any, group_id: int) -> None:

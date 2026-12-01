@@ -198,6 +198,48 @@ class MemoryGraphStore:
                 (key, str(value)),
             )
 
+    def get_style_profile(self) -> dict[str, Any]:
+        if not self.db_path.exists():
+            return {"profile": "", "locked": False, "updated_at": "", "model": ""}
+        with self._lock, self._connect() as conn:
+            rows = {
+                str(r["key"]): str(r["value"])
+                for r in conn.execute(
+                    "SELECT key, value FROM distill_state WHERE key IN "
+                    "('group_style_profile', 'group_style_locked', 'group_style_at', 'group_style_model')"
+                ).fetchall()
+            }
+            return {
+                "profile": rows.get("group_style_profile", ""),
+                "locked": rows.get("group_style_locked", "") == "1",
+                "updated_at": rows.get("group_style_at", ""),
+                "model": rows.get("group_style_model", ""),
+            }
+
+    def set_style_profile(
+        self,
+        profile: str,
+        *,
+        locked: bool | None = None,
+        model: str = "",
+    ) -> dict[str, Any]:
+        clean = _clip(profile, 600)
+        now = _now_iso()
+        with self._lock, self._connect() as conn:
+            def _put(k: str, v: str) -> None:
+                conn.execute(
+                    "INSERT INTO distill_state(key, value) VALUES(?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (k, v),
+                )
+            _put("group_style_profile", clean)
+            _put("group_style_at", now)
+            if model:
+                _put("group_style_model", str(model))
+            if locked is not None:
+                _put("group_style_locked", "1" if locked else "0")
+        return self.get_style_profile()
+
     def _find_entity_unlocked(
         self,
         conn: sqlite3.Connection,
@@ -584,6 +626,11 @@ class MemoryGraphStore:
         texts = [user_text] + list(recent_texts)[-6:]
 
         with self._lock, self._connect() as conn:
+            style_row = conn.execute(
+                "SELECT value FROM distill_state WHERE key = 'group_style_profile'"
+            ).fetchone()
+            style_text = _clip(str(style_row["value"]) if style_row else "", 420)
+
             matched_ids = self._matched_entity_ids_unlocked(conn, texts=texts, qq_ids=qqs)
             # Also include top high-mention confirmed/locked slang (up to 6) for ambient awareness
             slang_rows = conn.execute(
@@ -594,45 +641,53 @@ class MemoryGraphStore:
                 sid = str(sr["id"])
                 if sid not in matched_ids:
                     matched_ids.append(sid)
-            if not matched_ids:
-                return ""
 
-            lines: list[str] = ["【本群长期记忆图谱（人物/大小号/黑话，自动维护）】"]
-            used = len(lines[0]) + 1
-            for eid in matched_ids[:14]:
-                ent = conn.execute("SELECT * FROM entities WHERE id = ?", (eid,)).fetchone()
-                if not ent:
-                    continue
-                alias_rows = conn.execute(
-                    "SELECT alias, alias_kind FROM aliases WHERE entity_id = ? ORDER BY confidence DESC",
-                    (eid,),
-                ).fetchall()
-                qq_list = [r["alias"][3:] for r in alias_rows if r["alias_kind"] == "qq_id" and r["alias"].startswith("qq:")]
-                nick_list = [
-                    r["alias"] for r in alias_rows
-                    if r["alias_kind"] != "qq_id" and normalize_alias(r["alias"]) != normalize_alias(ent["canonical_name"])
-                ][:6]
-                claims = conn.execute(
-                    "SELECT object_text FROM claims WHERE subject_id = ? AND status IN ('confirmed', 'locked') "
-                    "ORDER BY (status = 'locked') DESC, confidence DESC, updated_at DESC LIMIT 3",
-                    (eid,),
-                ).fetchall()
-                kind_label = {"person": "人物", "slang": "黑话/梗", "event": "事件", "topic": "话题"}.get(ent["kind"], "记忆")
-                parts = [f"- [{kind_label}] {ent['canonical_name']}"]
-                if nick_list:
-                    parts.append(f"（别名：{'/'.join(nick_list)}）")
-                if len(qq_list) >= 2:
-                    parts.append(f"（大小号 QQ：{'/'.join(qq_list[:4])}）")
-                if ent["summary"]:
-                    parts.append(f"：{ent['summary']}")
-                if claims:
-                    parts.append("；" + "；".join(r["object_text"] for r in claims))
-                line = "".join(parts)
-                if used + len(line) + 1 > max_chars:
-                    break
-                lines.append(line)
-                used += len(line) + 1
-            return "\n".join(lines) if len(lines) > 1 else ""
+            sections: list[str] = []
+            used = 0
+            if style_text:
+                style_block = f"【本群发言风格基线（仅作群风参考，保持你自身人设）】\n{style_text}"
+                sections.append(style_block)
+                used += len(style_block) + 2
+
+            if matched_ids:
+                lines: list[str] = ["【本群长期记忆图谱（人物/大小号/黑话，自动维护）】"]
+                used += len(lines[0]) + 1
+                for eid in matched_ids[:14]:
+                    ent = conn.execute("SELECT * FROM entities WHERE id = ?", (eid,)).fetchone()
+                    if not ent:
+                        continue
+                    alias_rows = conn.execute(
+                        "SELECT alias, alias_kind FROM aliases WHERE entity_id = ? ORDER BY confidence DESC",
+                        (eid,),
+                    ).fetchall()
+                    qq_list = [r["alias"][3:] for r in alias_rows if r["alias_kind"] == "qq_id" and r["alias"].startswith("qq:")]
+                    nick_list = [
+                        r["alias"] for r in alias_rows
+                        if r["alias_kind"] != "qq_id" and normalize_alias(r["alias"]) != normalize_alias(ent["canonical_name"])
+                    ][:6]
+                    claims = conn.execute(
+                        "SELECT object_text FROM claims WHERE subject_id = ? AND status IN ('confirmed', 'locked') "
+                        "ORDER BY (status = 'locked') DESC, confidence DESC, updated_at DESC LIMIT 3",
+                        (eid,),
+                    ).fetchall()
+                    kind_label = {"person": "人物", "slang": "黑话/梗", "event": "事件", "topic": "话题"}.get(ent["kind"], "记忆")
+                    parts = [f"- [{kind_label}] {ent['canonical_name']}"]
+                    if nick_list:
+                        parts.append(f"（别名：{'/'.join(nick_list)}）")
+                    if len(qq_list) >= 2:
+                        parts.append(f"（大小号 QQ：{'/'.join(qq_list[:4])}）")
+                    if ent["summary"]:
+                        parts.append(f"：{ent['summary']}")
+                    if claims:
+                        parts.append("；" + "；".join(r["object_text"] for r in claims))
+                    line = "".join(parts)
+                    if used + len(line) + 1 > max_chars:
+                        break
+                    lines.append(line)
+                    used += len(line) + 1
+                if len(lines) > 1:
+                    sections.append("\n".join(lines))
+            return "\n\n".join(sections)
 
     def hybrid_recall(self, query: str, *, limit: int = 6) -> dict[str, Any]:
         """Graph alias expansion + FTS5 + dense vector cosine hybrid recall."""
@@ -736,6 +791,7 @@ class MemoryGraphStore:
                 "entities": [], "edges": [], "episodes": [],
                 "stats": {"people": 0, "slang": 0, "claims": 0, "episodes": 0, "candidates": 0},
                 "distill": {},
+                "style": {"profile": "", "locked": False, "updated_at": "", "model": ""},
             }
         with self._lock, self._connect() as conn:
             ents = conn.execute(
@@ -807,4 +863,10 @@ class MemoryGraphStore:
                     "candidates": cand_cnt,
                 },
                 "distill": distill,
+                "style": {
+                    "profile": distill.get("group_style_profile", ""),
+                    "locked": distill.get("group_style_locked", "") == "1",
+                    "updated_at": distill.get("group_style_at", ""),
+                    "model": distill.get("group_style_model", ""),
+                },
             }

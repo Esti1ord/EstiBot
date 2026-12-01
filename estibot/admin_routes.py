@@ -1227,6 +1227,15 @@ async def admin_graph_entity_action(rt: Any, req: Request, payload: AdminGraphEn
         if not ok:
             raise rt.HTTPException(status_code=404, detail="entity_not_found")
         return {"ok": True, "group_id": gid, "entity_id": payload.entity_id}
+    if act == "style":
+        locked = True if payload.status == "locked" else False if payload.status == "confirmed" else None
+        saved = await rt.asyncio.to_thread(
+            store.set_style_profile,
+            str(payload.summary or ""),
+            locked=locked,
+            model="manual",
+        )
+        return {"ok": True, "group_id": gid, "style": saved}
     raise rt.HTTPException(status_code=400, detail="invalid_graph_action")
 
 
@@ -1248,6 +1257,10 @@ async def admin_graph_distill(rt: Any, req: Request, payload: AdminGraphDistillR
         return await rt.memory_distiller.distill_incremental(rt, gid, force=True, limit=100)
     if mode == "nightly":
         return await rt.memory_distiller.run_nightly_review(rt, gid)
+    if mode == "style":
+        return await rt.memory_distiller.distill_group_style(rt, gid, force=True)
+    if mode == "backfill":
+        return await rt.memory_distiller.backfill_history(rt, gid)
     raise rt.HTTPException(status_code=400, detail="invalid_distill_mode")
 
 

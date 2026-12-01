@@ -329,3 +329,79 @@ def test_admin_graph_routes_local_and_remote_guard(tmp_path: Path, monkeypatch):
     assert len(snap["entities"]) == 1
     assert snap["entities"][0]["status"] == "locked"
     assert any(a["alias"] == "qq:555222" for a in snap["entities"][0]["aliases"])
+
+
+def test_backfill_history_nested_archives_and_style_profile(tmp_path: Path):
+    group_id = 975688631
+    # Create realistic nested YYYY-MM/YYYY-MM-DD.jsonl layout + shared-recalled.jsonl (must be ignored)
+    month_dir = tmp_path / "archives" / str(group_id) / "2026-11"
+    month_dir.mkdir(parents=True)
+    (tmp_path / "archives" / str(group_id) / "shared-recalled.jsonl").write_text(
+        json.dumps({"ts": 1700000000, "user_id": "999", "sender_name": "撤回", "text": "不应读取"}) + "\n",
+        encoding="utf-8",
+    )
+    for day in ("2026-11-28", "2026-11-29"):
+        rows = [
+            json.dumps({
+                "ts": 1700000000 + i * 10,
+                "user_id": "88001",
+                "sender_name": "老王",
+                "text": f"今天群里又在刷{day}的老梗了，大家短句吐槽节奏真快 第{i}条",
+            })
+            for i in range(15)
+        ]
+        (month_dir / f"{day}.jsonl").write_text("\n".join(rows), encoding="utf-8")
+
+    async def fake_complete(messages, tools, *, config, allow_tools=False, json_output=False):
+        sys_p = messages[0]["content"]
+        if "发言风格分析师" in sys_p:
+            payload = {
+                "tone": "轻松吐槽、二次元玩梗",
+                "rhythm": "短句高频接梗",
+                "banter_habits": "喜欢用反问和接龙玩梗",
+                "boundaries": "不人身攻击不刷屏",
+                "summary_block": "本群氛围轻松爱吐槽，偏好短句接梗与自然互动，保持自己性格即可。",
+            }
+        elif "深度复盘整理官" in sys_p:
+            payload = {
+                "merge_entities": [],
+                "update_entities": [],
+                "supersede_claims": [],
+                "add_claims": [],
+                "review_note": "已完成历史回溯复盘",
+            }
+        else:
+            payload = {
+                "people": [{"canonical_name": "老王", "qq_ids": ["88001"], "aliases": ["王哥"], "summary": "群里活跃老哥", "confidence": 0.9}],
+                "slang": [{"term": "老梗接龙", "aliases": [], "meaning": "群友集体接梗吐槽", "confidence": 0.86}],
+                "claims": [],
+                "episodes": [{"title": "群友刷老梗接龙", "summary": "老王带头在群里接梗吐槽", "keywords": ["老王", "老梗"], "participants": ["老王"]}],
+            }
+        return native_chat.Turn(ok=True, message={"role": "assistant", "content": json.dumps(payload, ensure_ascii=False)})
+
+    rt = SimpleNamespace(
+        GROUP_CONFIG_DIR=tmp_path / "groups",
+        CHAT_ARCHIVE_CONFIG=SimpleNamespace(root_dir=tmp_path / "archives"),
+        recent_messages_for_group=lambda gid: [],
+        context_store=SimpleNamespace(is_pending_bot_context_item=lambda x: False),
+        primary_text_http_config_for_group=lambda gid: {"base_url": "http://mock", "api_key_env": "K", "model": "fast-model"},
+        fallback_text_http_config=lambda: {"base_url": "http://mock", "api_key_env": "K", "model": "smart-model"},
+        model_client=SimpleNamespace(OpenAICompatibleTextConfig=lambda **kw: SimpleNamespace(**kw)),
+        native_chat=SimpleNamespace(complete=fake_complete),
+    )
+
+    files = memory_distiller._list_daily_archive_files(rt, group_id)
+    assert [f.name for f in files] == ["2026-11-28.jsonl", "2026-11-29.jsonl"]
+
+    res = asyncio.run(memory_distiller.backfill_history(rt, group_id, days=30, max_chunks=4, chunk_size=15, concurrency=2))
+    assert res["ok"] is True
+    assert res["chunks_ok"] >= 1
+    assert res["style_ok"] is True
+    assert res["review_ok"] is True
+
+    store = memory_graph.MemoryGraphStore(tmp_path / "groups", group_id)
+    exported = store.export_graph()
+    assert "短句接梗" in exported["style"]["profile"]
+    prompt_ctx = store.render_prompt_context("随便聊聊")
+    assert "本群发言风格基线" in prompt_ctx
+    assert "短句接梗" in prompt_ctx
