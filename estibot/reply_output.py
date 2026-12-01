@@ -22,6 +22,19 @@ class OutputReview:
 _BOT = r"(?:Esti1?lord|Esti|小E)"
 _TRANSCRIPT = re.compile(rf"^\s*#\d{{1,4}}\s+{_BOT}(?:〔成员\d+〕)?\s*[:：]\s*", re.I)
 _BOT_PREFIX = re.compile(rf"^\s*{_BOT}\s*[:：]\s*", re.I)
+_TOOL_NAMES_RE = (
+    r"(?:send_text|send_meme|finish_reply|skip_reply|send_sticker|send_pjsk_sticker"
+    r"|sing_song|recall_memory|search_history|query_history|search_images|open_images"
+    r"|web_search|read_url|read_evidence|read_shared_message|save_memory_note|delete_memory_note)"
+)
+_TOOL_PREFIX = re.compile(
+    rf"^\s*(?:[【\[<（(]\s*)?(?:functions\.)?{_TOOL_NAMES_RE}(?:\s*[】\]>）)])?\s*[:：]\s*",
+    re.I,
+)
+_TOOL_NAME_ONLY_LINE = re.compile(
+    rf"^\s*(?:[【\[<（(]\s*)?(?:functions\.)?{_TOOL_NAMES_RE}(?:\(\s*\{{?\s*\}}?\s*\))?(?:\s*[】\]>）)])?\s*[:：]?\s*$",
+    re.I,
+)
 _MENTION = re.compile(r"^\s*(?:@\d{5,12}(?!\d)|\[CQ:(?:at|reply),[^\]\n]*\])\s*")
 _MARK = re.compile(r"^\s*(?:⟦回复\s*(?:#\d{1,4}|更早的消息)⟧|⟦\d{2}-\d{2} \d{2}:\d{2}⟧)\s*")
 _INTERNAL_TAG = re.compile(r"(?:〔成员\d+〕|⟦(?:拥有者|你|同名\d+|依据[:：][^⟧\n]*)⟧)")
@@ -225,6 +238,9 @@ def review_reply_format(value: object) -> OutputReview:
         if _CONTROL_MARKER_LINE.fullmatch(stripped):
             note("silence_marker")
             continue
+        if _TOOL_NAME_ONLY_LINE.fullmatch(stripped):
+            note("tool_prefix")
+            continue
         if re.match(r"^⟦检索记录⟧", stripped):
             note("trace_marker")
             continue
@@ -261,7 +277,8 @@ def review_reply_format(value: object) -> OutputReview:
             if count:
                 note("markdown_heading")
             for rx, code in ((_MARK, "quote_marker"), (_TRANSCRIPT, "transcript_prefix"),
-                             (_BOT_PREFIX, "speaker_prefix"), (_MENTION, "leading_mention")):
+                             (_BOT_PREFIX, "speaker_prefix"), (_TOOL_PREFIX, "tool_prefix"),
+                             (_MENTION, "leading_mention")):
                 line, count = rx.subn("", line, count=1)
                 if count:
                     note(code)

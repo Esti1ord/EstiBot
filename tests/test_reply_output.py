@@ -244,3 +244,23 @@ def test_plan_optional_end_marker_repairs_when_unsent_and_finishes_when_sent(mon
     assert len(sent) == 1
     assert "已经发出的首条正文。" in str(sent[0])
     assert "对话结束" not in str(sent)
+
+
+def test_review_reply_format_strips_leaked_tool_name_prefixes():
+    r1 = review_reply_format("send_text:   \n笑吧 反正片还在手机里")
+    assert r1.text == "笑吧 反正片还在手机里"
+    assert "tool_prefix" in r1.issues
+
+    r2 = review_reply_format("send_text：楼上刚发的例子就是教材")
+    assert r2.text == "楼上刚发的例子就是教材"
+    assert "tool_prefix" in r2.issues
+
+    r3 = review_reply_format("[send_text]: 哈哈\nsend_meme:\n继续聊")
+    assert r3.text == "哈哈\n继续聊"
+
+    r4 = review_reply_format("functions.recall_memory: 查到了")
+    assert r4.text == "查到了"
+
+    # Quoted / code-fenced examples stay preserved
+    r5 = review_reply_format("```\nsend_text: demo\n```")
+    assert "send_text: demo" in r5.text
