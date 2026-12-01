@@ -560,6 +560,7 @@ def atmosphere_runtime(rt: Any):
             snapshot=rt.atmosphere_snapshot,
             available=lambda group, lease: (rt.ATMOSPHERE_SETTINGS.enabled and rt.group_access_enabled(group)
                                             and rt.admin_routes.group_feature_enabled(rt, group, "proactive")
+                                            and int(rt.atmosphere_threshold(group)) < 100
                                             and rt.atmosphere_lease(group) == lease),
             busy=lambda group: bool(rt._direct_reply_inflight_groups.get(group) or rt.reply_queue_size(group)),
             record=lambda event, data: rt.trace_reply_event(event, "atmosphere_observation", **data),
