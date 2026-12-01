@@ -785,6 +785,19 @@ class MemoryGraphStore:
                 "episodes": [ep for _, ep in scored_eps[:limit]],
             }
 
+    def pending_review_count(self) -> int:
+        if not self.db_path.exists():
+            return 0
+        try:
+            with self._lock, self._connect() as conn:
+                row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM entities "
+                    "WHERE status = 'needs_review' OR (status = 'candidate' AND confidence < 0.72)"
+                ).fetchone()
+                return int(row["cnt"]) if row else 0
+        except Exception:
+            return 0
+
     def export_graph(self) -> dict[str, Any]:
         if not self.db_path.exists():
             return {

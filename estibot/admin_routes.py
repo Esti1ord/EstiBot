@@ -681,6 +681,11 @@ async def admin_state(rt: Any, req: Request, group_id: int | None = None) -> dic
                     rt.GROUP_CONFIG_DIR, gid, rt.ATMOSPHERE_SETTINGS))
             except Exception:
                 g["proactive_threshold"] = int(rt.ATMOSPHERE_SETTINGS.threshold)
+            try:
+                g["pending_review_count"] = rt.memory_graph.MemoryGraphStore(
+                    rt.GROUP_CONFIG_DIR, gid).pending_review_count()
+            except Exception:
+                g["pending_review_count"] = 0
     status, memory_summary = await rt._run_phase9_operation(
         selected_group_id,
         lambda: rt._admin_memory_summary_for_group(selected_group_id),
