@@ -683,22 +683,31 @@ function fullGroupName(g){
 
 let activeView='overview', selectedGroupId=null, latestState=null, latestAvailability=null;
 let graphData=null, graphTab='person', voiceMode='tts';
+let personaLoadedGroup=null, styleLoadedGroup=null;
+const pendingFeatures=new Set();
+const reqSeq={state:0,avail:0,usage:0,graph:0,notes:0,persona:0,sched:0,traces:0,traceDetail:0};
 let traceRows=[], selectedTraceId=null, tracesLoaded=false, refreshTimer=null, lastUsageRefresh=0;
 const GROUP_VIEWS=new Set(['review','memory','controls','traces']);
 
 let toastTimer=null;
 function showToast(msg,isErr=false){
   const t=$('toast');t.textContent=String(msg);t.className=`toast show${isErr?' err':''}`;
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className='toast';},3000);
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{t.className='toast';},3200);
+}
+function extractErrDetail(d,status){
+  const det=d?.detail;
+  if(typeof det==='string'&&det.trim())return det;
+  if(Array.isArray(det)&&det.length)return det.map(x=>x?.msg||x?.type||String(x)).join('; ');
+  return `HTTP ${status}`;
 }
 async function getJson(url){
   const r=await fetch(url,{cache:'no-store'});
-  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(d.detail||`HTTP ${r.status}`);}
+  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(extractErrDetail(d,r.status));}
   return r.json();
 }
 async function postJson(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(d.detail||`HTTP ${r.status}`);}
+  if(!r.ok){let d={};try{d=await r.json();}catch(e){}throw new Error(extractErrDetail(d,r.status));}
   return r.json();
 }
 
@@ -734,7 +743,25 @@ function selectGroup(gid,jumpView){
   const changed=selectedGroupId!==id;
   selectedGroupId=id;
   $('group-select').value=String(id);
-  if(changed){traceRows=[];selectedTraceId=null;tracesLoaded=false;empty($('trace-list'),'点击「读取记录」查看当前群');empty($('trace-details'),'选择一条记录查看详情');}
+  if(changed){
+    graphData=null;
+    personaLoadedGroup=null;
+    styleLoadedGroup=null;
+    $('studio-persona-text').value='';
+    $('studio-persona-text').disabled=true;
+    $('studio-persona-save').disabled=true;
+    $('studio-persona-chars').textContent='读取中…';
+    $('graph-style-text').value='';
+    $('graph-style-text').disabled=true;
+    $('graph-style-save').disabled=true;
+    empty($('review-list'),'正在切换群聊并读取待人工判断条目…');
+    empty($('graph-content-list'),'正在切换群聊并读取图谱…');
+    empty($('studio-notes-list'),'正在读取备忘…');
+    empty($('studio-sched-list'),'正在读取定时提醒…');
+    traceRows=[];selectedTraceId=null;tracesLoaded=false;
+    empty($('trace-list'),'点击「读取记录」查看当前群');
+    empty($('trace-details'),'选择一条记录查看详情');
+  }
   if(jumpView)setView(jumpView);
   renderSidebarGroups();
   renderGroupBanner();
@@ -891,7 +918,10 @@ function renderGroupControls(){
   if(cur)sel.value=cur.model_slot||'default';
   const feats=cur?.features||{};
   document.querySelectorAll('#ctrl-switch-grid input[data-feature]').forEach(inp=>{
-    inp.disabled=!cur;inp.checked=Boolean(feats[inp.dataset.feature]);
+    const key=inp.dataset.feature;
+    const isPend=cur&&pendingFeatures.has(`${cur.group_id}:${key}`);
+    inp.disabled=!cur||isPend;
+    if(!isPend)inp.checked=Boolean(feats[key]);
   });
   const th=cur&&cur.proactive_threshold!=null?Number(cur.proactive_threshold):70;
   const proOn=Boolean(feats.proactive);
@@ -905,8 +935,10 @@ function renderGroupControls(){
 
 /* Data Loaders */
 async function loadState(){
+  const seq=++reqSeq.state;
   const q=selectedGroupId?`?group_id=${selectedGroupId}`:'';
   const s=await getJson(`/admin/state${q}`);
+  if(seq!==reqSeq.state)return;
   latestState=s;
   const groups=s.groups||[];
   if(!selectedGroupId&&groups.length)selectedGroupId=Number(s.selected_group_id||groups[0].group_id);
@@ -918,8 +950,10 @@ async function loadState(){
 }
 
 async function loadAvailability(){
+  const seq=++reqSeq.avail;
   const hours=$('availability-hours').value||'24';
   const d=await getJson(`/admin/availability?hours=${hours}`);
+  if(seq!==reqSeq.avail)return;
   latestAvailability=d;
   renderAvailability(d);
 }
@@ -971,9 +1005,11 @@ function renderAvailability(d){
 }
 
 async function loadUsage(){
+  const seq=++reqSeq.usage;
   lastUsageRefresh=Date.now();
   const hours=$('usage-hours').value||'24';
   const d=await getJson(`/admin/model-usage?hours=${hours}`);
+  if(seq!==reqSeq.usage)return;
   const kpis=$('usage-kpis');clear(kpis);
   const hitRate=d?.cache_hit_ratio!=null?`${(Number(d.cache_hit_ratio)*100).toFixed(1)}%`:'—';
   [
@@ -995,14 +1031,25 @@ async function loadUsage(){
 
 /* Dedicated Human Review & Memory Graph */
 async function loadGraph(){
-  if(!selectedGroupId)return;
+  const gid=selectedGroupId;if(!gid)return;
+  const seq=++reqSeq.graph;
   try{
-    graphData=await getJson(`/admin/controls/graph?group_id=${selectedGroupId}`);
+    const d=await getJson(`/admin/controls/graph?group_id=${gid}`);
+    if(seq!==reqSeq.graph||gid!==selectedGroupId)return;
+    graphData=d;
+    styleLoadedGroup=gid;
+    $('graph-style-text').disabled=false;
+    $('graph-style-save').disabled=false;
     renderReviewPanel();
     renderGraphPanel();
   }catch(err){
-    empty($('review-list'),'图谱数据读取失败');
-    empty($('graph-content-list'),'图谱数据读取失败');
+    if(seq!==reqSeq.graph||gid!==selectedGroupId)return;
+    graphData=null;
+    styleLoadedGroup=null;
+    $('graph-style-text').disabled=true;
+    $('graph-style-save').disabled=true;
+    empty($('review-list'),`图谱数据读取失败：${err.message}`);
+    empty($('graph-content-list'),`图谱数据读取失败：${err.message}`);
   }
 }
 
@@ -1174,11 +1221,13 @@ function renderGraphPanel(){
 
 /* Notes, Persona, Schedules */
 async function loadNotes(){
-  if(!selectedGroupId)return;
+  const gid=selectedGroupId;if(!gid)return;
+  const seq=++reqSeq.notes;
   const host=$('studio-notes-list');
   try{
-    const d=await getJson(`/admin/controls/notes?group_id=${selectedGroupId}`);
-    const items=d.items||[];clear(host);
+    const d=await getJson(`/admin/controls/notes?group_id=${gid}`);
+    if(seq!==reqSeq.notes||gid!==selectedGroupId)return;
+    const items=d.entries||[];clear(host);
     if(!items.length){empty(host,'当前群暂无手工备忘');return;}
     items.forEach(it=>{
       const c=el('div',undefined,'card');
@@ -1186,72 +1235,116 @@ async function loadNotes(){
       h.append(el('span',it.entry_type||'fact','tag'),el('span',`权重 ${Number(it.weight||1).toFixed(1)}`,'small'));
       const acts=el('div',undefined,'card-actions');
       const sb=el('button','置顶强化');sb.type='button';
-      sb.addEventListener('click',async()=>{await postJson('/admin/memory/strengthen',{group_id:selectedGroupId,entry_id:it.id});showToast('已强化');loadNotes();});
+      sb.addEventListener('click',async()=>{
+        sb.disabled=true;
+        try{await postJson('/admin/memory/strengthen',{group_id:gid,entry_id:it.id});showToast('已强化');await loadNotes();}
+        catch(err){showToast(`强化失败：${err.message}`,true);sb.disabled=false;}
+      });
       const db=el('button','删除','btn-danger');db.type='button';
-      db.addEventListener('click',async()=>{await postJson('/admin/memory/delete',{group_id:selectedGroupId,entry_id:it.id});showToast('已删除');loadNotes();});
+      db.addEventListener('click',async()=>{
+        db.disabled=true;
+        try{await postJson('/admin/memory/delete',{group_id:gid,entry_id:it.id});showToast('已删除');await loadNotes();}
+        catch(err){showToast(`删除失败：${err.message}`,true);db.disabled=false;}
+      });
       acts.append(sb,db);
       c.append(h,el('div',it.text,'card-body'),acts);
       host.appendChild(c);
     });
-  }catch(e){empty(host,'备忘读取失败');}
+  }catch(err){if(seq===reqSeq.notes&&gid===selectedGroupId)empty(host,`备忘读取失败：${err.message}`);}
 }
 
 async function loadPersona(){
-  if(!selectedGroupId)return;
+  const gid=selectedGroupId;if(!gid)return;
+  const seq=++reqSeq.persona;
+  const ta=$('studio-persona-text'),saveBtn=$('studio-persona-save');
   try{
-    const d=await getJson(`/admin/controls/persona?group_id=${selectedGroupId}`);
-    const ta=$('studio-persona-text');
-    if(document.activeElement!==ta)ta.value=d.text||'';
-    $('studio-persona-chars').textContent=`${(d.text||'').length} / 4000 字`;
-  }catch(e){}
+    const d=await getJson(`/admin/controls/persona?group_id=${gid}`);
+    if(seq!==reqSeq.persona||gid!==selectedGroupId)return;
+    const sameGroup=personaLoadedGroup===gid;
+    personaLoadedGroup=gid;
+    ta.disabled=false;saveBtn.disabled=false;
+    if(!sameGroup||document.activeElement!==ta)ta.value=d.text||'';
+    $('studio-persona-chars').textContent=`${(ta.value||'').length} / 4000 字`;
+  }catch(err){
+    if(seq!==reqSeq.persona||gid!==selectedGroupId)return;
+    personaLoadedGroup=null;
+    ta.disabled=true;saveBtn.disabled=true;
+    $('studio-persona-chars').textContent='读取失败';
+    showToast(`人设读取失败：${err.message}`,true);
+  }
 }
 
 async function loadSchedules(){
-  if(!selectedGroupId)return;
+  const gid=selectedGroupId;if(!gid)return;
+  const seq=++reqSeq.sched;
   const host=$('studio-sched-list');
   try{
-    const d=await getJson(`/admin/controls/schedules?group_id=${selectedGroupId}`);
-    const list=d.reminders||[];clear(host);
+    const d=await getJson(`/admin/controls/schedules?group_id=${gid}`);
+    if(seq!==reqSeq.sched||gid!==selectedGroupId)return;
+    clear(host);
+    if(d.enabled===false){empty(host,'当前实例未启用定时提醒功能');return;}
+    const list=d.reminders||[];
     if(!list.length){empty(host,'当前群暂无排期定时提醒');return;}
     list.forEach(r=>{
       const c=el('div',undefined,'card');
       const h=el('div',undefined,'card-head');
       h.append(el('strong',r.fire_at||r.schedule||'定时任务'),el('span',r.id||'','small mono'));
       const cb=el('button','取消提醒','btn-danger');cb.type='button';
-      cb.addEventListener('click',async()=>{await postJson('/admin/controls/schedules/cancel',{group_id:selectedGroupId,reminder_id:r.id});showToast('已取消提醒');loadSchedules();});
-      c.append(h,el('div',r.text||r.prompt||'','card-body'),el('div',undefined,'card-actions'));
-      c.lastChild.appendChild(cb);
+      cb.addEventListener('click',async()=>{
+        cb.disabled=true;
+        try{await postJson('/admin/controls/schedules/cancel',{group_id:gid,reminder_id:r.id});showToast('已取消提醒');await loadSchedules();}
+        catch(err){showToast(`取消失败：${err.message}`,true);cb.disabled=false;}
+      });
+      const act=el('div',undefined,'card-actions');act.appendChild(cb);
+      c.append(h,el('div',r.text||r.prompt||'','card-body'),act);
       host.appendChild(c);
     });
-  }catch(e){empty(host,'定时提醒读取失败');}
+  }catch(err){if(seq===reqSeq.sched&&gid===selectedGroupId)empty(host,`定时提醒读取失败：${err.message}`);}
 }
 
 /* Traces (On-Demand Only, never inside refreshAll) */
 async function loadTraces(){
-  if(!selectedGroupId)return;
+  const gid=selectedGroupId;if(!gid)return;
+  const seq=++reqSeq.traces;
   const st=$('trace-status');st.textContent='正在读取…';
   try{
-    const d=await getJson(`/admin/reply-traces?group_id=${selectedGroupId}&limit=30`);
-    traceRows=d.items||d.traces||[];tracesLoaded=true;
+    const d=await getJson(`/admin/reply-traces?group_id=${gid}&limit=30`);
+    if(seq!==reqSeq.traces||gid!==selectedGroupId)return;
+    traceRows=d.traces||d.items||[];tracesLoaded=true;
     st.textContent=`共读取 ${traceRows.length} 条`;
     renderTraceList();
-  }catch(err){st.textContent=`读取失败：${err.message}`;}
+  }catch(err){if(seq===reqSeq.traces&&gid===selectedGroupId)st.textContent=`读取失败：${err.message}`;}
 }
 function renderTraceList(){
+  const gid=selectedGroupId;
   const filt=$('record-filter').value;
   const host=$('trace-list');clear(host);
-  const rows=traceRows.filter(r=>filt==='all'||(filt==='replied'&&r.replied)||(filt==='command_success'&&r.outcome==='command_success')||(filt==='failed'&&(r.error||r.outcome==='error'||r.outcome==='failed')));
+  const rows=traceRows.filter(r=>{
+    const s=String(r.status||r.outcome||'');
+    if(filt==='all')return true;
+    if(filt==='replied')return s==='replied'||s==='sent'||Boolean(r.replied);
+    if(filt==='command_success')return s==='command_success';
+    if(filt==='failed')return s.includes('error')||s.includes('fail')||Boolean(r.error);
+    return true;
+  });
   if(!rows.length){empty(host,'暂无符合条件的记录');return;}
   rows.forEach(r=>{
     const id=r.trace_id||r.id;
     const btn=el('button',undefined,`trace-item${id===selectedTraceId?' active':''}`);btn.type='button';
-    btn.append(el('strong',`${r.outcome||r.status||'trace'} · ${r.duration_ms?Math.round(r.duration_ms)+'ms':''}`),el('span',String(r.created_at||r.ts||'').slice(0,19),'small mono'));
+    const title=`${r.status||r.outcome||'trace'}${r.stage_count?` · ${r.stage_count}步`:''}`;
+    btn.append(el('strong',title));
+    if(r.question)btn.appendChild(el('span',String(r.question).slice(0,48),'small'));
+    btn.appendChild(el('span',String(r.ts||r.created_at||'').slice(0,19),'small mono'));
     btn.addEventListener('click',async()=>{
       selectedTraceId=id;renderTraceList();
+      const dSeq=++reqSeq.traceDetail;
       try{
-        const data=await getJson(`/admin/reply-traces/${encodeURIComponent(id)}?group_id=${selectedGroupId}`);
+        const data=await getJson(`/admin/reply-traces/${encodeURIComponent(id)}?group_id=${gid}`);
+        if(dSeq!==reqSeq.traceDetail||gid!==selectedGroupId||id!==selectedTraceId)return;
         clear($('trace-details'));$('trace-details').appendChild(el('pre',JSON.stringify(data,null,2)));
-      }catch(err){empty($('trace-details'),`详情读取失败：${err.message}`);}
+      }catch(err){
+        if(dSeq===reqSeq.traceDetail&&gid===selectedGroupId)empty($('trace-details'),`详情读取失败：${err.message}`);
+      }
     });
     host.appendChild(btn);
   });
@@ -1315,8 +1408,9 @@ $('graph-style-distill').addEventListener('click',async()=>{
   catch(err){showToast(`提炼失败：${err.message}`,true);}finally{b.disabled=false;}
 });
 $('graph-style-save').addEventListener('click',async()=>{
-  if(!selectedGroupId)return;const b=$('graph-style-save');b.disabled=true;
-  try{await postJson('/admin/controls/graph/entity',{group_id:selectedGroupId,action:'style',summary:$('graph-style-text').value.trim(),status:'locked'});showToast('群风已保存并锁定');await loadGraph();}
+  if(!selectedGroupId||styleLoadedGroup!==selectedGroupId){showToast('群风尚未加载完成，请稍候',true);return;}
+  const gid=selectedGroupId,b=$('graph-style-save');b.disabled=true;
+  try{await postJson('/admin/controls/graph/entity',{group_id:gid,action:'style',summary:$('graph-style-text').value.trim(),status:'locked'});showToast('群风已保存并锁定');await loadGraph();}
   catch(err){showToast(`保存失败：${err.message}`,true);}finally{b.disabled=false;}
 });
 $('graph-add-form').addEventListener('submit',async e=>{
@@ -1346,14 +1440,21 @@ $('studio-note-form').addEventListener('submit',async e=>{
 });
 $('studio-persona-text').addEventListener('input',e=>{$('studio-persona-chars').textContent=`${e.target.value.length} / 4000 字`;});
 $('studio-persona-save').addEventListener('click',async()=>{
-  if(!selectedGroupId)return;const txt=$('studio-persona-text').value.trim();if(!txt)return;
-  try{await postJson('/admin/controls/persona',{group_id:selectedGroupId,action:'replace',text:txt});showToast('本群人设已保存');}
-  catch(err){showToast(`保存失败：${err.message}`,true);}
+  if(!selectedGroupId||personaLoadedGroup!==selectedGroupId){showToast('本群人设尚未加载完成',true);return;}
+  const gid=selectedGroupId,txt=$('studio-persona-text').value.trim();if(!txt){showToast('人设不能为空',true);return;}
+  const b=$('studio-persona-save');b.disabled=true;
+  try{await postJson('/admin/controls/persona',{group_id:gid,action:'replace',text:txt});showToast('本群人设已保存');await loadPersona();}
+  catch(err){showToast(`保存失败：${err.message}`,true);}finally{b.disabled=false;}
 });
 $('studio-persona-reset').addEventListener('click',async()=>{
   if(!selectedGroupId)return;
-  try{await postJson('/admin/controls/persona',{group_id:selectedGroupId,action:'reset'});showToast('已恢复默认人设');loadPersona();}
-  catch(err){showToast(`恢复失败：${err.message}`,true);}
+  const gid=selectedGroupId,b=$('studio-persona-reset');b.disabled=true;
+  try{
+    const r=await postJson('/admin/controls/persona',{group_id:gid,action:'reset'});
+    if(r.ok===false)showToast('恢复默认人设未生效',true);
+    else showToast('已恢复默认人设');
+    await loadPersona();
+  }catch(err){showToast(`恢复失败：${err.message}`,true);}finally{b.disabled=false;}
 });
 
 /* Controls */
@@ -1363,10 +1464,12 @@ $('ctrl-model-select').addEventListener('change',async e=>{
   catch(err){showToast(`切换失败：${err.message}`,true);loadState();}
 });
 document.querySelectorAll('#ctrl-switch-grid input[data-feature]').forEach(inp=>inp.addEventListener('change',async()=>{
-  if(!selectedGroupId)return;
-  const k=inp.dataset.feature,v=inp.checked;inp.disabled=true;
-  try{await postJson('/admin/controls/group-features',{group_id:selectedGroupId,features:{[k]:v}});showToast(`已${v?'开启':'关闭'}该功能`);await loadState();}
-  catch(err){inp.checked=!v;showToast(`保存失败：${err.message}`,true);}finally{inp.disabled=false;}
+  const gid=selectedGroupId;if(!gid)return;
+  const k=inp.dataset.feature,v=inp.checked,pkey=`${gid}:${k}`;
+  pendingFeatures.add(pkey);inp.disabled=true;
+  try{await postJson('/admin/controls/group-features',{group_id:gid,features:{[k]:v}});showToast(`已${v?'开启':'关闭'}该功能`);await loadState();}
+  catch(err){inp.checked=!v;showToast(`保存失败：${err.message}`,true);}
+  finally{pendingFeatures.delete(pkey);renderGroupControls();}
 }));
 $('ctrl-threshold').addEventListener('input',e=>{$('ctrl-threshold-val').textContent=`${e.target.value}/100`;});
 $('ctrl-threshold').addEventListener('change',async e=>{
@@ -1380,8 +1483,9 @@ $('ctrl-clear-context').addEventListener('click',async()=>{
   catch(err){showToast(`清空失败：${err.message}`,true);}
 });
 $('ctrl-refresh-names').addEventListener('click',async()=>{
-  try{await postJson('/admin/controls/group-action',{group_id:selectedGroupId||0,action:'refresh_names'});showToast('已刷新全部群名');loadState();}
-  catch(err){showToast(`刷新失败：${err.message}`,true);}
+  const b=$('ctrl-refresh-names');b.disabled=true;
+  try{await postJson('/admin/controls/group-action',{group_id:selectedGroupId||0,action:'refresh_group_names'});showToast('已刷新全部群名');await loadState();}
+  catch(err){showToast(`刷新失败：${err.message}`,true);}finally{b.disabled=false;}
 });
 $('add-group-form').addEventListener('submit',async e=>{
   e.preventDefault();const raw=$('new-group-id').value.trim(),id=Number(raw),st=$('add-group-status'),btn=$('add-group-button');

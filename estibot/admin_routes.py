@@ -970,9 +970,9 @@ class AdminGraphEntityRequest(_StrictAdminModel):
     entity_id: str | None = None
     kind: str | None = None
     canonical_name: str | None = Field(default=None, max_length=60)
-    summary: str | None = Field(default=None, max_length=280)
+    summary: str | None = Field(default=None, max_length=1000)
     status: str | None = None
-    alias: str | None = Field(default=None, max_length=60)
+    alias: str | None = Field(default=None, max_length=160)
     alias_kind: str = "nickname"
 
 
@@ -1005,15 +1005,19 @@ async def admin_set_group_features(rt: Any, req: Request, payload: AdminGroupFea
     gid = int(payload.group_id)
     if not rt.group_access_enabled(gid):
         raise rt.HTTPException(status_code=403, detail="group_not_allowed")
+    # Validate all inputs before mutating state
     if payload.features is not None:
         bad_keys = [k for k in payload.features if k not in _CONTROL_FEATURES]
         if bad_keys:
             raise rt.HTTPException(status_code=400, detail="invalid_feature_key")
-        await rt.asyncio.to_thread(save_group_controls, rt, gid, features=payload.features)
+    th: int | None = None
     if payload.proactive_threshold is not None:
         th = int(payload.proactive_threshold)
         if not 0 <= th <= 100:
             raise rt.HTTPException(status_code=400, detail="invalid_threshold")
+    if payload.features is not None:
+        await rt.asyncio.to_thread(save_group_controls, rt, gid, features=payload.features)
+    if th is not None:
         await rt.asyncio.to_thread(rt.atmosphere_observer.save_group_threshold, rt.GROUP_CONFIG_DIR, gid, th)
     return {
         "ok": True,
@@ -1079,22 +1083,26 @@ async def admin_notes_update(rt: Any, req: Request, payload: AdminNoteUpdateRequ
     if not path.is_file():
         raise rt.HTTPException(status_code=404, detail="entry_not_found")
     def _update():
-        data = json.loads(path.read_text(encoding="utf-8"))
-        raw_list = data.get("manual_entries") if isinstance(data, dict) else None
-        if not isinstance(raw_list, list):
+        lock = rt._admin_thread_lock(gid)
+        with lock:
+            if not path.is_file():
+                return False
+            data = json.loads(path.read_text(encoding="utf-8"))
+            raw_list = data.get("manual_entries") if isinstance(data, dict) else None
+            if not isinstance(raw_list, list):
+                return False
+            target_id = payload.entry_id.strip()
+            for item in raw_list:
+                if isinstance(item, dict) and str(item.get("id") or "") == target_id:
+                    item["text"] = new_text
+                    if payload.entry_type in {"memory", "fact", "preference", "rule"}:
+                        item["entry_type"] = payload.entry_type
+                    data["updated_at"] = rt.datetime.now().isoformat(timespec="seconds")
+                    tmp = path.with_name(f".{path.name}.{rt.os.getpid()}.{id(payload)}.tmp")
+                    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    tmp.replace(path)
+                    return True
             return False
-        target_id = payload.entry_id.strip()
-        for item in raw_list:
-            if isinstance(item, dict) and str(item.get("id") or "") == target_id:
-                item["text"] = new_text
-                if payload.entry_type in {"memory", "fact", "preference", "rule"}:
-                    item["entry_type"] = payload.entry_type
-                data["updated_at"] = rt.datetime.now().isoformat(timespec="seconds")
-                tmp = path.with_suffix(".tmp")
-                tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                tmp.replace(path)
-                return True
-        return False
     updated = await rt.asyncio.to_thread(_update)
     if not updated:
         raise rt.HTTPException(status_code=404, detail="entry_not_found")
