@@ -1612,7 +1612,7 @@
             </div>
             <span id="graph-review-badge" class="tag ok">0 条待判断</span>
           </div>
-          <div id="graph-review-list" class="entity-grid"><p class="empty">当前群暂无需要人工判断的条目</p></div>
+          <div id="graph-review-list" class="entity-grid" style="grid-template-columns:repeat(auto-fill,minmax(380px,1fr))"><p class="empty">当前群暂无需要人工判断的条目</p></div>
         </section>
 
         <div class="two-col">
@@ -2786,12 +2786,13 @@ function renderGraph() {
         aliases.slice(0, 8).forEach(a => wrap.appendChild(el('span', a.alias, `alias-pill${a.kind === 'qq_id' ? ' qq' : ''}`)));
         card.appendChild(wrap);
       }
-      const editInput = document.createElement('input');
-      editInput.type = 'text';
+      const editInput = document.createElement('textarea');
+      editInput.rows = 3;
       editInput.maxLength = 280;
       editInput.value = e.summary || '';
-      editInput.placeholder = '可在此补充或修正真实释义后确认生效…';
-      editInput.style.cssText = 'width:100%;margin-top:4px';
+      editInput.placeholder = '可在此直接修改为准确陈述句后一键确认生效…';
+      editInput.className = 'persona-editor';
+      editInput.style.cssText = 'width:100%;min-height:78px;margin-top:6px;padding:8px 10px;font-size:13px;line-height:1.55;resize:vertical';
       card.appendChild(editInput);
 
       const acts = el('div', undefined, 'note-card-actions');

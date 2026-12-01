@@ -414,10 +414,9 @@ def test_needs_review_flag_and_prompt_isolation(tmp_path: Path):
             {
                 "term": "神秘暗语X",
                 "aliases": [],
-                "meaning": "群友多次提到但含义不明",
+                "meaning": "群内用来指代通宵打排位的黑话",
                 "confidence": 0.52,
                 "needs_review": True,
-                "review_question": "看不懂出处，需管理员确认是否为本群黑话",
             }
         ],
         "people": [],
@@ -429,7 +428,8 @@ def test_needs_review_flag_and_prompt_isolation(tmp_path: Path):
     assert exported["stats"]["needs_review"] == 1
     ent = exported["entities"][0]
     assert ent["status"] == "needs_review"
-    assert "待人工判断" in ent["summary"]
+    assert ent["summary"] == "群内用来指代通宵打排位的黑话"
+    assert "待人工判断" not in ent["summary"]
     # Must NOT leak into prompt before human approval
     assert "神秘暗语X" not in store.render_prompt_context("神秘暗语X 是什么")
     # Once human approves & locks it, it immediately enters prompt context
