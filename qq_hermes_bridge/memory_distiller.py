@@ -87,7 +87,13 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
         return {}
 
 
-def _collect_recent_transcript(rt: Any, group_id: int, *, limit: int = 80) -> tuple[str, str, str]:
+def _collect_recent_transcript(
+    rt: Any,
+    group_id: int,
+    *,
+    limit: int = 80,
+    since_ts: str = "",
+) -> tuple[str, str, str]:
     """Read up to ``limit`` recent messages for ``group_id`` from archives or in-memory buffer."""
     rows: list[dict[str, Any]] = []
     # 1. Try chat archives (newest JSONL files first)
@@ -133,15 +139,18 @@ def _collect_recent_transcript(rt: Any, group_id: int, *, limit: int = 80) -> tu
 
     lines: list[str] = []
     ts_start = ts_end = ""
+    cursor = str(since_ts or "").strip()
     for r in rows:
         txt = str(r.get("text") or r.get("content") or "").strip()
         if not txt or txt == "（非文本消息）":
             continue
         raw_ts = r.get("ts") or r.get("timestamp") or ""
         if isinstance(raw_ts, (int, float)) and raw_ts > 0:
-            ts_str = datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M")
+            ts_str = datetime.fromtimestamp(raw_ts).strftime("%Y-%m-%d %H:%M:%S")
         else:
-            ts_str = str(raw_ts)[:16].replace("T", " ")
+            ts_str = str(raw_ts)[:19].replace("T", " ")
+        if cursor and ts_str and ts_str <= cursor:
+            continue
         if ts_str:
             if not ts_start:
                 ts_start = ts_str
@@ -149,8 +158,8 @@ def _collect_recent_transcript(rt: Any, group_id: int, *, limit: int = 80) -> tu
         uid = str(r.get("user_id") or r.get("author") or "").strip()
         name = str(r.get("sender_name") or r.get("name") or uid or "群友").strip()
         is_bot = bool(r.get("is_bot") or r.get("self"))
-        tag = f"[Esti]" if is_bot else (f"{name}(qq:{uid})" if uid and uid.isdigit() else name)
-        lines.append(f"[{ts_str}] {tag}: {txt[:240]}")
+        tag = "[Esti]" if is_bot else (f"{name}(qq:{uid})" if uid and uid.isdigit() else name)
+        lines.append(f"[{ts_str[:16]}] {tag}: {txt[:240]}")
 
     return "\n".join(lines), ts_start, ts_end
 
@@ -225,7 +234,14 @@ async def _call_distill_llm(
     return {}, ""
 
 
-async def distill_incremental(rt: Any, group_id: int, *, force: bool = False, limit: int = 80) -> dict[str, Any]:
+async def distill_incremental(
+    rt: Any,
+    group_id: int,
+    *,
+    force: bool = False,
+    limit: int = 80,
+    only_new: bool = True,
+) -> dict[str, Any]:
     gid = int(group_id)
     now = time.monotonic()
     if not force and (now - _LAST_RUN_AT.get(gid, 0.0)) < MIN_INCREMENTAL_INTERVAL_SECONDS:
@@ -234,11 +250,14 @@ async def distill_incremental(rt: Any, group_id: int, *, force: bool = False, li
         return {"ok": True, "skipped": "busy", "group_id": gid}
 
     async with _DISTILL_LOCK:
-        transcript, ts_start, ts_end = await asyncio.to_thread(_collect_recent_transcript, rt, gid, limit=limit)
-        if not transcript or len(transcript) < 60:
-            return {"ok": True, "skipped": "insufficient_messages", "group_id": gid}
-
         store = memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, gid)
+        since_ts = await asyncio.to_thread(store.get_state, "last_distilled_ts") if only_new else ""
+        transcript, ts_start, ts_end = await asyncio.to_thread(
+            _collect_recent_transcript, rt, gid, limit=limit, since_ts=since_ts,
+        )
+        if not transcript or len(transcript) < 60:
+            return {"ok": True, "skipped": "no_new_messages" if since_ts else "insufficient_messages", "group_id": gid}
+
         existing = await asyncio.to_thread(store.export_graph)
         known_hint = ""
         if existing["entities"]:
@@ -349,6 +368,8 @@ async def distill_incremental(rt: Any, group_id: int, *, force: bool = False, li
 
             store.set_state("last_incremental_at", datetime.now().isoformat(timespec="seconds"))
             store.set_state("last_incremental_model", used_model)
+            if ts_end:
+                store.set_state("last_distilled_ts", ts_end)
             return {
                 "people": added_people, "slang": added_slang,
                 "claims": added_claims, "episodes": added_episodes,
@@ -420,7 +441,7 @@ async def run_nightly_review(rt: Any, group_id: int | None = None) -> dict[str, 
                     ):
                         for a in u.get("add_aliases") or []:
                             if str(a or "").strip():
-                                store.update_entity(eid, add_alias=str(a).strip())
+                                store.update_entity(eid, add_alias=str(a).strip(), alias_source="nightly")
                         updated += 1
                 for sc in parsed.get("supersede_claims") or []:
                     if isinstance(sc, dict) and store.supersede_claim(str(sc.get("claim_id") or "")):

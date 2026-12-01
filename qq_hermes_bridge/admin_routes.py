@@ -1186,7 +1186,14 @@ async def admin_graph_entity_action(rt: Any, req: Request, payload: AdminGraphEn
     if act == "upsert":
         if not (payload.canonical_name or "").strip():
             raise rt.HTTPException(status_code=400, detail="empty_name")
-        aliases = [(payload.alias.strip(), payload.alias_kind)] if (payload.alias or "").strip() else []
+        aliases: list[tuple[str, str]] = []
+        if (payload.alias or "").strip():
+            for part in rt.re.split(r"[,，]+", payload.alias):
+                item = part.strip()
+                if not item:
+                    continue
+                kind = "qq_id" if item.lower().startswith("qq:") else payload.alias_kind
+                aliases.append((item, kind))
         eid = await rt.asyncio.to_thread(
             store.upsert_entity,
             kind=str(payload.kind or "slang"),

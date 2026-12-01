@@ -427,6 +427,7 @@ class MemoryGraphStore:
         status: str | None = None,
         add_alias: str | None = None,
         alias_kind: str = "nickname",
+        alias_source: str = "manual",
         remove_alias: str | None = None,
     ) -> bool:
         now = _now_iso()
@@ -445,11 +446,13 @@ class MemoryGraphStore:
                 a_text = _clip(add_alias.strip(), 60)
                 a_norm = normalize_alias(a_text)
                 if a_norm:
+                    a_conf = 1.0 if alias_source == "manual" else 0.88
                     conn.execute(
                         "INSERT INTO aliases(entity_id, alias, alias_norm, alias_kind, confidence, source) "
-                        "VALUES(?, ?, ?, ?, 1.0, 'manual') "
-                        "ON CONFLICT(entity_id, alias_norm) DO UPDATE SET confidence = 1.0, source = 'manual'",
-                        (entity_id, a_text, a_norm, alias_kind),
+                        "VALUES(?, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT(entity_id, alias_norm) DO UPDATE SET confidence = max(aliases.confidence, excluded.confidence), "
+                        "source = CASE WHEN aliases.source = 'manual' THEN 'manual' ELSE excluded.source END",
+                        (entity_id, a_text, a_norm, alias_kind, a_conf, alias_source),
                     )
             if remove_alias and remove_alias.strip():
                 conn.execute(
@@ -501,13 +504,14 @@ class MemoryGraphStore:
         now = _now_iso()
 
         with self._lock, self._connect() as conn:
-            # Avoid exact duplicate title on the same day
-            dup = conn.execute(
-                "SELECT id FROM episodes WHERE title = ? AND substr(created_at, 1, 10) = ? LIMIT 1",
-                (clean_title, now[:10]),
-            ).fetchone()
-            if dup:
-                return str(dup["id"])
+            # Avoid exact title or near-duplicate semantic episode on the same day
+            same_day = conn.execute(
+                "SELECT id, title, embedding FROM episodes WHERE substr(created_at, 1, 10) = ?",
+                (now[:10],),
+            ).fetchall()
+            for dup in same_day:
+                if str(dup["title"]) == clean_title or _cosine(embed_blob, dup["embedding"]) >= 0.82:
+                    return str(dup["id"])
             conn.execute(
                 "INSERT INTO episodes(id, ts_start, ts_end, title, summary, entity_ids_json, keywords, embedding, created_at) "
                 "VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -639,7 +643,8 @@ class MemoryGraphStore:
             return {"entities": [], "episodes": []}
 
         with self._lock, self._connect() as conn:
-            matched_ids = self._matched_entity_ids_unlocked(conn, texts=[q], qq_ids=[])
+            qq_candidates = re.findall(r"(?<!\d)\d{5,12}(?!\d)", q)
+            matched_ids = self._matched_entity_ids_unlocked(conn, texts=[q], qq_ids=qq_candidates)
             # Also match by substring on entity summary or claim text if needed
             q_norm = normalize_alias(q)
             if len(matched_ids) < 4 and q_norm:

@@ -2814,7 +2814,14 @@ $('graph-distill-inc').addEventListener('click', async () => {
   showToast('正在对当前群近期聊天执行增量蒸馏…');
   try {
     const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'incremental'});
-    showToast(res.skipped ? `已跳过（${res.skipped}）` : `蒸馏完成：人物 ${fmt(res.people)} · 黑话 ${fmt(res.slang)} · 情景 ${fmt(res.episodes)}`);
+    if (res.ok === false) {
+      showToast(`增量蒸馏未产出结果（${res.error || 'empty'}）`, true);
+    } else if (res.skipped) {
+      const skipMap = {no_new_messages: '暂无新消息需要蒸馏', insufficient_messages: '消息数量不足', cooldown: '冷却中', busy: '任务繁忙'};
+      showToast(`已跳过：${skipMap[res.skipped] || res.skipped}`);
+    } else {
+      showToast(`蒸馏完成：人物 ${fmt(res.people)} · 黑话 ${fmt(res.slang)} · 情景 ${fmt(res.episodes)}`);
+    }
     await loadGraph();
   } catch (err) { showToast(`蒸馏失败：${err.message}`, true); }
   finally { btn.disabled = false; }
@@ -2827,7 +2834,13 @@ $('graph-distill-nightly').addEventListener('click', async () => {
   try {
     const res = await postJson('/admin/controls/graph/distill', {group_id: selectedGroupId, mode: 'nightly'});
     const r0 = (res.results || [])[0] || {};
-    showToast(r0.review_note || '深度复盘完成');
+    if (res.ok === false || r0.ok === false) {
+      showToast(`深度复盘未产出结果（${r0.error || res.error || 'empty'}）`, true);
+    } else if (r0.skipped) {
+      showToast(`已跳过深度复盘（${r0.skipped}）`);
+    } else {
+      showToast(r0.review_note || '深度复盘完成');
+    }
     await loadGraph();
   } catch (err) { showToast(`复盘失败：${err.message}`, true); }
   finally { btn.disabled = false; }

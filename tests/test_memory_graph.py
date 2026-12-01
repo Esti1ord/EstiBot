@@ -130,6 +130,21 @@ def test_memory_graph_store_alt_accounts_merge_supersede_and_recall(tmp_path: Pa
     assert recall_res["episodes"]
     assert "深夜翻车开香槟" in recall_res["episodes"][0]["title"]
 
+    # Recall directly by alt-account QQ number
+    qq_recall = store.hybrid_recall("2220002 是谁的小号")
+    assert qq_recall["entities"]
+    assert qq_recall["entities"][0]["name"] == "阿强"
+
+    # Same-day semantic duplicate episode is deduplicated
+    ep_before = len(store.export_graph()["episodes"])
+    store.add_episode(
+        title="阿强深夜打排位开香槟翻车",
+        summary="阿强用小号打排位赛提前开香槟结果被翻盘",
+        keywords=["开香槟", "排位", "阿强"],
+        entity_ids=[p1],
+    )
+    assert len(store.export_graph()["episodes"]) == ep_before
+
     # 6. Strict per-group isolation
     other_store = memory_graph.MemoryGraphStore(tmp_path, 425744312)
     assert other_store.export_graph()["entities"] == []
@@ -231,6 +246,11 @@ def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
     assert inc["slang"] == 1
     assert inc["episodes"] == 1
 
+    # Second incremental run with no new messages should skip via cursor
+    inc2 = asyncio.run(memory_distiller.distill_incremental(rt, group_id, force=True))
+    assert inc2["ok"] is True
+    assert inc2["skipped"] == "no_new_messages"
+
     nightly = asyncio.run(memory_distiller.run_nightly_review(rt, group_id=group_id))
     assert nightly["ok"] is True
     res0 = nightly["results"][0]
@@ -244,7 +264,7 @@ def test_memory_distiller_incremental_and_nightly(tmp_path: Path, monkeypatch):
     # 2 people merged into 1 + 1 slang = 2 entities total
     assert len(final_ents) == 2
     xiaoli = next(e for e in final_ents if e["canonical_name"] == "小李")
-    assert any(a["alias"] == "老李" for a in xiaoli["aliases"])
+    assert any(a["alias"] == "老李" and a["source"] == "nightly" for a in xiaoli["aliases"])
     assert any(a["alias"] == "qq:30086" for a in xiaoli["aliases"])
 
 
@@ -269,8 +289,8 @@ def test_admin_graph_routes_local_and_remote_guard(tmp_path: Path, monkeypatch):
                 kind="person",
                 canonical_name="测试大号",
                 summary="管理员手动录入",
-                alias="qq:555111",
-                alias_kind="qq_id",
+                alias="大号哥, qq:555111",
+                alias_kind="nickname",
             ),
         )
     )
