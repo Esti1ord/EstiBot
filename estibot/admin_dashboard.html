@@ -1708,6 +1708,10 @@
 
           <div class="switch-grid" id="ctrl-switch-grid">
             <div class="switch-card">
+              <div class="switch-info"><strong>主动发言</strong><span>控制本群气氛观察与主动插话</span></div>
+              <label class="switch"><input type="checkbox" data-feature="proactive"><span class="switch-track"></span></label>
+            </div>
+            <div class="switch-card">
               <div class="switch-info"><strong>语音与唱歌</strong><span>控制本群语音回复与实时点歌</span></div>
               <label class="switch"><input type="checkbox" data-feature="voice"><span class="switch-track"></span></label>
             </div>
@@ -1996,10 +2000,11 @@ function renderGroupControls(curGroup, slots) {
     inp.checked = Boolean(feats[key]);
   });
   const th = curGroup && curGroup.proactive_threshold != null ? Number(curGroup.proactive_threshold) : 70;
-  $('ctrl-threshold').disabled = !curGroup;
+  const proactiveOn = Boolean(feats.proactive);
+  $('ctrl-threshold').disabled = !curGroup || !proactiveOn;
   if (document.activeElement !== $('ctrl-threshold')) {
     $('ctrl-threshold').value = String(th);
-    $('ctrl-threshold-val').textContent = `${th}/100`;
+    $('ctrl-threshold-val').textContent = proactiveOn ? `${th}/100` : '已关闭';
   }
   $('ctrl-clear-context').disabled = !curGroup;
 }

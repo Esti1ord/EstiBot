@@ -494,7 +494,7 @@ _QQ_GROUP_NAMES_AT: float = 0.0
 _TG_GROUP_NAMES_AT: float = 0.0
 _GROUP_NAME_CACHE_TTL_SECONDS: float = 600.0
 _GROUP_CONTROLS_CACHE: dict[int, dict[str, Any]] = {}
-_CONTROL_FEATURES: tuple[str, ...] = ("voice", "draw", "web_search", "ocr", "fun")
+_CONTROL_FEATURES: tuple[str, ...] = ("proactive", "voice", "draw", "web_search", "ocr", "fun")
 _CONTROL_MODEL_SLOTS: frozenset[str] = frozenset({"default", "fallback", "fallback2"})
 
 
@@ -591,6 +591,8 @@ def available_model_slots(rt: Any) -> list[dict[str, str]]:
 
 def _effective_group_features(rt: Any, gid: int) -> dict[str, bool]:
     return {
+        "proactive": bool(rt.ATMOSPHERE_SETTINGS.enabled and rt.ATMOSPHERE_SETTINGS.send_enabled
+                          and group_feature_enabled(rt, gid, "proactive")),
         "voice": bool(rt.VOICE_OUTPUT_SETTINGS.active(gid) and group_feature_enabled(rt, gid, "voice")),
         "draw": bool(rt.DRAW_ENABLED and group_feature_enabled(rt, gid, "draw")),
         "web_search": bool(rt.WEB_SEARCH_CONFIG.enabled and group_feature_enabled(rt, gid, "web_search")),
