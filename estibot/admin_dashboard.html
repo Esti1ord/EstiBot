@@ -1107,13 +1107,14 @@ function renderReviewPanel(){
     ta.style.cssText='width:100%;min-height:80px;line-height:1.55;resize:vertical';
     card.appendChild(ta);
 
+    const curGid=selectedGroupId;
     const acts=el('div',undefined,'card-actions');
     const okBtn=el('button','确认生效');okBtn.type='button';
     okBtn.addEventListener('click',async()=>{
       okBtn.disabled=true;
       try{
-        await postJson('/admin/controls/graph/entity',{group_id:selectedGroupId,action:'update',entity_id:e.id,summary:ta.value.trim(),status:'confirmed'});
-        showToast(`已确认「${e.canonical_name}」生效`);
+        await postJson('/admin/controls/graph/entity',{group_id:curGid,action:'update',entity_id:e.id,summary:ta.value.trim(),status:'confirmed'});
+        showToast(`已确认「${e.canonical_name}」生效（后续复盘不再退回待审）`);
         await Promise.all([loadGraph(),loadState()]);
       }catch(err){showToast(`操作失败：${err.message}`,true);okBtn.disabled=false;}
     });
@@ -1121,19 +1122,19 @@ function renderReviewPanel(){
     lockBtn.addEventListener('click',async()=>{
       lockBtn.disabled=true;
       try{
-        await postJson('/admin/controls/graph/entity',{group_id:selectedGroupId,action:'update',entity_id:e.id,summary:ta.value.trim(),status:'locked'});
+        await postJson('/admin/controls/graph/entity',{group_id:curGid,action:'update',entity_id:e.id,summary:ta.value.trim(),status:'locked'});
         showToast(`已锁定「${e.canonical_name}」`);
         await Promise.all([loadGraph(),loadState()]);
       }catch(err){showToast(`操作失败：${err.message}`,true);lockBtn.disabled=false;}
     });
-    const delBtn=el('button','驳回删除','btn-danger');delBtn.type='button';
+    const delBtn=el('button','驳回屏蔽','btn-danger');delBtn.type='button';
     delBtn.addEventListener('click',async()=>{
       delBtn.disabled=true;
       try{
-        await postJson('/admin/controls/graph/entity',{group_id:selectedGroupId,action:'delete',entity_id:e.id});
-        showToast(`已驳回删除「${e.canonical_name}」`);
+        await postJson('/admin/controls/graph/entity',{group_id:curGid,action:'update',entity_id:e.id,status:'archived'});
+        showToast(`已驳回「${e.canonical_name}」（后续蒸馏不再重复弹出）`);
         await Promise.all([loadGraph(),loadState()]);
-      }catch(err){showToast(`删除失败：${err.message}`,true);delBtn.disabled=false;}
+      }catch(err){showToast(`驳回失败：${err.message}`,true);delBtn.disabled=false;}
     });
     acts.append(okBtn,lockBtn,delBtn);
     card.appendChild(acts);

@@ -1223,12 +1223,14 @@ async def admin_graph_entity_action(rt: Any, req: Request, payload: AdminGraphEn
     if act == "update":
         if not payload.entity_id:
             raise rt.HTTPException(status_code=400, detail="missing_entity_id")
+        manual_conf = 1.0 if payload.status in {"confirmed", "locked"} else None
         ok = await rt.asyncio.to_thread(
             store.update_entity,
             payload.entity_id,
             canonical_name=payload.canonical_name,
             summary=payload.summary,
             status=payload.status,
+            confidence=manual_conf,
             add_alias=payload.alias,
             alias_kind=payload.alias_kind,
         )

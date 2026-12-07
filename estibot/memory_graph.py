@@ -251,14 +251,15 @@ class MemoryGraphStore:
         if not norms:
             return None
         placeholders = ",".join("?" for _ in norms)
-        # Prefer exact qq_id alias match first, then any alias match, then canonical_name match
+        # Prefer exact qq_id alias match first, then same-kind alias/name match,
+        # then cross-kind canonical/alias match (including archived tombstones so rejected items aren't resurrected).
         qq_norms = [n for n in norms if n.startswith("qq:")]
         if qq_norms:
             qp = ",".join("?" for _ in qq_norms)
             row = conn.execute(
                 f"SELECT e.* FROM entities e JOIN aliases a ON a.entity_id = e.id "
-                f"WHERE a.alias_norm IN ({qp}) AND e.status != 'archived' "
-                f"ORDER BY (e.status = 'locked') DESC, e.mentions DESC LIMIT 1",
+                f"WHERE a.alias_norm IN ({qp}) "
+                f"ORDER BY (e.status = 'locked') DESC, (e.status != 'archived') DESC, e.mentions DESC LIMIT 1",
                 qq_norms,
             ).fetchone()
             if row:
@@ -270,8 +271,8 @@ class MemoryGraphStore:
             params.append(kind)
         row = conn.execute(
             f"SELECT e.* FROM entities e JOIN aliases a ON a.entity_id = e.id "
-            f"WHERE a.alias_norm IN ({placeholders}) AND e.status != 'archived'{kind_sql} "
-            f"ORDER BY (e.status = 'locked') DESC, e.mentions DESC LIMIT 1",
+            f"WHERE a.alias_norm IN ({placeholders}){kind_sql} "
+            f"ORDER BY (e.status = 'locked') DESC, (e.status != 'archived') DESC, e.mentions DESC LIMIT 1",
             params,
         ).fetchone()
         if row:
@@ -279,11 +280,19 @@ class MemoryGraphStore:
         params2: list[Any] = list(norms)
         if kind:
             params2.append(kind)
+        row = conn.execute(
+            f"SELECT * FROM entities WHERE lower(canonical_name) IN ({placeholders})"
+            f"{' AND kind = ?' if kind else ''} "
+            f"ORDER BY (status = 'locked') DESC, (status != 'archived') DESC, mentions DESC LIMIT 1",
+            params2,
+        ).fetchone()
+        if row:
+            return row
+        # Fallback: cross-kind match on exact canonical_name so confirmed/rejected terms don't respawn under another kind
         return conn.execute(
             f"SELECT * FROM entities WHERE lower(canonical_name) IN ({placeholders}) "
-            f"AND status != 'archived'{' AND kind = ?' if kind else ''} "
-            f"ORDER BY (status = 'locked') DESC, mentions DESC LIMIT 1",
-            params2,
+            f"ORDER BY (status = 'locked') DESC, (status != 'archived') DESC, mentions DESC LIMIT 1",
+            list(norms),
         ).fetchone()
 
     def upsert_entity(
@@ -326,21 +335,26 @@ class MemoryGraphStore:
                 )
             else:
                 entity_id = str(existing["id"])
-                locked = existing["status"] == "locked"
-                next_name = existing["canonical_name"] if (locked and source != "manual") else (
+                # Never resurrect archived/rejected tombstones from automated distillation
+                if existing["status"] == "archived" and source != "manual":
+                    return entity_id
+                human_protected = existing["status"] == "locked" or float(existing["confidence"] or 0) >= 0.99
+                next_name = existing["canonical_name"] if (human_protected and source != "manual") else (
                     clean_name if source == "manual" else existing["canonical_name"]
                 )
                 next_summary = existing["summary"]
-                if clean_summary and (not locked or source == "manual"):
+                if clean_summary and (not human_protected or source == "manual"):
                     if not next_summary or source == "manual" or len(clean_summary) >= len(next_summary):
                         next_summary = clean_summary
                 next_status = existing["status"]
                 if source == "manual":
                     next_status = clean_status
-                elif not locked:
-                    if next_status == "candidate" and (clean_status == "confirmed" or int(existing["mentions"]) >= 1):
+                elif not human_protected:
+                    if next_status in {"candidate", "needs_review"} and clean_status == "confirmed":
                         next_status = "confirmed"
-                next_conf = max(float(existing["confidence"]), conf)
+                    elif next_status == "candidate" and clean_status != "needs_review" and int(existing["mentions"]) >= 1:
+                        next_status = "confirmed"
+                next_conf = 1.0 if (source == "manual" and clean_status in {"confirmed", "locked"}) else max(float(existing["confidence"]), conf)
                 conn.execute(
                     "UPDATE entities SET canonical_name=?, summary=?, status=?, confidence=?, mentions=mentions+1, last_seen=?, updated_at=? WHERE id=?",
                     (next_name, next_summary, next_status, next_conf, now, now, entity_id),
@@ -467,6 +481,7 @@ class MemoryGraphStore:
         canonical_name: str | None = None,
         summary: str | None = None,
         status: str | None = None,
+        confidence: float | None = None,
         add_alias: str | None = None,
         alias_kind: str = "nickname",
         alias_source: str = "manual",
@@ -480,9 +495,10 @@ class MemoryGraphStore:
             next_name = _clip(canonical_name, 60) if canonical_name is not None and canonical_name.strip() else row["canonical_name"]
             next_summary = _clip(summary, 280) if summary is not None else row["summary"]
             next_status = status if status in _VALID_ENTITY_STATUSES else row["status"]
+            next_conf = max(0.05, min(1.0, float(confidence))) if confidence is not None else float(row["confidence"])
             conn.execute(
-                "UPDATE entities SET canonical_name = ?, summary = ?, status = ?, updated_at = ? WHERE id = ?",
-                (next_name, next_summary, next_status, now, entity_id),
+                "UPDATE entities SET canonical_name = ?, summary = ?, status = ?, confidence = ?, updated_at = ? WHERE id = ?",
+                (next_name, next_summary, next_status, next_conf, now, entity_id),
             )
             if add_alias and add_alias.strip():
                 a_text = _clip(add_alias.strip(), 60)

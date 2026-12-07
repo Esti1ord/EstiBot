@@ -435,3 +435,65 @@ def test_needs_review_flag_and_prompt_isolation(tmp_path: Path):
     # Once human approves & locks it, it immediately enters prompt context
     store.update_entity(ent["id"], summary="群里用来指代通宵打排位", status="locked")
     assert "神秘暗语X" in store.render_prompt_context("今晚又要神秘暗语X吗")
+
+
+def test_human_approved_and_rejected_items_never_reappear_in_review(tmp_path: Path):
+    group_id = 975688631
+    store = memory_graph.MemoryGraphStore(tmp_path / "groups", group_id)
+
+    # 1. Distiller creates two needs_review items
+    eid_ok = store.upsert_entity(
+        kind="slang", canonical_name="好梗A", summary="群里常用好梗", confidence=0.55, status="needs_review",
+    )
+    eid_bad = store.upsert_entity(
+        kind="slang", canonical_name="废词B", summary="一次性口误", confidence=0.50, status="needs_review",
+    )
+    assert store.pending_review_count() == 2
+
+    # 2. Human clicks "确认生效" on 好梗A (sets confirmed + confidence=1.0) and "驳回屏蔽" on 废词B (sets archived)
+    store.update_entity(eid_ok, summary="人工确认后的准确释义", status="confirmed", confidence=1.0)
+    store.update_entity(eid_bad, status="archived")
+    assert store.pending_review_count() == 0
+
+    # 3. Next day incremental distillation re-encounters BOTH terms (even under another kind or low confidence)
+    store.upsert_entity(kind="topic", canonical_name="好梗A", summary="被模型重写", confidence=0.45, status="needs_review")
+    store.upsert_entity(kind="slang", canonical_name="废词B", summary="又出现了", confidence=0.52, status="needs_review")
+    assert store.pending_review_count() == 0
+    ents = store.export_graph()["entities"]
+    assert len(ents) == 1
+    assert ents[0]["canonical_name"] == "好梗A"
+    assert ents[0]["status"] == "confirmed"
+    assert ents[0]["summary"] == "人工确认后的准确释义"
+
+    # 4. Nightly review tries to demote 好梗A (and an auto-confirmed 好梗C) back to needs_review
+    eid_auto = store.upsert_entity(kind="slang", canonical_name="好梗C", summary="自动生效梗", confidence=0.82, status="confirmed")
+
+    async def fake_nightly_llm(messages, tools, *, config, allow_tools=False, json_output=False):
+        payload = {
+            "merge_entities": [],
+            "update_entities": [
+                {"id": eid_ok, "summary": "试图覆盖人工释义", "status": "needs_review", "add_aliases": ["A梗"]},
+                {"id": eid_auto, "summary": "精炼后的自动生效梗", "status": "needs_review", "add_aliases": []},
+            ],
+            "supersede_claims": [],
+            "add_claims": [],
+            "review_note": "测试夜间防退回",
+        }
+        return native_chat.Turn(ok=True, message={"role": "assistant", "content": json.dumps(payload, ensure_ascii=False)})
+
+    rt = SimpleNamespace(
+        GROUP_CONFIG_DIR=tmp_path / "groups",
+        fallback_text_http_config=lambda: {"base_url": "http://mock", "api_key_env": "K", "model": "smart-model"},
+        primary_text_http_config_for_group=lambda gid: {"base_url": "http://mock", "api_key_env": "K", "model": "fast-model"},
+        model_client=SimpleNamespace(OpenAICompatibleTextConfig=lambda **kw: SimpleNamespace(**kw)),
+        native_chat=SimpleNamespace(complete=fake_nightly_llm),
+    )
+    asyncio.run(memory_distiller.run_nightly_review(rt, group_id=group_id))
+
+    assert store.pending_review_count() == 0
+    after = {e["canonical_name"]: e for e in store.export_graph()["entities"]}
+    assert after["好梗A"]["status"] == "confirmed"
+    assert after["好梗A"]["summary"] == "人工确认后的准确释义"
+    assert any(a["alias"] == "A梗" for a in after["好梗A"]["aliases"])
+    assert after["好梗C"]["status"] == "confirmed"
+    assert after["好梗C"]["summary"] == "精炼后的自动生效梗"

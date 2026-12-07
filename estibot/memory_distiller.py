@@ -58,8 +58,8 @@ _NIGHTLY_SYSTEM_PROMPT = """你是 QQ 小群长期记忆的深度复盘整理官
 1. 是否存在指向同一个人的重复实体（例如大小号、真名与外号分成了两个实体）？若有，放进 merge_entities 合并！
 2. 哪些黑话/梗的表述可以更精准简练；哪些其实只是**一次性群风口语/临时吐槽（不会作为固定梗反复出现）**或过时玩笑，应该设为 `archived` 清理掉？
 3. 哪些 candidate（候选态）事实已被近期情景多次印证，可以晋升为 confirmed？
-4. 对于复盘后依然**拿不准、看不懂出处、或疑似大小号/黑话但证据不足**的条目，可将 status 设为 `needs_review` 推送给管理员人工判断。**注意：无论是否为 `needs_review`，`summary` 都必须写成干净直接的陈述句事实结论，方便管理员一键确认，严禁写入“待核验、存疑、与否、待确认、待人工判断”等字样。**
-5. 绝对不要修改或归档 status=="locked"（管理员已锁定）的实体或声明。
+4. 对于 `candidate`（候选态）中复盘后依然**拿不准、看不懂出处、或疑似大小号/黑话但证据不足**的条目，可将 status 设为 `needs_review` 推送给管理员人工判断；**对于已经是 `confirmed`（已生效）的条目，严禁将其退回 `needs_review`！注意：无论是否为 `needs_review`，`summary` 都必须写成干净直接的陈述句事实结论，方便管理员一键确认，严禁写入“待核验、存疑、与否、待确认、待人工判断”等字样。**
+5. 绝对不要修改或归档 status=="locked"（管理员已锁定）或 confidence>=0.99（管理员已人工确认）的实体或声明。
 
 请只输出严格合法的 JSON 对象（不要 Markdown 代码块）：
 {
@@ -489,15 +489,25 @@ async def run_nightly_review(rt: Any, group_id: int | None = None) -> dict[str, 
                     if not isinstance(u, dict) or not u.get("id"):
                         continue
                     eid = str(u["id"])
-                    # Protect locked entities
                     cur = next((e for e in graph["entities"] if e["id"] == eid), None)
-                    if cur and cur["status"] == "locked":
+                    if not cur or cur["status"] == "locked":
                         continue
+                    # Protect human-verified (confidence >= 0.99) entities from automated overwrite/archive/demotion
+                    human_verified = float(cur.get("confidence") or 0) >= 0.99
+                    if human_verified:
+                        for a in u.get("add_aliases") or []:
+                            if str(a or "").strip():
+                                store.update_entity(eid, add_alias=str(a).strip(), alias_source="nightly")
+                        continue
+                    req_status = u.get("status")
+                    # Never demote an already-confirmed entity back into the human review queue
+                    if cur["status"] == "confirmed" and req_status in {"needs_review", "candidate"}:
+                        req_status = "confirmed"
                     if store.update_entity(
                         eid,
                         canonical_name=u.get("canonical_name"),
                         summary=u.get("summary"),
-                        status=u.get("status"),
+                        status=req_status,
                     ):
                         for a in u.get("add_aliases") or []:
                             if str(a or "").strip():
