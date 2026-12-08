@@ -23,12 +23,146 @@ _BOT = r"(?:Esti1?lord|Esti|小E)"
 _TRANSCRIPT = re.compile(rf"^\s*#\d{{1,4}}\s+{_BOT}(?:〔成员\d+〕)?\s*[:：]\s*", re.I)
 _BOT_PREFIX = re.compile(rf"^\s*{_BOT}\s*[:：]\s*", re.I)
 _TOOL_NAMES_RE = (
-    r"(?:send_text|send_meme|finish_reply|skip_reply|send_sticker|send_pjsk_sticker"
+    r"(?:send_text|send_meme|finish_reply|skip_reply|choose_delivery|send_sticker|send_pjsk_sticker"
     r"|sing_song|recall_memory|search_history|query_history|search_images|open_images"
     r"|web_search|read_url|read_evidence|read_shared_message|read_group_file"
     r"|save_memory_note|delete_memory_note|set_reminder|list_reminders|cancel_reminder"
-    r"|calculate|draw|speak)"
+    r"|calculate|draw|speak|moderate_user|set_proactive_threshold|wordcloud|daily_report"
+    r"|sticker_catalog|make_sticker|resend_draw|stat|jrrp|show_context)"
 )
+_TOOL_NAME_EXACT = re.compile(rf"^(?:functions\.)?{_TOOL_NAMES_RE}$", re.I)
+_ORPHAN_TOOL_ACTION_TAIL = re.compile(r"^\s*(?:发送|已发送|发出|执行|调用|完毕)[。！!.]?\s*$")
+
+
+def is_send_text_tool_json(obj: object) -> bool:
+    """Recognize bare send_text tool-call payloads (batch messages or delivery-controlled text)."""
+    if type(obj) is not dict or not obj:
+        return False
+    keys = set(obj.keys())
+    allowed = {"text", "messages", "end_turn", "addressee", "reply_to", "mentions"}
+    if not keys <= allowed or ("text" in keys and "messages" in keys):
+        return False
+    if "end_turn" in obj and type(obj["end_turn"]) not in (bool, str):
+        return False
+    if "messages" in obj:
+        msgs = obj["messages"]
+        if type(msgs) is not list or not 1 <= len(msgs) <= 5:
+            return False
+        bubble_allowed = {"text", "addressee", "reply_to", "mentions"}
+        return all(
+            type(m) is dict and bool(m) and set(m.keys()) <= bubble_allowed and type(m.get("text")) is str
+            for m in msgs
+        )
+    if "text" in obj and type(obj["text"]) is str:
+        # Bare {"text": "..."} alone can be literal user data; require at least one delivery/turn control key.
+        return bool(keys & {"end_turn", "addressee", "reply_to", "mentions"})
+    return False
+
+
+def is_internal_tool_json(obj: object) -> bool:
+    """Recognize EstiBot tool-call / controller argument dicts serialized directly into prose."""
+    if type(obj) is not dict or not obj:
+        return False
+    if is_send_text_tool_json(obj):
+        return True
+    keys = set(obj.keys())
+    # Participation / delivery / opt-out controller schemas (choose_delivery, skip_reply)
+    control_allowed = {
+        "opt_out_minutes", "addressed_to_me", "addressee", "reply_to", "mentions",
+        "turn_plan", "output_mode", "voice_script", "voice_translation",
+    }
+    if keys <= control_allowed and bool(
+        keys & {"opt_out_minutes", "addressed_to_me", "turn_plan", "reply_to", "mentions", "addressee", "voice_script"}
+    ):
+        return True
+    # Planner / generic tool wrapper JSON: {"tool": "send_text", "args": {...}}
+    if keys <= {"tool", "args", "arguments"} and type(obj.get("tool")) is str and _TOOL_NAME_EXACT.fullmatch(obj["tool"].strip()):
+        return True
+    if keys <= {"name", "args", "arguments"} and type(obj.get("name")) is str and _TOOL_NAME_EXACT.fullmatch(obj["name"].strip()):
+        return True
+    # send_meme
+    if "meme_id" in keys and keys <= {"meme_id", "reply_to"} and type(obj.get("meme_id")) is str:
+        return True
+    # History / memory / image search arguments (including hallucinated keyword/keywords variants)
+    history_allowed = {
+        "query", "keyword", "keywords", "days", "hours", "speaker", "after", "before",
+        "order", "mention", "reply_to", "direction", "message_type", "scope", "forward_speaker",
+        "limit", "cursor", "topic", "mode", "message", "offset", "find", "before_count", "after_count",
+    }
+    if keys <= history_allowed and (
+        (("keyword" in keys or "keywords" in keys) and bool(keys & {"limit", "days", "hours", "speaker", "scope", "order", "cursor"}))
+        or ("query" in keys and bool(keys & {"limit", "days", "hours", "speaker", "scope", "order", "cursor", "forward_speaker", "direction", "topic"}))
+        or ("mode" in keys and "message" in keys)
+    ):
+        return True
+    # Vision / reminder / note / source reader arguments
+    if keys == {"images", "question"} and type(obj.get("images")) is list:
+        return True
+    if keys == {"reminder_id"} and type(obj.get("reminder_id")) is str:
+        return True
+    if keys == {"note_id"} and type(obj.get("note_id")) is str:
+        return True
+    if "message" in keys and bool(keys & {"daily_time", "run_at"}) and keys <= {"message", "daily_time", "run_at"}:
+        return True
+    if keys <= {"source", "previous", "record", "file", "url", "offset", "limit", "find"} and bool(keys & {"source", "previous", "record"}):
+        return True
+    return False
+
+
+def _strip_unfenced_tool_json_blocks(text: str) -> tuple[str, bool]:
+    """Remove unfenced, unquoted multi-line or single-line internal tool JSON objects."""
+    if "{" not in text:
+        return text, False
+    decoder = json.JSONDecoder()
+    out: list[str] = []
+    pos = 0
+    n = len(text)
+    fence = ""
+    stripped_any = False
+
+    while pos < n:
+        line_end = text.find("\n", pos)
+        if line_end < 0:
+            line_end = n
+        line = text[pos:line_end]
+        lstripped = line.lstrip()
+        marker = re.match(r"(`{3,}|~{3,})", lstripped)
+        if marker:
+            if not fence:
+                fence = marker[1]
+            elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence):
+                fence = ""
+            out.append(text[pos : min(n, line_end + 1)])
+            pos = min(n, line_end + 1)
+            continue
+
+        if (
+            not fence
+            and not line.startswith(("    ", "\t"))
+            and lstripped.startswith("{")
+        ):
+            brace_idx = pos + (len(line) - len(lstripped))
+            try:
+                parsed, end_idx = decoder.raw_decode(text, brace_idx)
+            except (ValueError, RecursionError):
+                parsed, end_idx = None, pos
+            if is_internal_tool_json(parsed):
+                # Only strip if nothing non-whitespace follows on the closing line
+                tail_nl = text.find("\n", end_idx)
+                if tail_nl < 0:
+                    tail_nl = n
+                if not text[end_idx:tail_nl].strip():
+                    stripped_any = True
+                    pos = min(n, tail_nl + 1)
+                    continue
+
+        out.append(text[pos : min(n, line_end + 1)])
+        pos = min(n, line_end + 1)
+
+    cleaned = "".join(out)
+    if stripped_any and _ORPHAN_TOOL_ACTION_TAIL.fullmatch(cleaned):
+        cleaned = ""
+    return cleaned, stripped_any
 _SERIALIZED_TOOL_CALL_LINE = re.compile(
     rf"^\s*(?:[【\[<（(]\s*)?(?:functions\.)?{_TOOL_NAMES_RE}(?:\s*[】\]>）)])?"
     r"(?:"
@@ -225,6 +359,9 @@ def review_reply_format(value: object) -> OutputReview:
         end = re.search(r"(?i)</think>", text)
         text = text[end.end():].lstrip() if end else ""
         note("reasoning_block")
+    text, stripped_tool_json = _strip_unfenced_tool_json_blocks(text)
+    if stripped_tool_json:
+        note("tool_call_tail")
     lines: list[str] = []
     fence = ""
     for original in text.splitlines():

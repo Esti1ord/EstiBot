@@ -291,3 +291,35 @@ def test_serialized_tool_invocations_never_leak_url_or_json_arguments(leaked):
     with_prefix_prose = review_reply_format("先查一下\n" + leaked)
     assert with_prefix_prose.text == "先查一下"
     assert "tool_call_tail" in with_prefix_prose.issues
+
+
+@pytest.mark.parametrize("bare_tool_json", [
+    '{\n  "end_turn": true,\n  "messages": [\n    {\n      "text": "第一句气泡",\n      "reply_to": "615497389"\n    },\n    {\n      "text": "第二句补充"\n    }\n  ]\n}',
+    '{\n  "messages": [\n    {\n      "text": "第一条"\n    }\n  ]\n}\n{"opt_out_minutes": 15}\n发送。',
+    '{"keyword": ["城市", "坐标", "在"], "limit": 50}',
+    '{"opt_out_minutes": 15}',
+    '{"addressed_to_me": false}',
+    '{"tool": "send_text", "args": {"text": "不应裸发JSON"}}',
+])
+def test_bare_internal_tool_json_blocks_never_leak_to_chat(bare_tool_json):
+    from estibot import native_chat
+
+    reviewed = review_reply_format(bare_tool_json)
+    assert reviewed.text == ""
+    assert reviewed.status == "empty"
+    assert "tool_call_tail" in reviewed.issues
+
+    parsed = native_chat.parse_turn({
+        "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": bare_tool_json}}],
+    })
+    assert not parsed.ok
+    assert parsed.reason == "invalid_tool_calls"
+
+
+def test_fenced_and_ordinary_json_data_stay_intact():
+    fenced = '```json\n{\n  "end_turn": true,\n  "messages": [{"text": "代码示例"}]\n}\n```'
+    assert review_reply_format(fenced).status == "accepted"
+    ordinary = '{"name": "alice", "score": 98}'
+    assert review_reply_format(ordinary).text == ordinary
+    single_text = '{"text": "第一段\\n\\n第二段"}'
+    assert review_reply_format(single_text).text == single_text

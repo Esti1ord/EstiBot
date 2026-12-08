@@ -133,3 +133,37 @@ def test_markup_failure_uses_existing_backup_without_losing_context(monkeypatch)
     assert result['ok'] and result['_answer_model_phase'] == 'fallback'
     assert [m for m, _ in seen] == ['first', 'second']
     assert seen[0][1] == seen[1][1]
+
+
+def test_bare_send_text_json_recovers_into_native_tool_call():
+    tools = text_sending.schemas(plan_optional=True)
+    raw_batch = (
+        '{\n  "end_turn": true,\n  "messages": [\n'
+        '    {"text": "第一句接话", "reply_to": "615497389"},\n'
+        '    {"text": "第二句补刀"}\n  ]\n}'
+    )
+    recovered = native_chat.parse_turn(
+        payload(raw_batch), batch_text=True, tools=tools, allow_tools=True
+    )
+    assert recovered.ok
+    assert recovered.message["content"] == ""
+    calls = recovered.message["tool_calls"]
+    assert len(calls) == 1 and calls[0]["function"]["name"] == "send_text"
+    parsed_args = json.loads(calls[0]["function"]["arguments"])
+    assert len(parsed_args["messages"]) == 2
+    assert parsed_args["messages"][0]["reply_to"] == "615497389"
+
+    # Trailing opt-out control JSON + short action word ("发送。") is also cleanly absorbed
+    raw_with_opt_out = raw_batch + '\n{"opt_out_minutes": 15}\n发送。'
+    recovered2 = native_chat.parse_turn(
+        payload(raw_with_opt_out), batch_text=True, tools=tools, allow_tools=True
+    )
+    assert recovered2.ok
+    assert recovered2.message["content"] == ""
+    assert recovered2.message["tool_calls"][0]["function"]["name"] == "send_text"
+
+    # When tools are disabled (allow_tools=False), bare send_text JSON is rejected as invalid_tool_calls
+    rejected = native_chat.parse_turn(
+        payload(raw_batch), batch_text=True, tools=tools, allow_tools=False
+    )
+    assert not rejected.ok and rejected.reason == "invalid_tool_calls"

@@ -1,7 +1,9 @@
 """Bounded native tool transport; diagnostics belong only in local reply traces."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+import json
 import math
 import os
 from urllib.parse import urlsplit
@@ -34,7 +36,60 @@ class Turn:
     diagnostics: dict = field(default_factory=dict)
 
 
-def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
+def _recover_bare_send_text_call(content: str, tools: Sequence[dict], *, batch_text: bool) -> dict | None:
+    """Recover an unfenced send_text JSON payload when a relay drops tool_calls framing."""
+    if not content or not any(t.get("function", {}).get("name") == "send_text" for t in tools):
+        return None
+    stripped = content.lstrip()
+    if not stripped.startswith("{"):
+        return None
+    decoder = json.JSONDecoder()
+    try:
+        first_obj, idx = decoder.raw_decode(stripped, 0)
+    except (ValueError, RecursionError):
+        return None
+    if not reply_output.is_send_text_tool_json(first_obj):
+        return None
+    if "messages" in first_obj and not batch_text:
+        return None
+    # Allow optional trailing control JSON (e.g. {"opt_out_minutes": 15}) or short action suffix ("发送。")
+    cursor = idx
+    n = len(stripped)
+    while cursor < n:
+        while cursor < n and stripped[cursor].isspace():
+            cursor += 1
+        if cursor >= n:
+            break
+        if stripped[cursor] == "{":
+            try:
+                extra_obj, next_idx = decoder.raw_decode(stripped, cursor)
+            except (ValueError, RecursionError):
+                return None
+            if not reply_output.is_internal_tool_json(extra_obj) or reply_output.is_send_text_tool_json(extra_obj):
+                return None
+            cursor = next_idx
+            continue
+        if reply_output._ORPHAN_TOOL_ACTION_TAIL.fullmatch(stripped[cursor:]):
+            break
+        return None
+    serialized = json.dumps(first_obj, ensure_ascii=False)
+    limit = text_sending.MAX_BATCH_ARGUMENT_CHARS if "messages" in first_obj and batch_text else text_sending.MAX_ARGUMENT_CHARS
+    if len(serialized) > limit:
+        return None
+    return {
+        "id": "recovered_send_text_1",
+        "type": "function",
+        "function": {"name": "send_text", "arguments": serialized},
+    }
+
+
+def parse_turn(
+    payload: object,
+    *,
+    batch_text: bool = False,
+    tools: Sequence[dict] = (),
+    allow_tools: bool = True,
+) -> Turn:
     first = openai_compat.first_choice(payload)
     if first is None:
         return Turn(False, reason="invalid_response")
@@ -90,6 +145,14 @@ def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
     diagnostics.update(model_usage.normalize_usage(payload))
     if state == "content_filter":
         return Turn(False, reason=state, output_tokens=count, diagnostics=diagnostics)
+    if content.strip() and not copied and allow_tools and tools:
+        recovered = _recover_bare_send_text_call(content, tools, batch_text=batch_text)
+        if recovered is not None:
+            copied = [recovered]
+            message["content"] = ""
+            message["tool_calls"] = copied
+            diagnostics["tool_call_count"] = 1
+            diagnostics["recovered_bare_tool_call"] = True
     if content.strip() and not copied:
         reviewed = reply_output.review_reply_format(content)
         if not reviewed.text and 'tool_call_tail' in reviewed.issues:
@@ -97,14 +160,20 @@ def parse_turn(payload: object, *, batch_text: bool = False) -> Turn:
             # transport failover before the answer loop spends its last round.
             return Turn(False, message, "invalid_tool_calls", count,
                         truncated, diagnostics)
-    return Turn(bool(content.strip() or copied), message,
-                "" if content.strip() or copied else "empty_answer", count,
+    return Turn(bool(message.get("content", "").strip() or copied), message,
+                "" if message.get("content", "").strip() or copied else "empty_answer", count,
                 truncated, diagnostics)
 
 
-def response_state(payload: object, *, batch_text: bool = False) -> str:
+def response_state(
+    payload: object,
+    *,
+    batch_text: bool = False,
+    tools: Sequence[dict] = (),
+    allow_tools: bool = True,
+) -> str:
     """Use the native parser for monitoring, including its tool-call bounds."""
-    turn = parse_turn(payload, batch_text=batch_text)
+    turn = parse_turn(payload, batch_text=batch_text, tools=tools, allow_tools=allow_tools)
     return "valid" if turn.ok else "empty" if turn.reason == "empty_answer" else "invalid"
 
 
@@ -140,14 +209,16 @@ async def complete(messages: list[dict], tools: list[dict], *,
             url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
             body=body, timeout=config.timeout, transport=transport, client=client,
             usage_purpose=config.usage_purpose, usage_phase=config.usage_phase,
-            response_classifier=lambda payload: response_state(payload, batch_text=batch_text))
+            response_classifier=lambda payload: response_state(
+                payload, batch_text=batch_text, tools=tools, allow_tools=allow_tools
+            ))
         if not 200 <= response.status_code < 300:
             return Turn(False, reason="http_status", diagnostics=openai_compat.http_error_diagnostics(response, api_key=key))
         try:
             payload = response.json()
         except ValueError:
             return Turn(False, reason="invalid_json", diagnostics={"http_status": response.status_code})
-        return parse_turn(payload, batch_text=batch_text)
+        return parse_turn(payload, batch_text=batch_text, tools=tools, allow_tools=allow_tools)
     except (TimeoutError, httpx.TimeoutException) as exc:
         return Turn(False, reason="timeout", diagnostics={"error_type": openai_compat.failure_type(exc)})
     except (httpx.NetworkError, httpx.RemoteProtocolError) as exc:
