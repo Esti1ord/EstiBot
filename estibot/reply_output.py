@@ -25,7 +25,18 @@ _BOT_PREFIX = re.compile(rf"^\s*{_BOT}\s*[:：]\s*", re.I)
 _TOOL_NAMES_RE = (
     r"(?:send_text|send_meme|finish_reply|skip_reply|send_sticker|send_pjsk_sticker"
     r"|sing_song|recall_memory|search_history|query_history|search_images|open_images"
-    r"|web_search|read_url|read_evidence|read_shared_message|save_memory_note|delete_memory_note)"
+    r"|web_search|read_url|read_evidence|read_shared_message|read_group_file"
+    r"|save_memory_note|delete_memory_note|set_reminder|list_reminders|cancel_reminder"
+    r"|calculate|draw|speak)"
+)
+_SERIALIZED_TOOL_CALL_LINE = re.compile(
+    rf"^\s*(?:[【\[<（(]\s*)?(?:functions\.)?{_TOOL_NAMES_RE}(?:\s*[】\]>）)])?"
+    r"(?:"
+    r"\s*\(.*\)\s*$"
+    r"|\s*[:：]?\s*[\{\[].*"
+    r"|\s+(?:https?://\S+|[A-Za-z_]\w*\s*=).*"
+    r")",
+    re.I,
 )
 _TOOL_PREFIX = re.compile(
     rf"^\s*(?:[【\[<（(]\s*)?(?:functions\.)?{_TOOL_NAMES_RE}(?:\s*[】\]>）)])?\s*[:：]\s*",
@@ -240,6 +251,9 @@ def review_reply_format(value: object) -> OutputReview:
             continue
         if _TOOL_NAME_ONLY_LINE.fullmatch(stripped):
             note("tool_prefix")
+            continue
+        if _SERIALIZED_TOOL_CALL_LINE.fullmatch(stripped):
+            note("tool_call_tail")
             continue
         if re.match(r"^⟦检索记录⟧", stripped):
             note("trace_marker")

@@ -273,6 +273,23 @@ async def generate_direct_agent_reply(rt: Any,
             if name == "set_reminder":
                 result = await rt.asyncio.to_thread(scheduler.create_reminder, group_id, creator_id=event.get("user_id"),
                     creator_name=rt._sender_name(event), message=args["message"], run_at=args.get("run_at", ""), daily_time=args.get("daily_time", ""))
+                if result.get("status") == "created" and args.get("daily_time"):
+                    new_id = (result.get("reminder") or {}).get("id")
+                    creator_str = str(event.get("user_id") or "").strip()
+                    existing = await rt.asyncio.to_thread(scheduler.list_reminders, group_id)
+                    same_slot = [
+                        r for r in existing
+                        if r.get("id") != new_id
+                        and r.get("kind") == "daily"
+                        and r.get("daily_time") == args.get("daily_time")
+                        and str(r.get("creator_id") or "") == creator_str
+                    ]
+                    if same_slot:
+                        result = {
+                            **result,
+                            "same_slot_existing": same_slot,
+                            "hint": "同一创建人在该每日时间已有另一条生效提醒；若本次是在修改或替换刚才的提醒，请立即调用 cancel_reminder 取消旧提醒编号。",
+                        }
             elif name == "list_reminders":
                 result = {"status": "ok", "reminders": await rt.asyncio.to_thread(scheduler.list_reminders, group_id)}
             else:
@@ -1488,3 +1505,216 @@ async def _process_direct_reply_intent(rt: Any, group_id: int, queued_intent: di
             output_len=0, duration_start=start, perf=perf)
         return result
     return await deliver_generated(generated, search_result)
+
+
+READONLY_REMINDER_TOOLS = frozenset({
+    "recall_memory",
+    "search_history",
+    "query_history",
+    "web_search",
+    "read_url",
+    "read_evidence",
+})
+
+
+async def run_scheduled_reminder_agent(
+    rt: Any,
+    reminder: Any,
+    slot: str,
+    available: Any,
+    *,
+    max_rounds: int = 8,
+    timeout_s: float = 65.0,
+) -> dict[str, Any]:
+    """Execute a scheduled user reminder with strictly read-only lookup tools."""
+    group_id = reminder.group_id
+    config = rt.direct_text_http_config_for_group(group_id)
+    if config is None:
+        prompt = rt.scheduled_speech.reminder_prompt(reminder, slot, rt.persona_bundle_for_prompt(group_id))
+        res = await rt.asyncio.to_thread(
+            rt.generate_direct_text_result, prompt, group_id, use_context=False, purpose="user_reminder"
+        )
+        return {**(res if isinstance(res, dict) else {}), "used_tools": False}
+
+    web_enabled = bool(
+        rt.WEB_SEARCH_CONFIG.enabled and rt.admin_routes.group_feature_enabled(rt, group_id, "web_search")
+    )
+    page_fetch_enabled = bool(
+        web_enabled
+        or (rt.WEB_SEARCH_CONFIG.page_fetch_enabled and rt.admin_routes.group_feature_enabled(rt, group_id, "web_search"))
+    )
+    memory_enabled = bool(rt.direct_memory_tools_enabled(group_id))
+    tools = [
+        t for t in rt.answer_tools.enabled_tools(
+            web=web_enabled,
+            page_fetch=page_fetch_enabled,
+            memory=memory_enabled,
+            images=False,
+        )
+        if t["function"]["name"] in READONLY_REMINDER_TOOLS
+    ]
+    tool_specs = {t["function"]["name"]: t for t in tools}
+
+    now_dt = rt.datetime.now(rt.ZoneInfo("Asia/Shanghai"))
+    notes = rt.group_notes_for_prompt(group_id) if memory_enabled else ""
+    prompt = rt.scheduled_speech.reminder_prompt(
+        reminder,
+        slot,
+        rt.persona_bundle_for_prompt(group_id),
+        group_notes=notes,
+        tools_enabled=bool(tools),
+        current_time=now_dt.isoformat(),
+    )
+    session: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in prompt.messages]
+
+    turn = rt.search_v2_contracts.SearchTurn(reminder.message, "direct", now_dt)
+    research = rt.answer_tools.PublicResearch(
+        reminder.message, turn, search_runtime=rt.WEB_SEARCH_RUNTIME, group_id=group_id
+    )
+    memory_owner = None
+    secrets = tuple(rt.text_utils.collect_env_secrets(rt.os.environ))
+
+    async def execute_readonly(name: str, args: object, step_timeout: float) -> str:
+        nonlocal memory_owner
+        spec = tool_specs.get(name)
+        if spec is None or type(args) is not dict or not rt.answer_agent.valid_arguments(args, spec):
+            return '{"status":"invalid_arguments"}'
+        if rt.text_utils.contains_authentication_secret(
+            rt.json.dumps(args, ensure_ascii=False), extra_secrets=secrets
+        ):
+            return '{"status":"invalid_arguments"}'
+        if not available():
+            return '{"status":"unavailable"}'
+        if name in {"web_search", "read_url", "read_evidence"}:
+            return await research.execute(name, args, step_timeout)
+        if name == "recall_memory":
+            q = str(args.get("query") or "").strip()
+            store = rt.memory_graph.MemoryGraphStore(rt.GROUP_CONFIG_DIR, group_id)
+            recalled = await rt.asyncio.to_thread(store.hybrid_recall, q, limit=8)
+            return rt.json.dumps({"tool": "recall_memory", "query": q, **recalled}, ensure_ascii=False)
+        if name in {"search_history", "query_history"}:
+            if memory_owner is None:
+                memory_owner = rt.build_memory_tools_for_group(group_id)
+            return await rt.asyncio.to_thread(memory_owner.execute, {"action": name, **args})
+        return '{"status":"unavailable"}'
+
+    all_routes = [(config, "primary")] + list(rt.text_fallback_routes(config))
+    route_cursor = 0
+    used_tools = False
+    repaired_once = False
+    deadline = rt.time.monotonic() + max(5.0, float(timeout_s))
+
+    for round_idx in range(max(1, max_rounds)):
+        if not available() or rt.time.monotonic() >= deadline - 0.2:
+            break
+        allow_tools = bool(tools) and (round_idx < max_rounds - 1)
+        turn_result = rt.native_chat.Turn(False, reason="http_config_missing")
+        for idx in range(route_cursor, len(all_routes)):
+            route, _ = all_routes[idx]
+            remaining = deadline - rt.time.monotonic()
+            if remaining <= 0.2:
+                break
+            phase = "primary" if idx == 0 else "fallback"
+            call_timeout = min(remaining, 22.0 if idx == 0 else 18.0)
+            cfg = rt.model_client.OpenAICompatibleTextConfig(
+                base_url=route["base_url"],
+                model=route["model"],
+                api_key_env=route["api_key_env"],
+                timeout=call_timeout,
+                max_reply_chars=max(1200, rt.direct_max_output_chars()),
+                max_output_tokens=min(2048, rt.DIRECT_MAX_OUTPUT_TOKENS),
+                reasoning_effort=rt.DIRECT_REASONING_EFFORT,
+                usage_purpose="user_reminder",
+                usage_phase=phase,
+            )
+            call_start = rt.time.monotonic()
+            turn_result = await rt.native_chat.complete(
+                session,
+                tools,
+                config=cfg,
+                allow_tools=allow_tools,
+                json_output=False,
+            )
+            rt.increment_runtime_counter("model_calls")
+            if not turn_result.ok:
+                rt.increment_runtime_counter("model_errors")
+            http_status = turn_result.diagnostics.get("http_status")
+            rt.runtime_stat(
+                "model_call",
+                purpose="user_reminder",
+                group_id=group_id,
+                http_status=http_status if type(http_status) is int and 100 <= http_status <= 599 else None,
+                duration_ms=rt.runtime_stats.duration_ms(call_start),
+                ok=turn_result.ok,
+                error=turn_result.reason,
+                input_chars=sum(len(str(m.get("content") or "")) for m in session),
+                output_len=len(str(turn_result.message.get("content") or "")),
+                transport="http",
+                phase=phase,
+            )
+            if turn_result.ok:
+                route_cursor = idx
+                break
+            if (
+                turn_result.reason == "invalid_tool_calls"
+                or rt._model_failure_allows_fallback(http_status, turn_result.reason, direct=True)
+            ) and idx + 1 < len(all_routes):
+                route_cursor = idx + 1
+                continue
+            break
+
+        if not turn_result.ok:
+            if turn_result.reason == "invalid_tool_calls" and not repaired_once and round_idx < max_rounds - 1:
+                repaired_once = True
+                session.append({
+                    "role": "user",
+                    "content": "请使用原生 tool_calls 调用只读查询工具，或直接给出自然简短的中文提醒正文；严禁在回复正文中输出工具名、URL命令或 JSON 参数。",
+                })
+                continue
+            return {"ok": False, "reason": turn_result.reason or "generation_failed", "used_tools": used_tools}
+
+        calls = (turn_result.message.get("tool_calls") or []) if allow_tools else []
+        if calls:
+            session.append(turn_result.message)
+            used_tools = True
+            for call in calls[:4]:
+                fn = call.get("function") or {}
+                name = str(fn.get("name") or "")
+                try:
+                    parsed_args = rt.json.loads(fn.get("arguments") or "{}")
+                except Exception:
+                    parsed_args = None
+                step_timeout = max(1.0, min(15.0, deadline - rt.time.monotonic() - 1.5))
+                try:
+                    obs = await execute_readonly(name, parsed_args, step_timeout)
+                except Exception:
+                    obs = '{"status":"failed"}'
+                obs_str = str(obs or "")
+                if rt.text_utils.contains_authentication_secret(obs_str, extra_secrets=secrets):
+                    obs_str = '{"status":"redacted"}'
+                else:
+                    obs_str = rt.text_utils.clip_context_text(obs_str, 8000)
+                session.append({"role": "tool", "tool_call_id": call["id"], "content": obs_str})
+            for extra in calls[4:]:
+                session.append({
+                    "role": "tool",
+                    "tool_call_id": extra["id"],
+                    "content": '{"status":"skipped","message":"单轮查询数量已达上限，请基于已有结果继续或直接作答。"}',
+                })
+            continue
+
+        raw_text = str(turn_result.message.get("content") or "")
+        clean = rt.review_generated_reply(raw_text)
+        if clean.strip():
+            return {"ok": True, "text": clean, "used_tools": used_tools}
+        if not repaired_once and round_idx < max_rounds - 1:
+            repaired_once = True
+            session.append(turn_result.message)
+            session.append({
+                "role": "user",
+                "content": "请根据已有信息直接写出自然简短的中文提醒或播报正文，不要留空，也不要输出工具名或控制标记。",
+            })
+            continue
+        return {"ok": False, "reason": "empty_answer", "used_tools": used_tools}
+
+    return {"ok": False, "reason": "max_rounds_exceeded", "used_tools": used_tools}

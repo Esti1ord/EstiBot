@@ -2832,6 +2832,9 @@ async def dispatch_scheduled_speech(job, slot, valid) -> str:
     return 'failed' if status == 'delivery_unknown' else status
 
 
+_DEFAULT_GENERATE_DIRECT_TEXT_RESULT = generate_direct_text_result
+
+
 async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: str, valid) -> str:
     group_id = reminder.group_id
 
@@ -2843,17 +2846,24 @@ async def dispatch_user_reminder(reminder: scheduled_speech.UserReminder, slot: 
     secrets = tuple(text_utils.collect_env_secrets(os.environ))
     if text_utils.contains_authentication_secret(reminder.message, extra_secrets=secrets):
         return "failed"
-    prompt = scheduled_speech.reminder_prompt(reminder, slot, persona_bundle_for_prompt(group_id))
+    used_tools = False
     try:
-        result = await asyncio.to_thread(generate_direct_text_result, prompt, group_id,
-                                         use_context=False, purpose="user_reminder")
+        if generate_direct_text_result is _DEFAULT_GENERATE_DIRECT_TEXT_RESULT:
+            result = await direct_agent_runtime.run_scheduled_reminder_agent(_rt, reminder, slot, available)
+            used_tools = bool(result.get("used_tools"))
+        else:
+            prompt = scheduled_speech.reminder_prompt(reminder, slot, persona_bundle_for_prompt(group_id))
+            result = await asyncio.to_thread(
+                generate_direct_text_result, prompt, group_id, use_context=False, purpose="user_reminder"
+            )
     except Exception:
         result = {}
     clean = review_generated_reply(str(result.get("text") or "")) if result.get("ok") else ""
     text = plain_text_reply(finalize_direct_reply(clean)) if clean.strip() else ""
     if not text or text_utils.contains_authentication_secret(text, extra_secrets=secrets):
         text = f"提醒时间到啦：{scheduled_speech._line(reminder.message)}"
-    text = text_utils.clip_context_text(text, 180)
+        used_tools = False
+    text = text_utils.clip_answer_text(text, 600 if used_tools else 180)
     segments = [{"type": "at", "data": {"qq": reminder.creator_id}}, {"type": "text", "data": {"text": " " + text}}]
     return await _send_scheduled_message(group_id, segments, f"@{reminder.creator_name} {text}", "群友设置的定时提醒", available)
 

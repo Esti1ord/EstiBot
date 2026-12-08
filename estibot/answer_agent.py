@@ -97,7 +97,7 @@ TOOLS.extend([
         "file": {"type": "integer", "minimum": 1, "description": "本轮群文件目录的 file 编号"},
         "offset": {"type": "integer", "minimum": 0, "maximum": 200000},
         "find": {"type": "string", "maxLength": 200}}, ("file",)),
-    schema("set_reminder", "当群友明确要求设置本群定时提醒或闹钟时调用。一次性提醒填 run_at（北京时间 ISO 如 2026-11-29T09:30:00+08:00，至少提前15秒），每日固定提醒填 daily_time（HH:MM），二选一；到点自动在本群@创建人。每群最多10条活动提醒。", {
+    schema("set_reminder", "当群友明确要求设置本群定时提醒、闹钟或定时播报时调用。一次性提醒填 run_at（北京时间 ISO 如 2026-11-29T09:30:00+08:00，至少提前15秒），每日固定提醒填 daily_time（HH:MM），二选一；到点自动在本群@创建人（若是信息播报任务，到点会自动调用只读联网/记忆工具查实后播报）。若群友是在修改或补充刚设好的提醒条件，请先调用 list_reminders 与 cancel_reminder 替换旧提醒，避免同一时间重复保留两条。每群最多10条活动提醒。", {
         "message": {"type": "string", "maxLength": 240, "description": "到点要提醒的事项内容。"},
         "run_at": {"type": "string", "maxLength": 40, "description": "一次性提醒时间（北京时间 ISO 格式，与 daily_time 二选一）。"},
         "daily_time": {"type": "string", "maxLength": 5, "description": "每日固定提醒时间 HH:MM（北京时间，与 run_at 二选一）。"}}, ("message",)),

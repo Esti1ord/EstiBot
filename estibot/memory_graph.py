@@ -716,13 +716,29 @@ class MemoryGraphStore:
         with self._lock, self._connect() as conn:
             qq_candidates = re.findall(r"(?<!\d)\d{5,12}(?!\d)", q)
             matched_ids = self._matched_entity_ids_unlocked(conn, texts=[q], qq_ids=qq_candidates)
-            # Also match by substring on entity summary or claim text if needed
+            # Also match by substring on entity summary or claim text across query tokens
             q_norm = normalize_alias(q)
-            if len(matched_ids) < 4 and q_norm:
+            raw_tokens = [normalize_alias(t) for t in re.split(r"[\s,，、/|；;]+", q)]
+            tokens = [t for t in dict.fromkeys(([q_norm] if q_norm else []) + raw_tokens) if len(t) >= 2]
+            for tok in tokens[:6]:
+                if len(matched_ids) >= limit:
+                    break
                 for r in conn.execute(
-                    "SELECT id FROM entities WHERE status IN ('confirmed', 'locked') "
-                    "AND (lower(canonical_name) LIKE ? OR lower(summary) LIKE ?) LIMIT 4",
-                    (f"%{q_norm}%", f"%{q_norm}%"),
+                    "SELECT DISTINCT e.id FROM entities e "
+                    "LEFT JOIN claims c ON c.subject_id = e.id AND c.status IN ('confirmed', 'locked') "
+                    "WHERE e.status IN ('confirmed', 'locked') "
+                    "AND (lower(e.canonical_name) LIKE ? OR lower(e.summary) LIKE ? OR lower(COALESCE(c.object_text, '')) LIKE ?) "
+                    "ORDER BY e.mentions DESC LIMIT ?",
+                    (f"%{tok}%", f"%{tok}%", f"%{tok}%", limit),
+                ).fetchall():
+                    if str(r["id"]) not in matched_ids:
+                        matched_ids.append(str(r["id"]))
+            if len(matched_ids) < limit and any(k in q for k in ("群友", "成员", "大家", "谁在", "城市", "坐标", "在哪", "地方", "学校", "工作")):
+                for r in conn.execute(
+                    "SELECT id FROM entities WHERE kind = 'person' AND status IN ('confirmed', 'locked') "
+                    "AND (trim(summary) != '' OR EXISTS (SELECT 1 FROM claims c WHERE c.subject_id = entities.id AND c.status IN ('confirmed', 'locked'))) "
+                    "ORDER BY mentions DESC, updated_at DESC LIMIT ?",
+                    (max(limit, 8),),
                 ).fetchall():
                     if str(r["id"]) not in matched_ids:
                         matched_ids.append(str(r["id"]))

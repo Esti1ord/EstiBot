@@ -264,3 +264,30 @@ def test_review_reply_format_strips_leaked_tool_name_prefixes():
     # Quoted / code-fenced examples stay preserved
     r5 = review_reply_format("```\nsend_text: demo\n```")
     assert "send_text: demo" in r5.text
+
+
+@pytest.mark.parametrize("leaked", [
+    "read_url https://air-quality-api.open-meteo.com/v1/air-quality?latitude=39.90&current=us_aqi",
+    'search_history: {"keyword": ["城市", "坐标", "在"], "limit": 50}',
+    'recall_memory {"query": "群友所在城市"}',
+    'web_search({"query": "上海 南京 AQI"})',
+    "functions.web_search: [\"空气质量\"]",
+])
+def test_serialized_tool_invocations_never_leak_url_or_json_arguments(leaked):
+    from estibot import native_chat
+
+    reviewed = review_reply_format(leaked)
+    assert reviewed.text == ""
+    assert reviewed.status == "empty"
+    assert "tool_call_tail" in reviewed.issues
+
+    # Also verify native_chat.parse_turn rejects prose-serialized tool calls as invalid_tool_calls
+    parsed = native_chat.parse_turn({
+        "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": leaked}}],
+    })
+    assert not parsed.ok
+    assert parsed.reason == "invalid_tool_calls"
+
+    with_prefix_prose = review_reply_format("先查一下\n" + leaked)
+    assert with_prefix_prose.text == "先查一下"
+    assert "tool_call_tail" in with_prefix_prose.issues

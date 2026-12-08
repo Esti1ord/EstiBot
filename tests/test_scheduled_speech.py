@@ -413,3 +413,62 @@ def test_daily_grace_creation_cutoff_and_next_day(tmp_path):
     asyncio.run(run())
     assert calls == [(202, '2026-11-23T09:31:00+08:00'), (101, '2026-11-24T09:29:00+08:00')]
     assert scheduler.list_reminders(101) and scheduler.list_reminders(202)
+
+
+def test_user_reminder_executes_readonly_tools_without_mid_text_clipping(monkeypatch, tmp_path):
+    from test_conversation_controller_runtime import configure
+    from test_answer_agent import turn
+
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'SCHEDULED_SPEECH_ENABLED', True)
+    monkeypatch.setattr(bridge, 'CONTEXT_PERSIST_ENABLED', False)
+    monkeypatch.setattr(bridge, 'GROUP_CONFIG_DIR', tmp_path / 'groups')
+    monkeypatch.setattr(bridge, 'group_access_enabled', lambda g: g == 101)
+    monkeypatch.setattr(bridge, 'direct_memory_tools_enabled', lambda g: g == 101)
+    monkeypatch.setattr(bridge, 'persona_bundle_for_prompt', lambda g: 'Esti人设')
+
+    store = bridge.memory_graph.MemoryGraphStore(tmp_path / 'groups', 101)
+    store.upsert_entity(kind='person', canonical_name='阿明', summary='在上海和南京两地通勤工作', status='confirmed', confidence=0.95)
+
+    seen_schemas = []
+    broadcast_text = (
+        "早安，今日群友所在城市实时空气质量（AQICN 09:00 监测站数据）播报如下：\n"
+        "- 上海（徐汇监测站）：AQI 42（优），PM2.5 浓度 18 μg/m³，空气清爽适宜户外通勤与晨跑；\n"
+        "- 南京（栖霞仙林站）：AQI 68（良），首要污染物 PM2.5，气温偏低注意保暖，日常通勤正常活动即可；\n"
+        "- 武汉（江夏藏龙岛站）：AQI 95（良），湿度较高扩散一般，敏感体质群友建议减少长时间户外停留；\n"
+        "- 杭州（西湖站）：AQI 51（良），整体空气质量不错，祝大家今天搬砖顺利。"
+    )
+    assert len(broadcast_text) > 180  # Must not be cut in the middle by a 180-char context clipper
+
+    turns = iter([
+        turn(calls=[('recall_memory', {'query': '群友 城市 工作'})]),
+        turn(broadcast_text),
+    ])
+
+    async def fake_complete(messages, schemas, **kwargs):
+        seen_schemas.append([s['function']['name'] for s in schemas])
+        return next(turns)
+
+    sent = []
+
+    async def fake_send(group, message, **kwargs):
+        sent.append((group, message))
+        return {'status': 'ok', 'data': {'message_id': 88}}, False
+
+    monkeypatch.setattr(bridge.native_chat, 'complete', fake_complete)
+    monkeypatch.setattr(bridge, 'send_group_msg_rate_limited', fake_send)
+
+    reminder = ss.UserReminder(
+        'rem-aqi', 101, '42', '米虫', 'daily', None, '09:00', 'Asia/Shanghai',
+        '早九点空气质量播报：查群友所在城市AQI，只播有群友的城市', 0,
+    )
+    status = asyncio.run(bridge.dispatch_user_reminder(reminder, '2026-12-08T09:00:00+08:00', lambda: True))
+    assert status == 'sent'
+    assert seen_schemas and 'recall_memory' in seen_schemas[0]
+    # Mutating / admin / reminder-creation tools must NEVER be exposed to untrusted reminder payloads
+    for names in seen_schemas:
+        assert not ({'set_reminder', 'cancel_reminder', 'save_memory_note', 'delete_memory_note', 'draw', 'speak'} & set(names))
+    assert len(sent) == 1
+    body_text = sent[0][1][1]['data']['text']
+    assert '中间内容因长度上限省略' not in body_text
+    assert '上海' in body_text and '南京' in body_text and '武汉' in body_text
